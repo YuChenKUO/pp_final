@@ -406,12 +406,12 @@ GPU 5 跑 seed 1、2，GPU 1 跑 seed 3、4。23:17 時因為同時用了 3 張�
 
 ## 投稿
 
-- **第一封**（10-20 上午，32 格，`/tmp2/b12902056/cw/mail/1/`）：Brouwer 當天就收錄了。
+- **第一封**（10-20 上午，32 格，`mail/1/`（私人資料，不在 repo））：Brouwer 當天就收錄了。
   表上的參考文獻寫著「Er: Ernestii26, email 2026-10-20 with 32 new codes.」，32 格都標上 Er。
   之後改成真名：「Hu: Guan-Ying Huang, email 2026-10-20 with 32 new codes.」，32 格標記改為 Hu。
 - 寄出後繼續往上推（`push_rounds.sh` 8 輪，加上 `push_more.sh`），又有 19 格超過自己寄出的值，
   最多的是 A(58,10,8) 2927 → 2936、A(60,10,8) 3079 → 3088（+9）、A(40,8,6) 338 → 346（+8）。
-- **第二封**草稿和附件在 `/tmp2/b12902056/cw/mail/2/`（`email_2.txt`、`cw_codes_2.zip`，19 個檔案，
+- **第二封**草稿和附件在 `mail/2/`（私人資料，不在 repo）（`email_2.txt`、`cw_codes_2.zip`，19 個檔案，
   `verify_submit.py` 解壓後重驗 19/19 OK）。
 
 ## 進行中
