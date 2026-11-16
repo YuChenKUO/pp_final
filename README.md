@@ -1,6 +1,6 @@
 # cw-bounds
 
-這是 Parallel Programming final project：用 GPU 平行搜尋 binary constant-weight code（二進位定重碼）$A(n,d,w)$ 的 lower bound（下界）。本 repo 整理提案、實驗成果與投稿資料。
+這是 Parallel Programming final project：用 GPU 平行搜尋 binary constant-weight code（二進位定重碼）$A(n,d,w)$ 的 lower bound（下界）。本 repo 包含搜尋程式、找到的 code、提案與實驗紀錄。
 
 $A(n,d,w)$ 是長度為 $n$、每個碼字恰有 $w$ 個 1、任兩個碼字的 Hamming distance 至少為 $d$ 時，最多能容納的碼字數。找到大小為 $M$ 的合法碼，即可證明 $A(n,d,w) \ge M$。
 
@@ -24,29 +24,42 @@ $A(n,d,w)$ 是長度為 $n$、每個碼字恰有 $w$ 個 1、任兩個碼字的 
 
 上述成功率來自先前已成功過的目標，樣本有限，尚不足以證明方法間的協同效益；正式評估規劃見提案。收錄數與改進數為文件記錄，並非即時查詢 [Brouwer 表](https://aeb.win.tue.nl/codes/Andw.html) 的結果。
 
-## 原始碼位置
-
-`code/` 是符號連結（symlink），指向另一個 git repo `parallel-programming-learning` 的 `cwcode` 分支工作目錄；**本 repo 不包含搜尋程式原始碼**。Clone `ernestii26/cw-bounds` 後，需另行取得該 repo 並設定連結，才能使用下列 `code/` 路徑與指令。
-
 ## 目錄
 
 | 路徑 | 內容 |
 |---|---|
-| `code/` | 符號連結 → 外部 repo `parallel-programming-learning` 的 `cwcode` 分支工作目錄 |
+| `code/` | 搜尋程式 `cwsa.cu`、執行腳本與驗證程式 |
 | `code/LOG.md` | 完整實驗紀錄（各版本的改動、結果、修掉的錯誤） |
 | `code/found/` | 找到的 code（cwsa 格式，每行是 1 的位置） |
 | `code/submit/` | 投稿用的 0/1 格式（每格最好的版本） |
 | `code/seeds/` | 從 Brouwer 表下載的紀錄 code（`fetch_seeds.sh`，不在 git 裡） |
-| `mail/1/` | 第一封投稿：`email.txt`、`cw_codes.zip`（32 格，已被收錄） |
-| `mail/2/` | 第二封投稿草稿：`email_2.txt`、`cw_codes_2.zip`（19 格再改進） |
 | `lists/` | 各批搜尋的目標清單（`hunt.sh` / `lns_all.sh` 的 `LIST=`） |
 | `table/` | Brouwer 表的 HTML 快照（`status.py` 比對用） |
-| `neighbour_seeds/` | `transform.py` 產生的 lengthening / shortening seed |
-| `scratch/` | 輔助腳本（patch、目標篩選）、雜項 log |
+| `neighbour_seeds/` | `transform.py` 產生的 lengthening / shortening seed（可重新產生，不在 git 裡） |
+
+## `code/` 腳本
+
+每個腳本開頭的註解有完整用法。
+
+| 類別 | 腳本 | 用途 |
+|---|---|---|
+| 核心 | `cwsa.cu`、`Makefile` | GPU 搜尋程式本體 |
+| 搜尋 | `hunt.sh` | 從紀錄碼出發找 M+1（PT / D-core） |
+| | `lns_all.sh` | LNS 精確修復（`-lns K`） |
+| | `exchange_all.sh` | 精確 1 換 2 / 2 換 3 交換搜尋 |
+| 資料與驗證 | `fetch_seeds.sh` | 下載 Brouwer 表的紀錄碼到 `seeds/` |
+| | `transform.py` | lengthening / shortening 產生鄰近 seed |
+| | `verify.py`、`verify_submit.py` | 獨立驗證 cwsa 輸出 / 投稿檔 |
+| | `status.py` | 驗證 `found/` 並與 Brouwer 表比對 |
+| | `export_submit.sh` | 把 `found/` 每格最好的碼轉成 `submit/` 的 0/1 格式 |
+| 連續推進 | `push.sh`、`push_rounds.sh`、`push_more.sh` | 從自己的紀錄持續試 M+1、M+2… |
+| | `lns_rounds.sh`、`alternate.sh` | 多輪 LNS；PT + D-core 與 LNS 交替 |
+| 實驗比較 | `compare.sh`、`combo.sh`、`scaling.sh`、`temp_cmp.sh` | 方法比較、walk 數 scaling、溫度比較（結果見 `LOG.md`） |
+| 排程（原環境專用） | `after.sh`、`after_reset.sh`、`at_midnight.sh`、`night_hi.sh`、`quota_guard.sh` | 等程序結束 / 額度歸零後執行、保留 GPU 額度；依賴 `ws-status` 與 UTC+8 時間 |
 
 ## 常用指令
 
-以下在已設定好的 `code/` 目錄執行；`GPU`、`SECONDS` 與 `xxx.txt` 請替換為裝置編號、執行秒數與目標清單。
+以下在 `code/` 目錄執行；先用 `./fetch_seeds.sh` 下載 seed；`GPU`、`SECONDS` 與 `xxx.txt` 請替換為裝置編號、執行秒數與目標清單。
 
 ```bash
 make                                                    # 編譯 cwsa
