@@ -1,72 +1,72 @@
 # cw-bounds
 
-這是 Parallel Programming final project：用 GPU 平行搜尋 binary constant-weight code（二進位定重碼）$A(n,d,w)$ 的 lower bound（下界）。本 repo 包含搜尋程式、找到的 code、提案與實驗紀錄。
+Parallel Programming final project: a GPU-parallel search for lower bounds on binary constant-weight codes $A(n,d,w)$. This repo contains the search program, the codes found, the proposal and the experiment log.
 
-$A(n,d,w)$ 是長度為 $n$、每個碼字恰有 $w$ 個 1、任兩個碼字的 Hamming distance 至少為 $d$ 時，最多能容納的碼字數。找到大小為 $M$ 的合法碼，即可證明 $A(n,d,w) \ge M$。
+$A(n,d,w)$ is the maximum number of codewords of length $n$, each with exactly $w$ ones, such that any two codewords are at Hamming distance at least $d$. Finding a valid code of size $M$ proves $A(n,d,w) \ge M$.
 
-## 方法概述
+## Method overview
 
-從既有紀錄碼出發，增加碼字後修復距離衝突；GPU 同時執行多條搜尋路徑（walk），並平行計算距離與候選移動。
+Start from an existing record code, add codewords, then repair the distance conflicts. The GPU runs many search paths (walks) at once and computes distances and candidate moves in parallel.
 
-- **Tabu search**：交換碼字中的一個 1 與一個 0，維持定重限制，並以禁忌移動記憶減少循環。
-- **Parallel tempering（PT）**：讓不同溫度的 walk 同時探索，定期交換溫度標籤，兼顧收斂與跳出局部最佳解。
-- **Consensus backbone**：收集各 walk 的歷史最佳解，將精英解中高頻出現且彼此相容的碼字固定為共識骨幹。
-- **Difference core（D-core）**：GPU 列舉與骨幹相容的候選碼字，先以 GPU 啟發式搜尋補完，再視候選池大小交由 CPU 的 MCQ 精確最大 clique 求解器處理；CPU 與 GPU 非同步執行。
-- **Large Neighborhood Search（LNS）**：移除一組碼字，在候選池中精確搜尋可替換的更大集合，以 $k$ 換 $k+1$ 的方式突破單字移動的瓶頸。
+- **Tabu search**: swap a 1 and a 0 within a codeword, keeping the weight constant; a tabu memory of recent moves reduces cycling.
+- **Parallel tempering (PT)**: walks at different temperatures explore simultaneously and periodically swap temperature labels, balancing convergence against escaping local optima.
+- **Consensus backbone**: collect each walk's historical best; codewords that appear frequently in elite solutions and are mutually compatible are fixed as a consensus backbone.
+- **Difference core (D-core)**: the GPU enumerates candidate codewords compatible with the backbone and first completes the code with a GPU heuristic; depending on the pool size, it then hands off to the CPU MCQ exact maximum-clique solver. CPU and GPU run asynchronously.
+- **Large Neighborhood Search (LNS)**: remove a set of codewords and search the candidate pool exactly for a larger replacement set, trading $k$ for $k+1$ to get past the limits of single-word moves.
 
-## 目前成果
+## Results so far
 
-依 [proposal.md](proposal.md)、[提案五個重點](proposal_five_points.md) 與 `code/LOG.md` 的記錄：
+As recorded in [proposal.md](proposal.md), [the proposal's five key points](proposal_five_points.md) and `code/LOG.md`:
 
-- 共改進 **41 格**下界，其中 **32 格已被 Brouwer 表收錄**；依距離分為 $d=8$ 的 25 格、$d=10$ 的 14 格、$d=14$ 的 2 格。
-- 所有找到的碼均通過程式內建檢查與獨立 Python 驗證。
-- 初步比較中，每種方法在 4 個目標上各跑 4 個 seed，每次 300 秒、2048 條 walk：PT + D-core 成功 **16/16**，PT 為 **5/16**，D-core 為 **10/16**。
+- **41 entries** improved, of which **32 are already listed in Brouwer's table**; by distance: 25 with $d=8$, 14 with $d=10$ and 2 with $d=14$.
+- Every code found passes the program's built-in check and an independent Python verifier.
+- In a preliminary comparison (each method on 4 targets × 4 seeds, 300 s per run, 2048 walks): PT + D-core succeeded **16/16**, PT **5/16**, D-core **10/16**.
 
-上述成功率來自先前已成功過的目標，樣本有限，尚不足以證明方法間的協同效益；正式評估規劃見提案。收錄數與改進數為文件記錄，並非即時查詢 [Brouwer 表](https://aeb.win.tue.nl/codes/Andw.html) 的結果。
+These success rates come from targets that had been solved before and the sample is small, so they do not yet prove a synergy between the methods; the formal evaluation plan is in the proposal. The improved and listed counts are as documented, not a live query of [Brouwer's table](https://aeb.win.tue.nl/codes/Andw.html).
 
-## 目錄
+## Layout
 
-| 路徑 | 內容 |
+| Path | Contents |
 |---|---|
-| `code/` | 搜尋程式 `cwsa.cu`、執行腳本與驗證程式 |
-| `code/LOG.md` | 完整實驗紀錄（各版本的改動、結果、修掉的錯誤） |
-| `code/found/` | 找到的 code（cwsa 格式，每行是 1 的位置） |
-| `code/submit/` | 投稿用的 0/1 格式（每格最好的版本） |
-| `code/seeds/` | 從 Brouwer 表下載的紀錄 code（`fetch_seeds.sh`，不在 git 裡） |
-| `lists/` | 各批搜尋的目標清單（`hunt.sh` / `lns_all.sh` 的 `LIST=`） |
-| `table/` | Brouwer 表的 HTML 快照（`status.py` 比對用） |
-| `neighbour_seeds/` | `transform.py` 產生的 lengthening / shortening seed（可重新產生，不在 git 裡） |
+| `code/` | Search program `cwsa.cu`, run scripts and verifiers |
+| `code/LOG.md` | Full experiment log (changes per version, results, bugs fixed) |
+| `code/found/` | Codes found (cwsa format: each line lists the positions of the 1s) |
+| `code/submit/` | Submission files in 0/1 format (best version of each entry) |
+| `code/seeds/` | Record codes downloaded from Brouwer's table (`fetch_seeds.sh`, not in git) |
+| `lists/` | Target lists for each search batch (`LIST=` for `hunt.sh` / `lns_all.sh`) |
+| `table/` | HTML snapshots of Brouwer's table (used by `status.py`) |
+| `neighbour_seeds/` | Lengthening / shortening seeds produced by `transform.py` (regenerable, not in git) |
 
-## `code/` 腳本
+## Scripts in `code/`
 
-每個腳本開頭的註解有完整用法。
+The comment at the top of each script gives its full usage.
 
-| 類別 | 腳本 | 用途 |
+| Category | Scripts | Purpose |
 |---|---|---|
-| 核心 | `cwsa.cu`、`Makefile` | GPU 搜尋程式本體 |
-| 搜尋 | `hunt.sh` | 從紀錄碼出發找 M+1（PT / D-core） |
-| | `lns_all.sh` | LNS 精確修復（`-lns K`） |
-| | `exchange_all.sh` | 精確 1 換 2 / 2 換 3 交換搜尋 |
-| 資料與驗證 | `fetch_seeds.sh` | 下載 Brouwer 表的紀錄碼到 `seeds/` |
-| | `transform.py` | lengthening / shortening 產生鄰近 seed |
-| | `verify.py`、`verify_submit.py` | 獨立驗證 cwsa 輸出 / 投稿檔 |
-| | `status.py` | 驗證 `found/` 並與 Brouwer 表比對 |
-| | `export_submit.sh` | 把 `found/` 每格最好的碼轉成 `submit/` 的 0/1 格式 |
-| 連續推進 | `push.sh`、`push_rounds.sh`、`push_more.sh` | 從自己的紀錄持續試 M+1、M+2… |
-| | `lns_rounds.sh`、`alternate.sh` | 多輪 LNS；PT + D-core 與 LNS 交替 |
-| 實驗比較 | `compare.sh`、`combo.sh`、`scaling.sh`、`temp_cmp.sh` | 方法比較、walk 數 scaling、溫度比較（結果見 `LOG.md`） |
-| 排程（原環境專用） | `after.sh`、`after_reset.sh`、`at_midnight.sh`、`night_hi.sh`、`quota_guard.sh` | 等程序結束 / 額度歸零後執行、保留 GPU 額度；依賴 `ws-status` 與 UTC+8 時間 |
+| Core | `cwsa.cu`, `Makefile` | The GPU search program |
+| Search | `hunt.sh` | From a record code, look for M+1 (PT / D-core) |
+| | `lns_all.sh` | LNS exact repair (`-lns K`) |
+| | `exchange_all.sh` | Exact 1-for-2 / 2-for-3 exchange search |
+| Data and verification | `fetch_seeds.sh` | Download record codes from Brouwer's table into `seeds/` |
+| | `transform.py` | Make neighbouring seeds by lengthening / shortening |
+| | `verify.py`, `verify_submit.py` | Independently verify cwsa output / submission files |
+| | `status.py` | Verify `found/` and compare with Brouwer's table |
+| | `export_submit.sh` | Convert the best code of each entry in `found/` to 0/1 format in `submit/` |
+| Pushing further | `push.sh`, `push_rounds.sh`, `push_more.sh` | Keep trying M+1, M+2, … from our own records |
+| | `lns_rounds.sh`, `alternate.sh` | Repeated LNS; alternate PT + D-core with LNS |
+| Experiments | `compare.sh`, `combo.sh`, `scaling.sh`, `temp_cmp.sh` | Method comparison, walk-count scaling, temperature comparison (results in `LOG.md`) |
+| Scheduling (original environment only) | `after.sh`, `after_reset.sh`, `at_midnight.sh`, `night_hi.sh`, `quota_guard.sh` | Run after a process exits / after the quota resets, keep a GPU quota reserve; depend on `ws-status` and UTC+8 time |
 
-## 常用指令
+## Common commands
 
-以下在 `code/` 目錄執行；先用 `./fetch_seeds.sh` 下載 seed；`GPU`、`SECONDS` 與 `xxx.txt` 請替換為裝置編號、執行秒數與目標清單。
+Run these in `code/`. Download seeds first with `./fetch_seeds.sh`; replace `GPU`, `SECONDS` and `xxx.txt` with the device index, run time in seconds and target list.
 
 ```bash
-make                                                    # 編譯 cwsa
+make                                                    # build cwsa
 curl -s https://aeb.win.tue.nl/codes/Andw.html -o ../table/andw_now.html
-python3 -I status.py ../table/andw_now.html             # 驗證 found/ 並跟最新的表比對
-python3 -I verify_submit.py submit/*                    # 獨立驗證投稿檔
+python3 -I status.py ../table/andw_now.html             # verify found/ and compare with the latest table
+python3 -I verify_submit.py submit/*                    # independently verify submission files
 BIN=./cwsa WALKS=2048 MODE="-pt 0.3 3.0 -dcore 10" LIST=../lists/xxx.txt ./hunt.sh GPU SECONDS
 ```
 
-原實驗環境的 GPU 額度以 `ws-status` 查詢：每天 24 GPU-小時，0:00 歸零；使用 N 張卡且多於空閒卡數時，按 (N+0.2)×N 倍扣；保留 4 小時給使用者。
+In the original environment the GPU quota is checked with `ws-status`: 24 GPU-hours per day, reset at 0:00; when using N GPUs and N exceeds the number of idle GPUs, usage is charged at (N+0.2)×N; 4 hours are kept in reserve for the user.
