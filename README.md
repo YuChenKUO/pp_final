@@ -68,5 +68,3 @@ python3 -I status.py ../table/andw_now.html             # verify found/ and comp
 python3 -I verify_submit.py submit/*                    # independently verify submission files
 BIN=./cwsa WALKS=2048 MODE="-pt 0.3 3.0 -dcore 10" LIST=../lists/xxx.txt ./hunt.sh GPU SECONDS
 ```
-
-In the original environment the GPU quota is checked with `ws-status`: 24 GPU-hours per day, reset at 0:00; when using N GPUs and N exceeds the number of idle GPUs, usage is charged at (N+0.2)×N; 4 hours are kept in reserve for the user.
