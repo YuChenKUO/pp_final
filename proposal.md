@@ -2,84 +2,84 @@
 
 ## Abstract
 
-Binary constant-weight code 的最大 size $A(n,d,w)$ 是 coding theory 的經典組合問題，其 lower bound 多半依賴 heuristic search 改進。本文提出一個 GPU-parallel 的搜尋方法：以 parallel tempering（PT）同時執行數千條 walk，再從其中的 elite solution 萃取 consensus，固定為 backbone，最後對剩餘子問題做 exact completion（difference core，D-core）。目前我們已改進 Brouwer's table 上 41 格的 lower bound，其中 32 格已被收錄。在 pilot experiment 中，PT + D-core 達到 16/16 的 success rate，PT 與 D-core 單獨執行則為 5/16 與 10/16；但這項差距尚不足以證明兩者有 synergy。本計畫將以預先固定的 target set、原作者程式與 portfolio baseline 進行正式評估。
+The maximum size $A(n,d,w)$ of a binary constant-weight code is a classic combinatorial problem in coding theory, and improvements to its lower bounds often rely on heuristic search. This paper proposes a GPU-parallel search method: parallel tempering (PT) runs thousands of walks simultaneously, consensus is extracted from the elite solutions and fixed as a backbone, and the remaining subproblem is solved by exact completion (the difference core, or D-core). We have so far improved the lower bound for 41 entries in Brouwer's table, 32 of which have been accepted. In a pilot experiment, PT + D-core achieved a success rate of 16/16, while PT and D-core alone achieved 5/16 and 10/16, respectively; however, this gap is not yet sufficient to demonstrate synergy between the two methods. This project will conduct a formal evaluation using pre-registered target sets, the original authors' programs, and a portfolio baseline.
 
 ## 1. Introduction
 
-一個 binary constant-weight code 是一組長度為 $n$、Hamming weight 皆為 $w$ 的 binary word，且任兩個 word 的 Hamming distance 至少為 $d$。$A(n,d,w)$ 表示此類 code 的最大 size。大多數參數下的精確值仍未知，最佳已知上下界由 Brouwer's table [1] 維護。構造出一個 size 為 $L+1$ 的合法 code，即可證明 $A(n,d,w) \ge L+1$，而且任何人都能獨立驗證。
+A binary constant-weight code is a set of binary words of length $n$, all with Hamming weight $w$, such that the Hamming distance between every pair of words is at least $d$. $A(n,d,w)$ denotes the maximum size of such a code. The exact value remains unknown for most parameter settings, and the best known bounds are maintained in Brouwer's table [1]. Constructing a valid code of size $L+1$ proves that $A(n,d,w) \ge L+1$, and anyone can verify it independently.
 
-此問題等價於 compatibility graph 上的 maximum clique：vertex 為所有 weight-$w$ word，distance 至少為 $d$ 的 word 之間連邊。Vertex 數為 $\binom{n}{w}$，例如 $\binom{60}{8} \approx 2.6 \times 10^9$，無法明確建圖。近期的 seeded tabu search [2, 3] 證明從 record code 出發很有效，但搜尋常停在 cost 1：我們的實作在 24 個此類 target 上每格執行 15 分鐘，只成功 1 格。
+This problem is equivalent to finding a maximum clique in a compatibility graph: the vertices are all weight-$w$ words, and two words are connected when their distance is at least $d$. The number of vertices is $\binom{n}{w}$; for example, $\binom{60}{8} \approx 2.6 \times 10^9$, making explicit graph construction impossible. Recent seeded tabu search methods [2, 3] have shown that starting from a record code is highly effective, but the search often stalls at cost 1: in our implementation, running for 15 minutes on each of 24 such targets succeeded on only one.
 
-此問題適合平行化，原因不只是 throughput。Move evaluation 是大量規則的 XOR 與 popcount，而 walk 之間彼此獨立；更重要的是，consensus 與 temperature ladder 都需要許多 walk 同時存在，平行度因此直接決定演算法能取得的資訊。
+This problem is well suited to parallelization for reasons beyond throughput. Move evaluation consists largely of regular XOR and popcount operations, and the walks are independent; more importantly, both consensus and the temperature ladder require many walks to coexist, so the degree of parallelism directly determines how much information the algorithm can obtain.
 
-本文的預期貢獻為：
+The expected contributions of this paper are:
 
-1. 一個結合 tabu、PT、D-core 與 LNS 的 GPU-based constant-weight code search。
-2. 一個不需明確建圖的 cross-walk D-core，以 GPU enumeration 動態產生子問題。
-3. 一項預先固定 target 的實驗，檢驗 PT + D-core 是否優於互不合作的 portfolio。
-4. 新的 lower bound，並公開所有 code 與驗證程式。
+1. A GPU-based constant-weight code search combining tabu search, PT, D-core, and LNS.
+2. A cross-walk D-core that requires no explicit graph construction and dynamically generates subproblems through GPU enumeration.
+3. An experiment with pre-registered targets to test whether PT + D-core outperforms a non-cooperative portfolio.
+4. New lower bounds, with all codes and verification programs made public.
 
 ## 2. Related Work
 
-Rosin [2] 以 bit-swap tabu search 與 randomized greedy 改進 24 格 bound，使用 16-core CPU，每個 instance 執行約 2 到 48 小時。Echols [3] 改從 record code 與 neighboring code 做 seeding，再改進 124 格，但未比較不同方法的 success rate。
+Rosin [2] improved the bounds for 24 entries using bit-swap tabu search and randomized greedy search, with a 16-core CPU and approximately 2 to 48 hours per instance. Echols [3] used record codes and neighboring codes for seeding and improved 124 entries, but did not compare the success rates of different methods.
 
-另一類工作利用結構縮小問題。Lysenstøen [4] 固定一半座標上的 code，再以 CHILS [6] 在 compatible pool 上求解 maximum weight independent set；Dzoba [5] 則在 prescribed automorphism group 的 orbit graph 上求解。
+Another line of work reduces the problem using structural information. Lysenstøen [4] fixes the code on half of the coordinates and then solves a maximum-weight independent set problem on the compatible pool using CHILS [6]; Dzoba [5] instead solves the problem on the orbit graph of a prescribed automorphism group.
 
-本文的 consensus 概念來自 CHILS [6] 的 D-core，也就是只在多個 solution 意見不一致的區域搜尋。差別在於 CHILS 在明確的 graph 上運作，而本問題的 graph 大到無法建立。就我們目前的文獻搜尋，尚未發現將 GPU PT 與 cross-walk consensus 用於此問題的公開工作。
+The consensus concept in this paper comes from the D-core in CHILS [6], which searches only in regions where multiple solutions disagree. The difference is that CHILS operates on an explicit graph, whereas the graph for this problem is too large to construct. To the best of our knowledge, our literature search has found no published work applying GPU PT and cross-walk consensus to this problem.
 
 ## 3. Method
 
 ### 3.1 Search Formulation
 
-固定 target size $M = L+1$，令候選 code $C$ 含 $M$ 個 word，並允許暫時違反 distance constraint：
+Fix the target size at $M = L+1$, let the candidate code $C$ contain $M$ words, and temporarily allow violations of the distance constraint:
 
 $$
 \mathrm{cost}(C) = \sum_{\{x,y\} \subseteq C} \frac{\max\bigl(0,\ d - d_H(x,y)\bigr)}{2}
 $$
 
-當 $\mathrm{cost}(C) = 0$ 時，$C$ 即為合法 code。一次 move 從有 conflict 的 word 中選一個，交換其一個 1-bit 與一個 0-bit，因此 weight 不變。每條 walk 從 record code 出發，再補上 minimal-deficit word 直到 size 為 $M$ [3]。
+When $\mathrm{cost}(C) = 0$, $C$ is a valid code. A move selects a word involved in a conflict and swaps one of its 1-bits with one of its 0-bits, so its weight remains unchanged. Each walk starts from a record code and then adds minimal-deficit words until its size is $M$ [3].
 
 ### 3.2 Parallel Tempering
 
-每 32 條 walk 組成一條 ladder，temperature 從 $T_{\min}=0.3$ 到 $T_{\max}=3.0$ 呈等比排列，每條 walk 以 Metropolis rule 接受 move。每 2000 步，相鄰 temperature 以下列機率交換：
+Every 32 walks form a ladder, with temperatures in a geometric progression from $T_{\min}=0.3$ to $T_{\max}=3.0$; each walk accepts moves according to the Metropolis rule. Every 2000 steps, adjacent temperatures are exchanged with the following probability:
 
 $$
 P_{\mathrm{swap}} = \min\left(1,\ \exp\left[\left(\frac{1}{T_k} - \frac{1}{T_{k+1}}\right)\left(E_k - E_{k+1}\right)\right]\right)
 $$
 
-實作上只交換 temperature label，不複製 code，因此每次交換的成本為 $O(1)$。
+In the implementation, only the temperature labels are exchanged, rather than copying the codes, so each exchange costs $O(1)$.
 
 ### 3.3 Difference Core
 
-每隔固定時間（預設 10 秒），host 對所有 walk 的歷史最佳 code 執行下列步驟：
+At fixed intervals (10 seconds by default), the host performs the following steps on the historical best code from every walk:
 
-1. **Elite selection**：選出 cost 不超過 $c_{\min}+1$ 的 walk，數量至少 8 條、至多為全部的一半。
-2. **Backbone**：將出現在至少 $\theta$（預設 0.9）比例 elite 中的 word，依頻率 greedy 加入 $B$，並略過彼此衝突者。
-3. **Candidate pool**：以 GPU enumerate 全部 $\binom{n}{w}$ 個 word，得到與 $B$ 全部相容的集合 $P$。
-4. **Completion**：在 $P$ 中尋找 $M - \lvert B \rvert$ 個 pairwise compatible word。先以 GPU heuristic 搜尋 3 秒；失敗且 $\lvert P \rvert \le 2000$ 時，再於 host thread 上執行 exact clique solver MCQ [7]。
-5. **Feedback**：若 MCQ 證明無解，令 $\theta \leftarrow 1 - (1-\theta)/2$；其他未完成的情況下，每條 ladder 中較熱的一半從 $B$ 重新開始。
+1. **Elite selection**: Select walks whose cost is no more than $c_{\min}+1$, with at least 8 walks and at most half of all walks.
+2. **Backbone**: Greedily add to $B$ the words appearing in at least a fraction $\theta$ (0.9 by default) of the elite set, ordered by frequency, while skipping mutually conflicting words.
+3. **Candidate pool**: Enumerate all $\binom{n}{w}$ words on the GPU and obtain the set $P$ compatible with every word in $B$.
+4. **Completion**: Find $M - \lvert B \rvert$ pairwise compatible words in $P$. First search heuristically on the GPU for 3 seconds; if this fails and $\lvert P \rvert \le 2000$, run the exact clique solver MCQ [7] on a host thread.
+5. **Feedback**: If MCQ proves that no solution exists, set $\theta \leftarrow 1 - (1-\theta)/2$; in other incomplete cases, restart the hotter half of each ladder from $B$.
 
-PT 提供 diversity，D-core 負責將 consensus 外的小區域解到底。Clique solver 以非同步方式執行，GPU 不必等待。
+PT provides diversity, while D-core fully solves the small region outside the consensus. The clique solver runs asynchronously, so the GPU does not need to wait.
 
 ### 3.4 Large Neighborhood Search
 
-當 $d$ 較大時，任何單字 move 都可能使 cost 上升，PT 與 D-core 因而難以前進。此時改用 LNS：先以 GPU 列出 conflict 數不超過 $K$ 的 word（$K=6$，記憶體不足時為 $K=4$），再選出一組 code word $R$，並對 $R$ 與所有 conflict set 包含於 $R$ 的 word 求 maximum clique。若 clique size 至少為 $\lvert R \rvert + 1$，就完成一次 $k$-for-$(k+1)$ exchange，使 code 增加一個 word。
+When $d$ is larger, any single-word move may increase the cost, making it difficult for PT and D-core to progress. In this case, LNS is used: first, the GPU lists words with at most $K$ conflicts ($K=6$, or $K=4$ when memory is insufficient); then a set of code words $R$ is selected, and a maximum clique is found among $R$ and all words whose conflict sets are contained in $R$. If the clique has size at least $\lvert R \rvert + 1$, a $k$-for-$(k+1)$ exchange is completed, increasing the code size by one word.
 
 ### 3.5 GPU Parallelization
 
-| 工作 | 平行方式 |
+| Task | Parallelization |
 |---|---|
-| PT move | 一個 warp 一條 walk，32 個 lane 分攤 $O(M)$ 的 delta，並以 `__shfl_xor_sync` 加總 |
-| Tabu move | 一個 block 一條 walk，thread 分攤 $2w(n-w)$ 個 swap，以 64-bit `atomicMin` 完成 argmin 與 tie-break |
-| Word enumeration | 每個 thread 以 combinatorial number system 定位區段，再以 Gosper's hack 依序列舉 |
-| Pool heuristic | 512 條 walk，以 bitset conflict matrix 增量更新 conflict count |
-| Exact clique | 以 `std::async` 在 host thread 上執行，與 GPU 非同步 |
+| PT move | One warp per walk; 32 lanes share the $O(M)$ delta computation and reduce it using `__shfl_xor_sync` |
+| Tabu move | One block per walk; threads share the $2w(n-w)$ swaps, with 64-bit `atomicMin` implementing argmin and tie-breaking |
+| Word enumeration | Each thread locates a segment using the combinatorial number system and then enumerates it sequentially using Gosper's hack |
+| Pool heuristic | 512 walks, with the conflict count incrementally updated using a bitset conflict matrix |
+| Exact clique | Run on a host thread using `std::async`, asynchronously with respect to the GPU |
 
 ## 4. Preliminary Results
 
-**New bounds。** 我們目前共改進 41 格：$d=8$ 有 25 格，$d=10$ 有 14 格，$d=14$ 有 2 格。截至 2026-11-01，所有 code 皆通過獨立驗證，其中 28 格比 table 上的值更大，最大差距為 $A(59,10,8) \ge 3011$（table 為 3000）。有 5 格在 1 秒內找到，推測 table 上的 code 並非 maximal，將另行確認並分開計算。$d=6$ 則尚無任何改進。
+**New bounds.** We have so far improved 41 entries: 25 for $d=8$, 14 for $d=10$, and 2 for $d=14$. As of 2026-11-01, all codes have passed independent verification; 28 entries exceed the values in the table, with the largest gap being $A(59,10,8) \ge 3011$ (the table value is 3000). Five entries were found within one second, suggesting that the codes in the table may not be maximal; these cases will be confirmed separately and counted separately. There have been no improvements for $d=6$.
 
-**Pilot experiment。** 每種方法執行 4 個 seed，每次 300 秒，使用 2048 條 walk。Portfolio 為 PT 與 D-core 各執行 150 秒，由同組 log 推算。
+**Pilot experiment.** Each method was run with 4 seeds for 300 seconds per run, using 2048 walks. The portfolio ran PT and D-core for 150 seconds each, with its results inferred from logs from the same runs.
 
 | Target | PT | D-core | Portfolio | PT + D-core |
 |---|---|---|---|---|
@@ -89,35 +89,35 @@ PT 提供 diversity，D-core 負責將 consensus 外的小區域解到底。Cliq
 | $A(57,10,8) \ge 2859$ | 0/4 | 3/4 | 3/4 | 4/4 |
 | **Total** | **5/16** | **10/16** | **13/16** | **16/16** |
 
-PT + D-core 的 16 次成功中，有 11 次由 core 補完；另外 5 次與 PT 單獨執行的 move 數完全相同，代表 D-core 沒有發揮作用。此外，16/16 與 13/16 的差異並不顯著（Fisher $p \approx 0.23$），且 4 個 target 都是這些方法先前成功過的格子。因此，這項結果只能作為 hypothesis。
+Of the 16 successes by PT + D-core, 11 were completed by the core; the other 5 had exactly the same number of moves as PT alone, indicating that D-core had no effect. Moreover, the difference between 16/16 and 13/16 is not significant (Fisher $p \approx 0.23$), and all 4 targets were entries on which these methods had previously succeeded. Therefore, this result can only be treated as a hypothesis.
 
 ## 5. Evaluation Plan
 
-**Target sets。** Target 與分析方法在實驗前固定。
+**Target sets.** The targets and analysis methods will be fixed before the experiment.
 
-- **Set A（28 格，known-feasible）**：從已改進的 41 格中，排除 4 個 pilot target、5 個疑似 non-maximal 的格子，以及 4 個 tabu 無法執行的 $M > 3750$ 格子，再從舊 record code 搜尋 $L+1$。這些 target 保證有解，但仍偏向本方法曾成功的格子。
-- **Set B（20 格，open）**：尚未被我們改進的 $d=8$ 與 $d=10$ near-miss。成功即為新紀錄，可用來檢驗 external validity。
+- **Set A (28 entries, known-feasible)**: From the 41 improved entries, exclude the 4 pilot targets, 5 suspected non-maximal entries, and 4 entries with $M > 3750$ that cannot be handled by tabu search, then search for $L+1$ starting from the old record code. These targets are guaranteed to be solvable, but are still biased toward entries on which this method has previously succeeded.
+- **Set B (20 entries, open)**: $d=8$ and $d=10$ near-misses that we have not yet improved. A success would be a new record and can be used to test external validity.
 
-**Baselines。** 比較對象包括 Rosin [2] 與 Echols [3] 的原始程式（使用 host 全部 CPU core，wall-clock 相同）、GPU seeded tabu、PT、D-core，以及 PT 與 D-core 各半的 portfolio。
+**Baselines.** The comparison methods include the original programs by Rosin [2] and Echols [3] (using all host CPU cores and the same wall-clock time), GPU seeded tabu, PT, D-core, and a portfolio allocating half the time to PT and half to D-core.
 
-**Metrics。** 主要指標是 300 秒內的 success rate。主要檢定為 PT + D-core 對 portfolio，以 target 為單位做 paired Wilcoxon signed-rank test，避免把同一 target 的多次 run 視為獨立樣本。次要指標為 time-to-target，失敗的 run 視為 censored。
+**Metrics.** The primary metric is the success rate within 300 seconds. The primary test compares PT + D-core with the portfolio using a paired Wilcoxon signed-rank test at the target level, avoiding treating multiple runs on the same target as independent samples. The secondary metric is time-to-target, with failed runs treated as censored.
 
-**Scalability。** 目前 GPU 約為 CPU 單核的 400 到 570 倍，但這不是公平比較。我們將實作 OpenMP baseline，比較 moves/s，並測試 512 到 4096 條 walk 對 success rate 的影響。先前 1/4 到 3/4 的觀察每組只有 4 次 run，尚不足以下結論。另以 ablation 實驗分別移除 reseed 與 GPU pool heuristic，檢驗各元件的貢獻。
+**Scalability.** The current GPU is approximately 400 to 570 times faster than a single CPU core, but this is not a fair comparison. We will implement an OpenMP baseline, compare moves per second, and test the effect of 512 to 4096 walks on the success rate. The previous observations of 1/4 to 3/4 were based on only 4 runs per group and are insufficient for a conclusion. We will also conduct ablation experiments that separately remove reseeding and the GPU pool heuristic to assess each component's contribution.
 
-**Correctness。** 每份 code 都須通過程式內建檢查與獨立的 Python verifier。Kernel 以 `compute-sanitizer --tool racecheck` 檢查 data race，並以已知最佳值的 Steiner system（如 $A(12,4,6)=132$）作為 sanity check。
+**Correctness.** Every code must pass the built-in checks and an independent Python verifier. Kernels will be checked for data races using `compute-sanitizer --tool racecheck`, and Steiner systems with known optimal values (such as $A(12,4,6)=132$) will be used as sanity checks.
 
-**Resources。** 實驗使用 RTX 4090 獨佔執行。GPU 實驗的預算上限約為 93 GPU-hours，在每日 24 GPU-hours 的額度內，單卡約需 4 天。
+**Resources.** The experiments will run exclusively on an RTX 4090. The GPU experiment budget is approximately 93 GPU-hours; within a quota of 24 GPU-hours per day, one card will require approximately 4 days.
 
 ## 6. Schedule and Risks
 
-| 週次 | 工作 |
+| Week | Work |
 |---|---|
-| 1 | 投稿第二批 bound；確認 non-maximal 格子；固定 target；跑通 baseline 程式 |
-| 2 | 執行 Set A 與 Set B；實作 OpenMP baseline |
-| 3 | 執行 scalability 與 ablation 實驗；進行統計分析 |
-| 4 | 完成論文，公開程式與 code |
+| 1 | Submit the second batch of bounds; confirm non-maximal entries; fix the targets; get the baseline programs running |
+| 2 | Run Set A and Set B; implement the OpenMP baseline |
+| 3 | Run the scalability and ablation experiments; conduct statistical analysis |
+| 4 | Complete the paper; release the programs and codes |
 
-主要風險是 PT + D-core 未明顯優於 portfolio。若發生這種情況，論文將改為主張方法之間的互補性，並分析 PT、D-core 與 LNS 各自適用的 target 特性。另一項風險是 table 更新快速，因此第一週會先投稿現有結果。
+The main risk is that PT + D-core will not significantly outperform the portfolio. If this happens, the paper will instead argue for complementarity among the methods and analyze the target characteristics for which PT, D-core, and LNS are each suitable. Another risk is that the table may be updated rapidly, so the existing results will be submitted in the first week.
 
 ## References
 
