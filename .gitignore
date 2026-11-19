@@ -1,7 +1,26 @@
+# Build output, logs and caches
+bin/
+logs/
+*.log
+code.txt
+__pycache__/
+.ruff_cache/
+
+# Downloaded or regenerable data
+data/seeds/
+data/neighbour_seeds/
+
+# Local only
+# SAT / clique repair experiments (personal, not shared)
+experiments/sat_clique/
+src/sat_repair.py
+src/pool_sat.py
+src/cpu_clique.cpp
+tests/test_sat_repair.py
 mail/
 scratch/
-neighbour_seeds/
 .claude/
 CLAUDE.md
 CLAUDE.local.md
 .mcp.json
+.codex/
