@@ -11,12 +11,12 @@ Start from an existing record code, add codewords, then repair the distance conf
 - **Tabu search**: swap a 1 and a 0 within a codeword, keeping the weight constant; a tabu memory of recent moves reduces cycling.
 - **Parallel tempering (PT)**: walks at different temperatures explore simultaneously and periodically swap temperature labels, balancing convergence against escaping local optima.
 - **Consensus backbone**: collect each walk's historical best; codewords that appear frequently in elite solutions and are mutually compatible are fixed as a consensus backbone.
-- **Difference core (D-core)**: the GPU enumerates candidate codewords compatible with the backbone and first completes the code with a GPU heuristic; depending on the pool size, it then hands off to the CPU MCQ exact maximum-clique solver. CPU and GPU run asynchronously.
+- **Difference core (D-core)**: the GPU enumerates candidate codewords compatible with the backbone and first completes the code with a GPU heuristic; depending on the pool size, it then hands off to the CPU MCQ exact maximum-clique solver. CPU and GPU run asynchronously. The idea adapts the D-core of CHILS ([Großmann, Langedal and Schulz, SEA 2025](https://doi.org/10.4230/LIPIcs.SEA.2025.22)) to a graph too large to build.
 - **Large Neighborhood Search (LNS)**: remove a set of codewords and search the candidate pool exactly for a larger replacement set, trading $k$ for $k+1$ to get past the limits of single-word moves.
 
 ## Results so far
 
-As recorded in [the proposal](docs/proposal.md), [its five key points](docs/proposal_five_points.md) and the [experiment log](docs/LOG.md):
+As recorded in [the proposal](docs/proposal.md) and the [experiment log](docs/LOG.md):
 
 - **41 entries** improved, of which **32 are already listed in Brouwer's table**; by distance: 25 with $d=8$, 14 with $d=10$ and 2 with $d=14$.
 - Every code found passes the program's built-in check and an independent Python verifier.
@@ -38,7 +38,7 @@ cw-bounds/
 ├── results/
 │   ├── found/      Every code found (cwsa format: each line lists the positions of the 1s)
 │   └── submit/     Submission files in 0/1 format (best version of each entry)
-├── docs/           Proposal and the full experiment log (LOG.md)
+├── docs/           Proposal, the full experiment log (LOG.md) and future directions
 ├── benchmarks/     Reproducible comparison with Echols' seeded tabu search (echols/)
 ├── third_party/    Pinned upstream code used by the benchmarks
 ├── bin/            Build output (not in git)

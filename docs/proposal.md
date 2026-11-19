@@ -51,7 +51,7 @@ In the implementation, only the temperature labels are exchanged, rather than co
 
 ### 3.3 Difference Core
 
-At fixed intervals (10 seconds by default), the host performs the following steps on the historical best code from every walk:
+This step adapts the D-core of CHILS [6], which runs local search on the subgraph where several concurrent solutions disagree, to an implicit graph. At fixed intervals (10 seconds by default), the host performs the following steps on the historical best code from every walk:
 
 1. **Elite selection**: Select walks whose cost is no more than $c_{\min}+1$, with at least 8 walks and at most half of all walks.
 2. **Backbone**: Greedily add to $B$ the words appearing in at least a fraction $\theta$ (0.9 by default) of the elite set, ordered by frequency, while skipping mutually conflicting words.
@@ -131,6 +131,6 @@ The main risk is that PT + D-core will not significantly outperform the portfoli
 
 [5] C. Dzoba, "New lower bounds for binary constant-weight codes from prescribed-automorphism search, and two quantum codes meeting their upper bounds," arXiv:2610.24025, 2026.
 
-[6] E. Großmann, K. Langedal, and C. Schulz, "Concurrent Iterated Local Search for the Maximum Weight Independent Set Problem," in *Proc. SEA*, 2025.
+[6] E. Großmann, K. Langedal, and C. Schulz, "Concurrent Iterated Local Search for the Maximum Weight Independent Set Problem," in *Proc. 23rd International Symposium on Experimental Algorithms (SEA 2025)*, LIPIcs, vol. 338, pp. 22:1–22:18, 2025. doi:10.4230/LIPIcs.SEA.2025.22
 
 [7] E. Tomita and T. Seki, "An Efficient Branch-and-Bound Algorithm for Finding a Maximum Clique," in *Proc. DMTCS*, 2003.
