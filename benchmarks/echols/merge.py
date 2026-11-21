@@ -8,7 +8,8 @@ Each RUN is a benchmark.py --out directory. Inside one run the methods were inte
 machine, an A/B comparison. Across runs they were not: rows from different runs differ in machine
 or time window, so the merged table is a system-level comparison and says so.
 
-A configuration is (method, N = --cpu-workers, walks, host). The merge refuses runs that give the
+A configuration is (method, N = --cpu-workers, walks, host). Virtual portfolios are derived
+inside each run from its pt and dcore trials, as in REPORT.md. The merge refuses runs that give the
 same case different inputs or targets, use different budgets, or repeat a configuration. It marks
 the result INCOMPLETE when a configuration lacks a valid result for a (case, seed) that another
 has, or when a source run was itself incomplete.
@@ -25,7 +26,7 @@ import statistics
 import sys
 from pathlib import Path
 
-from benchmark import VALID_RESULTS, format_tts, pairing, status_of
+from benchmark import VALID_RESULTS, format_tts, pairing, status_of, virtual_portfolios
 
 FRACTIONS = (0.1, 0.25, 0.5, 1.0)  # success-curve checkpoints, as fractions of the budget
 
@@ -61,6 +62,7 @@ def merge(runs):
                 f"source {run} is incomplete ({len(pending)} pending, {len(unpaired)} unpaired "
                 f"target(s), non-valid statuses {bad or 'none'})"
             )
+        records = records + virtual_portfolios(records)  # derived from pt and dcore of this run
         hashes = provenance.get("hashes", {})
         sources.append(
             dict(

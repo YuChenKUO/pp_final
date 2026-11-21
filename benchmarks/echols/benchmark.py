@@ -370,6 +370,49 @@ def run_trial(
     return record
 
 
+PORTFOLIOS = {"portfolio_pt_dcore": ("pt", "dcore"), "portfolio_dcore_pt": ("dcore", "pt")}
+STATUS_ORDER = {"clean": 0, "unknown": 1, "interference": 2}
+
+
+def virtual_portfolios(records):
+    """Virtual sequential portfolios (proposal: half the budget for PT, half for D-core), derived
+    from the pt and dcore trials of the same (case, seed) instead of being run. The second method
+    starts from the seed code, as in its own trial; a run's first half is what that method alone
+    does in its first half, since a seed fixes its trajectory. The restart overhead of a real
+    portfolio is not counted. Only (case, seed) pairs where both trials are valid are derived."""
+    valid = {(r["case"], r.get("seed"), r["method"]): r for r in records if r["status"] in VALID_RESULTS}
+    derived = []
+    for name, (first, second) in PORTFOLIOS.items():
+        for (case, seed, method), a in sorted(valid.items(), key=lambda item: str(item[0])):
+            b = valid.get((case, seed, second))
+            if method != first or b is None:
+                continue
+            half = a["seconds"] / 2
+            ta, tb = (r["success_seconds"] if r["status"] == "SUCCESS" else float("inf") for r in (a, b))
+            used = [a] if ta <= half else [a, b]
+            tts = ta if ta <= half else half + tb if tb <= half else None
+            worst = max((status_of(r) for r in used), key=STATUS_ORDER.get)
+            derived.append(
+                dict(
+                    case=case,
+                    suite=a["suite"],
+                    method=name,
+                    seed=seed,
+                    seconds=a["seconds"],
+                    target=a.get("target"),
+                    walks=a.get("walks"),
+                    status="SUCCESS" if tts is not None else "TIMEOUT",
+                    success_seconds=tts,
+                    virtual=True,
+                    derived_from=[f"{r['method']} seed {seed}" for r in used],
+                    interference_status=worst,
+                    interference=[x for r in used for x in r.get("interference", [])],
+                    monitor_unknown=[x for r in used for x in r.get("monitor_unknown", [])],
+                )
+            )
+    return derived
+
+
 def median_tts(valid):
     """Median time-to-solution over valid trials, unsolved ones counted as infinite; inf means
     half or fewer were solved (shown as > budget)."""
@@ -430,6 +473,7 @@ def status_of(record):
 
 def report(out, slow_fraction=None):
     records = [json.loads(line) for line in (out / "results.jsonl").read_text().splitlines() if line.strip()]
+    records += virtual_portfolios(records)
     grouped = collections.defaultdict(list)
     for row in records:
         grouped[(row["suite"], row["case"], row["method"])].append(row)
@@ -530,6 +574,9 @@ def report(out, slow_fraction=None):
         "Median TTS = median time-to-solution, unsolved trials counted as infinite (> budget when",
         "half or fewer are solved). PAR-2 = success time, or 2 × budget for TIMEOUT / NOT_FOUND.",
         "ERROR, INVALID and UNAVAILABLE are excluded from rates and PAR-2 and shown separately.",
+        "portfolio_pt_dcore / portfolio_dcore_pt are virtual: derived from the pt and dcore trials of",
+        "the same seed (first method for half the budget, then the second from the seed code); not run,",
+        "restart overhead not counted.",
         "No statistical significance claim; seeds are repeated measurements within each target.",
         "",
         "Every valid trial is clean, interference (foreign CPU load on its assigned cores or a",

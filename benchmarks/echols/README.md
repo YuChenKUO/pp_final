@@ -77,6 +77,7 @@ python3 benchmarks/echols/benchmark.py \
 | `lns` | 我們的 `-lns 6` |
 | `pt_dcore_noreseed` | 消融：`pt_dcore` 加 `-noreseed`（D-core 不從骨幹重啟 walk） |
 | `pt_dcore_nopool` | 消融：`pt_dcore` 加 `-dgpu 0`（不用 GPU pool heuristic，只靠精確 clique 補完） |
+| `portfolio_pt_dcore`、`portfolio_dcore_pt` | **推算、不實際執行**：同一 seed 的 `pt` 與 `dcore` 各取前一半時限（先 PT 後 D-core，或相反；第二個從 seed code 重新開始），由 `REPORT.md` 與 `merge.py` 自動算出；不含第二次啟動的開銷 |
 | `cpu_pt_dcore` | CPU 版（`--ours-cpu-bin`，預設 `bin/cwsa_cpu`）的 `-pt 0.3 3.0 -dcore 10` |
 
 `cpu_*` 方法跑在 `--cpu-workers` 個核心上：命令列加上 `-threads N`（CPU 版用 `std::thread`，不是 OpenMP；
@@ -103,6 +104,8 @@ D-core 每 10 秒觸發，2 秒 smoke 僅驗證啟動、搜尋與輸出流程，
 | `known` | 8 | 作者 repo 的**完整**證書，目標多一字；本地有合法證書證明可解 | 主要成功率比較 |
 | `frontier` | 8 | 本地最佳證書，目標再多一字 | 繼續找解；不保證存在 |
 | `recovery` | 6 | 作者證書固定刪掉一字，要求補回 | 校準，可能只要直接補回，不能當主要優勢證據 |
+| `setA` | 28 | proposal 的 Set A：我們改進過的 41 格，排除 pilot 4 格、表上 code 非 maximal 的 5 格、M > 3750 的 4 格；從**改進前**的表上紀錄 code 出發，目標 L+1 | 主實驗（已知可解） |
+| `pilot` | 4 | proposal pilot 的 4 個目標，同樣從改進前的紀錄 code 出發 | 調 `-walks` 用，不與 setA 重疊 |
 
 `known` 的目標為 A(27,8,8)≥776、A(29,8,7)≥352、A(30,8,7)≥405、A(31,8,7)≥476、
 A(33,8,7)≥558、A(31,8,8)≥1353、A(38,8,6)≥304、A(40,8,7)≥1231。
@@ -111,7 +114,12 @@ A(33,8,7)≥558、A(31,8,8)≥1353、A(38,8,6)≥304、A(40,8,7)≥1231。
 這些 known 題目已被我們的方法解過，因此選題偏向我們；frontier 也是先前測試過的本地難題。
 這套資料不是全新、獨立的 held-out test，不能直接推出對所有 CW 問題的優越性。
 `frontier` 的「最佳」指本地準備時的值，不代表已核對最新全球紀錄。
-`--suite all` 會選 known、frontier、recovery；主比較建議分開跑 known 與 frontier。
+`--suite all` 會選 smoke 以外的所有組；主比較建議各組分開跑。
+
+`setA` 與 `pilot` 的來源在 `old_records.json`：每格改進前的紀錄值、Brouwer 表上的下載網址
+（取自快照 `data/table/andw.html`）、原始檔 SHA-256，以及排除原因。`prepare.py` 會把缺少的原始檔下載到
+`data/seeds/brouwer_old/`（不進 git），SHA-256 不符就停止；每格的 L+1 可解性以 `results/found/` 的證書佐證。
+這兩組都是我們先前成功過的格子，選題偏向我們的方法。
 
 ## 公平性與計時
 

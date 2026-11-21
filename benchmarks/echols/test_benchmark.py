@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Harness regression tests; simulated solver tests never enter benchmark results."""
 
+import collections
 import json
 import os
 import subprocess
@@ -234,6 +235,30 @@ class HarnessTest(unittest.TestCase):
         )  # fmt: skip
         self.assertIsNone(lns["best_ever"])
 
+    def test_virtual_portfolio_runs_each_method_for_half_the_budget(self):
+        def trial(method, seed, tts, status="clean"):
+            return dict(
+                case="c", suite="setA", method=method, seed=seed, seconds=300, walks=2048,
+                status="SUCCESS" if tts else "TIMEOUT", success_seconds=tts, interference_status=status,
+            )  # fmt: skip
+
+        records = [
+            trial("pt", 1, 100), trial("dcore", 1, None, "interference"),  # PT solves in its half
+            trial("pt", 2, None), trial("dcore", 2, 140),  # D-core solves 140 s into its half
+            trial("pt", 3, 200), trial("dcore", 3, 160),  # both only after their half
+            trial("pt", 4, 50),  # no dcore trial: nothing derived
+        ]  # fmt: skip
+        got = {(r["method"], r["seed"]): r for r in benchmark.virtual_portfolios(records)}
+        self.assertEqual(len(got), 6)
+        self.assertEqual(got[("portfolio_pt_dcore", 1)]["success_seconds"], 100)
+        self.assertEqual(got[("portfolio_pt_dcore", 1)]["interference_status"], "clean")  # dcore unused
+        self.assertEqual(got[("portfolio_dcore_pt", 1)]["success_seconds"], 250)
+        self.assertEqual(got[("portfolio_dcore_pt", 1)]["interference_status"], "interference")
+        self.assertEqual(got[("portfolio_pt_dcore", 2)]["success_seconds"], 290)
+        self.assertEqual(got[("portfolio_dcore_pt", 2)]["success_seconds"], 140)
+        self.assertEqual(got[("portfolio_pt_dcore", 3)]["status"], "TIMEOUT")
+        self.assertTrue(all(r["virtual"] for r in got.values()))
+
     def test_median_tts_counts_unsolved_as_infinite(self):
         def trials(*times):
             return [dict(status="SUCCESS", success_seconds=x) if x else dict(status="TIMEOUT") for x in times]
@@ -439,8 +464,13 @@ class HarnessTest(unittest.TestCase):
 
     def test_frozen_inputs_and_problem_parameters(self):
         manifest = json.loads((HERE / "manifest.json").read_text())
-        self.assertEqual(len(manifest["cases"]), 23)
+        suites = collections.Counter(case["suite"] for case in manifest["cases"])
+        self.assertEqual(
+            suites, dict(smoke=1, recovery=6, known=8, frontier=8, setA=28, pilot=4)
+        )  # proposal sec. 5: Set A has 28 entries
         for case in manifest["cases"]:
+            if case["suite"] in ("setA", "pilot"):  # L+1 is feasible: our certificate is still there
+                self.assertEqual(sha256(ROOT / case["witness"]), case["witness_sha256"])
             path = HERE / case["input"]
             self.assertEqual(sha256(path), case["sha256"])
             self.assertEqual(
