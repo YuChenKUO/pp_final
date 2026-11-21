@@ -53,6 +53,7 @@ relative to the root.
 ```bash
 make                                         # build bin/cwsa (needs nvcc, sm_86 / sm_89)
 scripts/fetch_seeds.sh 8                     # download d=8 record codes into data/seeds/d8/
+make bin/cwsa_cpu                           # CPU port (g++ only): same options, -threads T (default min(cores,4))
 ```
 
 ## Common commands
