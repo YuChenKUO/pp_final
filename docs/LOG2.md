@@ -179,3 +179,22 @@ GPU 實測（4090，GPU 空閒，所有 trial 都 clean；**每組只有 1 個 s
 - 讓隊友知道我們在做什麼，從 `.gitignore` 拿掉 `docs/LOG2.md`（`AGENTS.md` 仍然 ignore）。提到隊友的地方不寫名字。
 - 這時實驗 #1 還在跑。之後的 walks 值的 `provenance.json` 會記錄新的 commit（只有 `.gitignore` 和這份 log 不同，
   程式和 binary 的 hash 相同），commit 之前開始的則會記成 dirty（`.gitignore`）。
+
+## 11-21 22:50：實驗 #1（-walks 調參）結果
+
+- 設定：pilot 4 題，`pt_dcore`，seeds 1–5，300 s，`--cpu-workers 8`，GPU 0，walks ∈ {512, 1024, 2048, 4096}，
+  四個 walks 依序跑（不是交錯），21:04–22:50。80 個 trial 全部 clean，沒有 interference。
+  結果在 `benchmarks/echols/results/tune_walks_*`，合併表在 `tune_walks_merged/MERGED.md`。
+- 每個 walks 20 個 trial 合計：
+
+  | walks | 解出 | 合併 median TTS | PAR-2 (s) |
+  |---:|---:|---:|---:|
+  | 512 | 13/20 | ≈ 68 s | 239 |
+  | 1024 | 18/20 | ≈ 49 s | 105 |
+  | 2048 | 20/20 | ≈ 49 s | 51 |
+  | 4096 | 19/20 | ≈ 40 s | 71 |
+
+- 512 明顯最差（(57,10,8) 只解 2/5）。2048 是唯一全部解出、PAR-2 最低的；4096 的 median 較低，
+  但 (33,8,7) seed 4 沒解出。每題只有 5 seeds，2048 和 4096 的差距不顯著。
+- TTS 多半落在 30/40/50 s 附近，表示成功大多發生在 D-core 輪次（約每 10 s 一次），所以 median 的差距有 10 s 的量化。
+- 決定：主實驗沿用預設 walks = 2048（全解出、PAR-2 最低，也和之前的設定一致）。
