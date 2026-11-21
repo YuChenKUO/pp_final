@@ -198,3 +198,16 @@ GPU 實測（4090，GPU 空閒，所有 trial 都 clean；**每組只有 1 個 s
   但 (33,8,7) seed 4 沒解出。每題只有 5 seeds，2048 和 4096 的差距不顯著。
 - TTS 多半落在 30/40/50 s 附近，表示成功大多發生在 D-core 輪次（約每 10 s 一次），所以 median 的差距有 10 s 的量化。
 - 決定：主實驗沿用預設 walks = 2048（全解出、PAR-2 最低，也和之前的設定一致）。
+
+## 11-21 23:17：合併 main（CPU 版）、CPU 版 smoke test、開跑實驗 #2
+
+- 把 `origin/main` 合進 `bench/monitoring`（`f064f75`），多了隊友的 `src/cwsa_cpu.cpp`、Makefile 的 `bin/cwsa_cpu`。
+  沒有衝突，`cwsa.cu` 沒變，`bin/cwsa` 不用重 build。
+- CPU 版 smoke test（`results/cpuport_smoke_20261121_2316`）：pilot (29,8,7)，`cpu_pt_dcore`，seeds 1–2，30 s，8 threads。
+  harness 接得起來（約 7e6 moves/s，D-core 正常），30 s 內兩個都 TIMEOUT。
+  **問題**：CPU 版沒有處理 SIGTERM，兩個 trial 都是 returncode -15、log 沒有 `RESULT` 行，best/bestEver 沒記到。
+  它大約每 2 s 才檢查一次時間，所以幾乎每次都會在印 `RESULT` 前被 harness 的 SIGTERM 殺掉。
+  要請隊友照 `cwsa.cu` 的 `gStop` 做法修（主迴圈、pool、MCQ 檢查旗標，收到就停並印 `RESULT`）。
+- 實驗 #2（Set A 主實驗）背景開跑：`scratch/run_setA.sh`，28 題 × echols,gpu_tabu,pt,dcore,pt_dcore × seeds 1–5，
+  300 s，`--cpu-workers 8`，walks 2048，GPU 0，commit `f064f75`。700 trials，上限 58.3 小時。
+  輸出 `results/setA_main`，log `results/setA_main.log`。跑完之前不要在 `~/pp_final` 合併、切 branch 或重 build。
