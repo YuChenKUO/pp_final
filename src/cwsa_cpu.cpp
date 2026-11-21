@@ -3,7 +3,7 @@
 // algorithm here, with "one block/warp per walk" becoming "one host thread works through whole walks".
 //
 // Usage: ./cwsa_cpu n d w M [-walks 64] [-threads min(cores,4)] [-iters 1e7] [-T0 1.0] [-T1 0.05] [-seed 1]
-//        [-tabu] [-restart R] [-pt Tmin Tmax] [-dcore secs] [-dtheta 0.9] [-dgpu secs]
+//        [-tabu] [-restart R] [-pt Tmin Tmax] [-dcore secs] [-dtheta 0.9] [-dgpu secs] [-noreseed]
 //        [-scan] [-lns K] [-init file] [-keep K] [-time secs] [-o code.txt]
 // -dgpu is the time given to the pool clique heuristic (named after the GPU flag); -weight and
 // -exchange are not ported (-weight was a negative result, -exchange is the k<=2 case of -lns).
@@ -666,7 +666,7 @@ int main(int argc, char** argv) {
     int threads =
         std::clamp((int)std::thread::hardware_concurrency(), 1, 4);  // modest default: shared machines
     uint64_t seed = 1;
-    bool tabu = false, scan = false, pt = false;
+    bool tabu = false, scan = false, pt = false, noreseed = false;
     int lnsK = 0;
     double dperiod = 0, dtheta = 0.9, dgpu = 3;
     float ptMin = 0.1f, ptMax = 1.5f;
@@ -694,6 +694,9 @@ int main(int argc, char** argv) {
             dperiod = atof(argv[++a]);
         } else if (!strcmp(argv[a], "-dtheta"))
             dtheta = atof(argv[++a]);
+        else if (!strcmp(argv[a], "-noreseed"))
+            noreseed =
+                true;  // ablation: the D-core only tries to complete a code, walks never restart from B
         else if (!strcmp(argv[a], "-dgpu"))
             dgpu = atof(argv[++a]);
         else if (!strcmp(argv[a], "-pt")) {
@@ -922,7 +925,7 @@ int main(int argc, char** argv) {
             if (tabu)
                 tabuSteps(p, W[i], t, chunk, restartAfter, sd, snap, found, i);
             else
-                annealSteps(p, W[i], t, chunk, pt ? &hTw[i] : nullptr, pt, snap, found, i);
+                annealSteps(p, W[i], t, chunk, pt ? &hTw[i] : nullptr, true, snap, found, i);
         });
         f = found;
         for (int i = 0; i < walks; i++) hc[i] = W[i].cur;
@@ -956,9 +959,10 @@ int main(int argc, char** argv) {
             // Proven-dead backbones raise theta; otherwise even walks restart from B with their
             // best forgotten (odd walks keep their trajectories for diversity).
             auto reseed = [&](const std::vector<uint64_t>& B) {
+                for (int i = 0; i < walks; i++) hostBestEver = std::min(hostBestEver, W[i].best);
+                if (noreseed) return;
                 sd.w = B;
                 sd.k = (int)B.size();
-                for (int i = 0; i < walks; i++) hostBestEver = std::min(hostBestEver, W[i].best);
                 if (pt) {  // restart the hotter half of every ladder from the backbone
                     parFor(walks, threads, [&](int i) {
                         if (hTw[i] >= ladder[PTL / 2]) reseedWalk(p, sd, W[i]);
@@ -1061,10 +1065,8 @@ int main(int argc, char** argv) {
                         prom->set_value(std::move(R));
                     }).detach();
                 } else {
-                    printf(
-                        "  dcore %.1fs: theta %.3f, backbone %zu, pool %zu too large for exact clique, "
-                        "reseeding\n",
-                        secs(), dtheta, R.B.size(), R.pool.size());
+                    printf("  dcore %.1fs: theta %.3f, backbone %zu, pool %zu too large for exact clique%s\n",
+                           secs(), dtheta, R.B.size(), R.pool.size(), noreseed ? "" : ", reseeding");
                     if (!R.B.empty()) reseed(R.B);
                 }
             }
@@ -1079,8 +1081,7 @@ int main(int argc, char** argv) {
         printf("pt: %d ladders of %d, T %.3g..%.3g, swap acceptance %.1f%%\n", walks / PTL, PTL, ptMin, ptMax,
                100.0 * ptSwapped / std::max(1ll, ptTried));
     int bestEver = std::min(best, hostBestEver);  // tabu walks wander, so also report the lowest cost reached
-    if (tabu || pt)
-        for (auto& k : W) bestEver = std::min(bestEver, k.best);
+    for (auto& k : W) bestEver = std::min(bestEver, k.best);
     printf("RESULT found=%d best=%d bestEver=%d moves=%lld secs=%.2f%s\n", f >= 0 || !coreCode.empty(), best,
            bestEver, t, el, coreCode.empty() ? "" : " (completed by difference core)");
     {  // self-check: walk 0's incrementally maintained cost must match a recomputation
