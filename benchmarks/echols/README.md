@@ -16,12 +16,10 @@
 | `third_party/cwc-seeded-tabu-search/src/` | 作者原始 C 程式；setup 下載，未修改 |
 | `third_party/cwc-seeded-tabu-search/bin/sbst` | 作者編譯出的執行檔 |
 | `src/cwsa.cu` / `bin/cwsa` | 我們的 CUDA 原始碼 / 執行檔 |
+| `bin/cwsa_cpu` | 我們的方法的 OpenMP CPU 版執行檔（`cpu_*` 方法使用；尚待加入） |
+| `benchmarks/echols/monitor.py` | 每次 trial 的干擾監測（CPU 時間、外來負載、GPU 取樣） |
 
-以下指令都從 repository 根目錄執行：
-
-```bash
-cd /tmp2/b12902056/cw
-```
+以下指令都從 repository 根目錄執行。
 
 需求為 Linux、Python 3.10+、git、gcc/make；跑我們的 GPU 方法還需要 nvcc、可用的 NVIDIA driver、
 以及相符架構的 GPU。目前 Makefile 編譯 sm_86 / sm_89（3090 / 4090）。Python 不需要額外套件。
@@ -76,6 +74,12 @@ python3 benchmarks/echols/benchmark.py \
 | `dcore` | 我們的 `-dcore 10` |
 | `pt_dcore` | 我們的 `-pt 0.3 3.0 -dcore 10` |
 | `lns` | 我們的 `-lns 6` |
+| `cpu_pt_dcore` | OpenMP 版（`--ours-cpu-bin`，預設 `bin/cwsa_cpu`）的 `-pt 0.3 3.0 -dcore 10` |
+
+`cpu_*` 方法跑在 `--cpu-workers` 個核心上：`OMP_NUM_THREADS` 設為該數字、`CUDA_VISIBLE_DEVICES`
+設為空字串（看不到任何 GPU），walk 數用 `--cpu-walks`（預設同 `--walks`）。harness 假設 CPU 版的
+命令列參數、輸出檔格式與 `RESULT found=…` 那一行都和 `cwsa` 相同。要加其他 CPU 方法，在
+`benchmark.py` 的 `METHODS` 加一筆 `device="cpu"`、參數與對應 GPU 方法相同的項目即可。
 
 例如消融比較：
 
@@ -123,10 +127,56 @@ A(33,8,7)≥558、A(31,8,8)≥1353、A(38,8,6)≥304、A(40,8,7)≥1231。
 * 原版會從 0/1 seed 自行推算 d；腳本強制 seed 的實際最小距離等於題目 d，避免悄悄解成不同問題。
 * 每個成功結果都檢查大小、長度、重量、互異與所有成對距離，並另外呼叫 `src/verify.py`。
   找到比 target 更多字也算成功。原始結果、統一格式結果與驗證 log 都會保留。
+* 證書驗證在**停止所有 solver、結束監測之後**才做，不會讓其他 worker 多跑或拉長監測時間窗。
+  `result.json` 分別記錄 `search_seconds`、`cleanup_seconds`、`validation_seconds`。
 * 父程序約每 20 ms 觀測一次完成情形，因此成功時間有觀測誤差；deadline 邊界的合法輸出會另外標記。
 
-如果 GPU 或 binary 不可用，記為 `UNAVAILABLE`，不算演算法失敗，也不會產生假的 GPU 成績。
+**開跑前檢查**：任何指定方法的 binary 或 GPU 不可用時，harness 直接拒絕開始，也不建立輸出目錄。
+刻意要缺測時才加 `--allow-unavailable`，此時缺的方法記為 `UNAVAILABLE`（不算演算法失敗），
+`REPORT.md` 開頭會標示 **INCOMPLETE COMPARISON**，不能拿來排名。
+報表會依 `provenance.json` 的 plan 逐一核對每個 (題目, seed, 方法)：只要有 trial 尚未完成，或某題上
+各方法「有效結果的 seed 集合」不同（例如 PT 只在 seed 1 有效、Echols 只在 seed 2 有效，次數相同但不是
+配對比較），或有規劃的 seed 不是每個方法都有效，也會標示 INCOMPLETE 並列出各方法有效的 seeds。
 `nvidia-smi` 能看到 GPU 但 CUDA 執行出錯時，會是 `ERROR`，並保留原始 log。
+
+**卡死的程序**：所有 `nvidia-smi` 呼叫都有逾時且不會等待卡死的程序。solver 被 SIGKILL 後超過
+`--reap-seconds`（預設 10 秒）仍未結束（例如卡在 GPU driver），該 trial 記為基礎設施錯誤
+（`stuck_pids`、`infrastructure_error`；沒找到解時狀態為 `ERROR`），harness **停止後續所有 trial**
+並以 exit code 3 結束，剩下的 trial 列為 pending。先檢查 GPU／driver，再重跑到新的 `--out`。
+
+## 共用機器上的干擾監測
+
+機器不是獨佔時，每次 trial 都會記錄干擾程度（`result.json` 的 `monitor`、`interference_status`、
+`interference`、`monitor_unknown` 欄位）。每個 trial 判定為三種之一：
+
+* **clean**：有足夠證據顯示沒有外來負載。
+* **interference**：量到外來 CPU 負載或外來 GPU process。
+* **unknown**：證據不足或無法判讀，**不會當成 clean**。例如時間窗短於 1 秒（`/proc/stat` 以 10 ms 計）、
+  sampler 提早結束或沒有輸出、GPU 取樣涵蓋率低於一半、compute PID 對不上 solver（PID namespace）。
+  GPU 方法要判為 clean，必須**有 GPU 取樣、而且看到 solver 自己的 compute process**；不論 trial 多短，
+  缺任何一項都是 unknown。`--monitor-interval 0`（關閉 GPU 取樣）時，GPU 方法一律為 unknown。
+  取樣間隔最小 0.1 秒（`nvidia-smi` 的下限）；涵蓋率以實際取樣間隔計算。
+
+| 項目 | 怎麼量 | 判定 |
+|---|---|---|
+| 外來 CPU 負載 | 指派核心在 `/proc/stat` 的忙碌時間，扣掉 solver 自己的 CPU 時間 | 超過 `--max-foreign-cpu`（預設 10%）為 interference |
+| solver 有效 CPU 使用率 | solver 的 CPU 時間 ÷（核心數 × wall-clock） | 只記錄；程式本身的序列階段也會讓它低於 100% |
+| 外來 GPU process | `nvidia-smi -lms` 取樣到不屬於本次 trial 的 compute process；solver 只有一個 CUDA process，看到兩個以上不同 PID 一定有外人 | interference；只看到一個對不上的 PID 為 unknown |
+| GPU 狀態 | 使用率、記憶體、功耗、SM clock、溫度（每 `--monitor-interval` 秒）；sampler 的退出狀態與 stderr 也會保存 | 只記錄；資料不足時為 unknown |
+| 吞吐量 | 從 `cwsa` 輸出解析 moves/s | 低於同組中位數的 `--slow-fraction`（預設 0.9）倍列為 throughput outlier，**僅供參考** |
+
+* 吞吐量 outlier 不代表有干擾：提早成功（啟動時間占比高）、D-core 暫停與 pool search 都會降低整段
+  平均 moves/s。不要用它決定刪除哪些 trial；要比較硬體吞吐量請用固定時間窗另外量。
+* `--cpus 0-7` 可指定 solver 用哪些核心（不可重複）；共用機器上請挑空閒的**實體**核心。指派到同一
+  實體核心的超執行緒時會印出警告，並記錄在 `provenance.json`。
+* 有空餘核心時，harness 本身與 `nvidia-smi` 取樣程序會被綁到 solver 核心**及其 SMT sibling** 以外的核心。
+* interference 與 unknown 的 trial 仍計入成績，`REPORT.md` 另列「Trials to review」與原因。
+  請把它們重跑到新的 `--out`，比較後再決定是否採用，並在論文中說明處理方式。
+* `cwsa` 的 `bestEver` 只有純 tabu（`gpu_tabu`）是真正的歷史最佳；其他方法的 `best_ever` 記為空值，
+  另有 `final_best_cost`（結束時各 walk 的最佳 cost）。
+* 方法順序在每個 (題目, seed) 內隨機打散，所有要互相比較的方法應放在**同一次**執行裡交錯跑，
+  讓背景負載的起伏平均分攤；不要把同一個比較拆到不同機器或不同時段。
+* `provenance.json` 也記錄 CPU 型號、核心數、GPU 功耗上限與 clock、本 repo 的 commit 與未提交變更。
 
 ## 輸出與判讀
 
@@ -136,12 +186,12 @@ A(33,8,7)≥558、A(31,8,8)≥1353、A(38,8,6)≥304、A(40,8,7)≥1231。
 
 | 輸出 | 內容 |
 |---|---|
-| `REPORT.md` | 每題、每方法成功數／有效次數、缺測、錯誤、PAR-2 |
+| `REPORT.md` | 每題、每方法成功數／有效次數、interference／unknown 數、缺測、錯誤、PAR-2，需複查 trial 的原因，以及比較是否完整 |
 | `summary.csv` | 相同彙總，可匯入試算表 |
 | `results.jsonl` | 每次實驗與 CPU attempts 的完整資料 |
 | `provenance.json` | 方法執行順序、參數、CPU affinity、GPU、程式 hash、上游 commit |
 | `inputs/`、`manifest.json` | 該次實驗選中的固定輸入副本與可重跑 manifest |
-| `trials/<case>/seed<S>/<method>/` | 每次執行的 `result.json`、stdout 與成功證書 |
+| `trials/<case>/seed<S>/<method>/` | 每次執行的 `result.json`、stdout 與成功證書；GPU 方法另有 `gpu_samples.csv`、`gpu_apps.csv` 與 sampler 的 `.err` |
 | `certificate.positions`、`verification.log` | 成功結果與獨立驗證紀錄 |
 
 PAR-2 使用成功時間；`TIMEOUT` 或 `NOT_FOUND` 計為兩倍時限。
