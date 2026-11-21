@@ -6,10 +6,17 @@
 // GPU: one warp per independent walk, lanes split the O(M) delta evaluation.
 //
 // Usage: ./cwsa n d w M [-walks 4096] [-iters 1e7] [-T0 1.0] [-T1 0.05] [-seed 1] [-cpu] [-o code.txt]
+//   search:  [-tabu] [-restart R] [-weight] [-pt Tmin Tmax] [-time secs]
+//   seeding: [-init code.txt] [-keep K]
+//   D-core:  [-dcore period] [-dtheta 0.9] [-dgpu secs (0 = no GPU pool heuristic)] [-noreseed]
+//   no walks: [-scan] [-exchange] [-lns K]
+// Last line: RESULT found=0|1 best=<final cost> bestEver=<lowest cost reached> moves=<per walk> secs=<s>
+// SIGTERM (the benchmark deadline) stops the search early; RESULT is still printed.
 #include <algorithm>
 #include <cctype>
 #include <chrono>
 #include <cmath>
+#include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -20,6 +27,10 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+// Set by SIGTERM (the benchmark deadline): stop searching, including D-core pool and clique
+// searches, then print RESULT and exit normally.
+static volatile std::sig_atomic_t gStop = 0;
 
 #define CK(x)                                                                                  \
     do {                                                                                       \
@@ -623,7 +634,7 @@ __global__ void profileKKernel(int n, int w, int d, const uint64_t* code, int M,
 // adjacent = compatible), i.e. a maximum clique. Simple branch and bound, fine for pools <= ~300.
 static void maxClique(const std::vector<uint64_t>& pool, int d, std::vector<int>& cur, std::vector<int> cand,
                       std::vector<int>& best, long long& budget) {
-    if (--budget < 0) return;
+    if (--budget < 0 || gStop) return;
     if (cur.size() > best.size()) best = cur;
     while (!cand.empty()) {
         if (cur.size() + cand.size() <= best.size()) return;
@@ -656,7 +667,7 @@ struct ColorClique {
         expand(P);
     }
     void expand(std::vector<uint64_t> P) {
-        if (--budget < 0) return;
+        if (--budget < 0 || gStop) return;
         std::vector<int> order, color;  // greedy colouring of P: color[i] bounds cliques among order[0..i]
         std::vector<uint64_t> Q = P;
         for (int k = 1;; k++) {
@@ -858,7 +869,7 @@ static bool gpuPoolClique(const std::vector<uint64_t>& pool, int d, int k, doubl
     CK(cudaGetLastError());
     auto t0 = std::chrono::steady_clock::now();
     int f = -1;
-    for (long long t = 0; f < 0; t += 5000) {
+    for (long long t = 0; f < 0 && !gStop; t += 5000) {
         poolStep<<<walks, 128>>>(N, W, k, dConf, pw, t, 5000, dFound);
         CK(cudaMemcpy(&f, dFound, 4, cudaMemcpyDeviceToHost));
         if (std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() > secs) break;
@@ -1045,10 +1056,11 @@ static bool gpuFreeWords(const Params& p, const std::vector<uint64_t>& code, uns
 }
 
 int main(int argc, char** argv) {
+    std::signal(SIGTERM, [](int) { gStop = 1; });
     if (argc < 5) {
         fprintf(stderr,
                 "usage: %s n d w M [-walks W] [-iters I] [-T0 t] [-T1 t] [-tabu] [-restart R] [-seed s] "
-                "[-cpu] [-o file]\n",
+                "[-cpu] [-o file]\n  (full option list in the comment at the top of cwsa.cu)\n",
                 argv[0]);
         return 2;
     }
@@ -1058,7 +1070,7 @@ int main(int argc, char** argv) {
     bool cpu = false, tabu = false, scan = false, exchange = false, weight = false;
     int lnsK = 0;
     double dperiod = 0, dtheta = 0.9, dgpu = 3;
-    bool pt = false;
+    bool pt = false, noreseed = false;  // -noreseed: D-core never restarts walks (ablation)
     float ptMin = 0.1f, ptMax = 1.5f;
     const char* out = "code.txt";
     const char* init = nullptr;
@@ -1086,6 +1098,8 @@ int main(int argc, char** argv) {
             dtheta = atof(argv[++a]);
         else if (!strcmp(argv[a], "-dgpu"))
             dgpu = atof(argv[++a]);
+        else if (!strcmp(argv[a], "-noreseed"))
+            noreseed = true;
         else if (!strcmp(argv[a], "-pt")) {
             pt = true;
             ptMin = atof(argv[++a]);
@@ -1197,7 +1211,7 @@ int main(int argc, char** argv) {
             std::mt19937_64 rng(seed);
             std::vector<int> stamp(prof.size(), -1), gainHist(4, 0);
             long long iters = 0, skipped = 0;
-            while (secs() < limit) {
+            while (secs() < limit && !gStop) {
                 iters++;
                 const NearK& u = prof[rng() % prof.size()];
                 std::vector<int> R(u.c, u.c + u.cnt);
@@ -1449,7 +1463,7 @@ int main(int argc, char** argv) {
         std::future<CoreResult> coreJob;
         std::vector<uint64_t> coreCode;  // set when the difference-core step completes a code itself
         uint64_t* dSeedB = nullptr;
-        for (; t < p.iters && f < 0 && coreCode.empty() && secs() < limit; t += chunk) {
+        for (; t < p.iters && f < 0 && coreCode.empty() && secs() < limit && !gStop; t += chunk) {
             if (tabu)
                 tabuKernel<<<blocks, threads, smem>>>(p, walks, st, t, chunk, restart, found);
             else
@@ -1493,6 +1507,7 @@ int main(int argc, char** argv) {
                 // ponytail: restarted walks may still move backbone words; freezing B would shrink
                 // the move scan, add it if the core step proves useful.
                 auto reseed = [&](const std::vector<uint64_t>& B) {
+                    printf("  dcore %.1fs: reseed walks from backbone %zu\n", secs(), B.size());
                     if (dSeedB) cudaFree(dSeedB);
                     CK(cudaMalloc(&dSeedB, 8 * B.size()));
                     CK(cudaMemcpy(dSeedB, B.data(), 8 * B.size(), cudaMemcpyHostToDevice));
@@ -1543,10 +1558,10 @@ int main(int argc, char** argv) {
                     fflush(stdout);
                     if (dead)
                         dtheta = 1 - (1 - dtheta) / 2;
-                    else if (coreCode.empty())
+                    else if (coreCode.empty() && !noreseed)
                         reseed(R.B);
                 }
-                if (!coreJob.valid() && coreCode.empty() && secs() - lastCore > dperiod) {
+                if (!coreJob.valid() && coreCode.empty() && !gStop && secs() - lastCore > dperiod) {
                     lastCore = secs();
                     std::vector<uint64_t> allW((size_t)walks * p.M);  // each walk's best code so far
                     CK(cudaMemcpy(allW.data(), st.bestW, 8 * allW.size(), cudaMemcpyDeviceToHost));
@@ -1582,16 +1597,20 @@ int main(int argc, char** argv) {
                     bool small = gpuFreeWords(p, R.B, 1u << 20, R.pool) && R.pool.size() <= 2000;
                     std::vector<int> sel;
                     int gbest = -1, needN = p.M - (int)R.B.size();
-                    if (small && needN > 0 && dgpu > 0 &&
-                        gpuPoolClique(R.pool, p.d, needN, dgpu, 512, seed + (uint64_t)(secs() * 1000), sel,
-                                      gbest)) {
+                    if (needN <= 0) {  // the backbone (pairwise compatible, weight w) is itself a code
+                        coreCode.assign(R.B.begin(), R.B.begin() + p.M);
+                        printf("  dcore %.1fs: backbone of %zu words is already a code  -> CODE COMPLETED\n",
+                               secs(), R.B.size());
+                    } else if (small && dgpu > 0 &&
+                               gpuPoolClique(R.pool, p.d, needN, dgpu, 512, seed + (uint64_t)(secs() * 1000),
+                                             sel, gbest)) {
                         coreCode = R.B;
                         for (int i : sel) coreCode.push_back(R.pool[i]);
                         printf(
                             "  dcore %.1fs: theta %.3f, backbone %zu, need %d, pool %zu: GPU pool search "
                             "found it  -> CODE COMPLETED\n",
                             secs(), dtheta, R.B.size(), needN, R.pool.size());
-                    } else if (small && needN > 0) {
+                    } else if (small) {
                         if (dgpu > 0)
                             printf(
                                 "  dcore %.1fs: GPU pool search (%gs) best cost %d for need %d of pool %zu; "
@@ -1608,9 +1627,9 @@ int main(int argc, char** argv) {
                     } else {
                         printf(
                             "  dcore %.1fs: theta %.3f, backbone %zu, pool %zu too large for exact clique, "
-                            "reseeding\n",
-                            secs(), dtheta, R.B.size(), R.pool.size());
-                        if (!R.B.empty()) reseed(R.B);
+                            "%s\n",
+                            secs(), dtheta, R.B.size(), R.pool.size(), noreseed ? "no reseed" : "reseeding");
+                        if (!R.B.empty() && !noreseed) reseed(R.B);
                     }
                 }
             }
@@ -1624,8 +1643,10 @@ int main(int argc, char** argv) {
         if (pt)
             printf("pt: %d ladders of %d, T %.3g..%.3g, swap acceptance %.1f%%\n", walks / PTL, PTL, ptMin,
                    ptMax, 100.0 * ptSwapped / std::max(1ll, ptTried));
-        int bestEver = best;  // tabu walks wander, so also report the lowest cost any walk reached
-        if (tabu) {
+        // Tabu and PT walks wander, so also report the lowest cost any walk reached (st.best keeps
+        // each walk's historical best; hostBestEver keeps what D-core reseeds reset).
+        int bestEver = best;
+        if (tabu || pt) {
             std::vector<int> hb(walks);
             CK(cudaMemcpy(hb.data(), st.best, sizeof(int) * walks, cudaMemcpyDeviceToHost));
             for (int x : hb) bestEver = x < bestEver ? x : bestEver;
