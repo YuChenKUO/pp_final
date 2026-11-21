@@ -818,8 +818,10 @@ __global__ void poolStep(int N, int W, int k, const uint64_t* conf, PoolWalks pw
                                 (unsigned long long)(h >> 16) << 24 | v);
         }
         __syncthreads();
-        if (key == ~0ull) continue;
-        int v = (int)(key & 0xFFFFFF), delta = (int)(key >> 40) - (1 << 20);
+        unsigned long long chosen = key;
+        __syncthreads();  // all have read key before thread 0 resets it at the top of the next step
+        if (chosen == ~0ull) continue;
+        int v = (int)(chosen & 0xFFFFFF), delta = (int)(chosen >> 40) - (1 << 20);
         for (int i = tid; i < N; i += blockDim.x)
             cc[i] += (int)confBit(conf, W, i, v) - (int)confBit(conf, W, i, u);
         __syncthreads();
