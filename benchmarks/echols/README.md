@@ -16,8 +16,9 @@
 | `third_party/cwc-seeded-tabu-search/src/` | 作者原始 C 程式；setup 下載，未修改 |
 | `third_party/cwc-seeded-tabu-search/bin/sbst` | 作者編譯出的執行檔 |
 | `src/cwsa.cu` / `bin/cwsa` | 我們的 CUDA 原始碼 / 執行檔 |
-| `bin/cwsa_cpu` | 我們的方法的 OpenMP CPU 版執行檔（`cpu_*` 方法使用；尚待加入） |
+| `bin/cwsa_cpu` | 我們的方法的 CPU 版（`src/cwsa_cpu.cpp`，`cpu-port` branch；`make bin/cwsa_cpu`；`cpu_*` 方法使用） |
 | `benchmarks/echols/monitor.py` | 每次 trial 的干擾監測（CPU 時間、外來負載、GPU 取樣） |
+| `benchmarks/echols/merge.py` | 合併不同 job／機器的結果成一張 time-to-solution 比較表 |
 
 以下指令都從 repository 根目錄執行。
 
@@ -74,9 +75,12 @@ python3 benchmarks/echols/benchmark.py \
 | `dcore` | 我們的 `-dcore 10` |
 | `pt_dcore` | 我們的 `-pt 0.3 3.0 -dcore 10` |
 | `lns` | 我們的 `-lns 6` |
-| `cpu_pt_dcore` | OpenMP 版（`--ours-cpu-bin`，預設 `bin/cwsa_cpu`）的 `-pt 0.3 3.0 -dcore 10` |
+| `pt_dcore_noreseed` | 消融：`pt_dcore` 加 `-noreseed`（D-core 不從骨幹重啟 walk） |
+| `pt_dcore_nopool` | 消融：`pt_dcore` 加 `-dgpu 0`（不用 GPU pool heuristic，只靠精確 clique 補完） |
+| `cpu_pt_dcore` | CPU 版（`--ours-cpu-bin`，預設 `bin/cwsa_cpu`）的 `-pt 0.3 3.0 -dcore 10` |
 
-`cpu_*` 方法跑在 `--cpu-workers` 個核心上：`OMP_NUM_THREADS` 設為該數字、`CUDA_VISIBLE_DEVICES`
+`cpu_*` 方法跑在 `--cpu-workers` 個核心上：命令列加上 `-threads N`（CPU 版用 `std::thread`，不是 OpenMP；
+執行緒在分配到的 N 顆 CPU 內由排程器安排，沒有逐一綁核）、`CUDA_VISIBLE_DEVICES`
 設為空字串（看不到任何 GPU），walk 數用 `--cpu-walks`（預設同 `--walks`）。harness 假設 CPU 版的
 命令列參數、輸出檔格式與 `RESULT found=…` 那一行都和 `cwsa` 相同。要加其他 CPU 方法，在
 `benchmark.py` 的 `METHODS` 加一筆 `device="cpu"`、參數與對應 GPU 方法相同的項目即可。
@@ -85,7 +89,7 @@ python3 benchmarks/echols/benchmark.py \
 
 ```bash
 python3 benchmarks/echols/benchmark.py \
-  --suite known --methods echols,gpu_tabu,pt,dcore,pt_dcore,lns \
+  --suite known --methods echols,gpu_tabu,pt,dcore,pt_dcore,pt_dcore_noreseed,pt_dcore_nopool,lns \
   --seeds 1,2,3,4,5 --seconds 300 --cpu-workers 8 --walks 2048 --gpu 0
 ```
 
@@ -116,7 +120,9 @@ A(33,8,7)≥558、A(31,8,8)≥1353、A(38,8,6)≥304、A(40,8,7)≥1231。
 * 計時包含程式啟動、初始化、作者的最小 deficit 全列舉、搜尋，以及 CPU worker 重試。
   編譯、準備資料與獨立驗證不計入搜尋預算。
 * 作者程式沒有 timeout 參數，由 Python 在期限結束時停止整個 process group。
-  我們的程式同時有內部 `-time` 與相同的外部 deadline。停止、回收程序會有少量額外時間。
+  我們的程式另有相同的內部 `-time`，只是保險。deadline 到時 harness 送 SIGTERM：作者程式 0.2 秒後
+  SIGKILL；cwsa 收到後停止搜尋、印出最後的 `RESULT`（`best`、`bestEver`）再結束，最多給 3 秒，之後 SIGKILL。
+  這段時間只用來輸出，deadline 之後才找到的解不算成功。停止、回收程序會有少量額外時間（`cleanup_seconds`）。
 * `--cpu-workers N` 啟動 N 個作者原版獨立程序，各綁定一個允許的 CPU 核心；任何一個成功就停止其他 worker。
   原版若提早結束且未找到解，會在剩餘時間內用新 RNG seed 重新啟動；所有 attempt 與 RNG seed 都會記錄。
   worker 0 第一個 seed 就是 CLI seed，其餘按固定公式衍生。
@@ -160,6 +166,7 @@ A(33,8,7)≥558、A(31,8,8)≥1353、A(38,8,6)≥304、A(40,8,7)≥1231。
 | 項目 | 怎麼量 | 判定 |
 |---|---|---|
 | 外來 CPU 負載 | 指派核心在 `/proc/stat` 的忙碌時間，扣掉 solver 自己的 CPU 時間 | 超過 `--max-foreign-cpu`（預設 10%）為 interference |
+| SMT sibling 上的外來負載 | 指派核心的同實體核心超執行緒（未分配給 solver 者）的忙碌時間；harness／sampler 被迫落在上面時扣掉它們自己的 CPU 時間 | 超過 `--max-foreign-cpu` 為 interference（會分走 solver 的執行單元） |
 | solver 有效 CPU 使用率 | solver 的 CPU 時間 ÷（核心數 × wall-clock） | 只記錄；程式本身的序列階段也會讓它低於 100% |
 | 外來 GPU process | `nvidia-smi -lms` 取樣到不屬於本次 trial 的 compute process；solver 只有一個 CUDA process，看到兩個以上不同 PID 一定有外人 | interference；只看到一個對不上的 PID 為 unknown |
 | GPU 狀態 | 使用率、記憶體、功耗、SM clock、溫度（每 `--monitor-interval` 秒）；sampler 的退出狀態與 stderr 也會保存 | 只記錄；資料不足時為 unknown |
@@ -187,7 +194,7 @@ A(33,8,7)≥558、A(31,8,8)≥1353、A(38,8,6)≥304、A(40,8,7)≥1231。
 
 | 輸出 | 內容 |
 |---|---|
-| `REPORT.md` | 每題、每方法成功數／有效次數、interference／unknown 數、缺測、錯誤、PAR-2，需複查 trial 的原因，以及比較是否完整 |
+| `REPORT.md` | 每題、每方法成功數／有效次數、中位數 time-to-solution、interference／unknown 數、缺測、錯誤、PAR-2，需複查 trial 的原因，以及比較是否完整 |
 | `summary.csv` | 相同彙總，可匯入試算表 |
 | `results.jsonl` | 每次實驗與 CPU attempts 的完整資料 |
 | `provenance.json` | 方法執行順序、參數、CPU affinity、GPU、程式 hash、上游 commit |
@@ -195,6 +202,8 @@ A(33,8,7)≥558、A(31,8,8)≥1353、A(38,8,6)≥304、A(40,8,7)≥1231。
 | `trials/<case>/seed<S>/<method>/` | 每次執行的 `result.json`、stdout 與成功證書；GPU 方法另有 `gpu_samples.csv`、`gpu_apps.csv` 與 sampler 的 `.err` |
 | `certificate.positions`、`verification.log` | 成功結果與獨立驗證紀錄 |
 
+主要指標是固定時限內的成功率與**中位數 time-to-solution**（TTS；沒解出的 trial 視為無限大，
+解出的不超過一半時顯示為「> 時限」），不比 moves/s。
 PAR-2 使用成功時間；`TIMEOUT` 或 `NOT_FOUND` 計為兩倍時限。
 `ERROR`、`INVALID`、`UNAVAILABLE` 分開列出並排除計分，不能把缺測方法當成輸家。
 統計推論應以 target 為單位處理多個 seeds；這套報表不自動宣稱顯著勝出。
@@ -214,6 +223,24 @@ python3 benchmarks/echols/benchmark.py \
 ```
 
 重跑時，原實驗的完整參數以 `provenance.json` 為準；上例只示範如何使用凍結輸入。
+
+## 合併不同 job／機器的結果
+
+一次 `benchmark.py` 是一台機器上的一個 job，裡面的方法交錯執行，是乾淨的 A/B 比較。
+GPU 方法與 CPU 方法（作者程式、我們的 CPU 版）在不同機器跑、或 CPU 版要掃描不同核心數 N 時，
+會是好幾個 `--out`。用 `merge.py` 合成一張表：
+
+```bash
+python3 benchmarks/echols/merge.py --out benchmarks/echols/results/merged_<日期> \
+  benchmarks/echols/results/<GPU job> benchmarks/echols/results/<CPU job N=1> ...
+```
+
+* 設定（configuration）= 方法、N（`--cpu-workers`）、walk 數、主機名稱。同一設定出現在兩個 run 會拒絕合併。
+* 各 run 的時限必須相同；同一題的輸入 hash 與目標必須相同，否則拒絕合併。
+* 任一設定缺少其他設定有的 (題目, seed) 有效結果，或來源 run 本身不完整，`MERGED.md` 會標示 **INCOMPLETE**。
+* 輸出 `trials.csv`（每個 trial 一列，`tts_seconds` 未解出為 `inf`，可直接畫成功率對時間的曲線）、
+  `summary.csv`、`MERGED.md`（來源機器與 commit、每題成功數與中位數 TTS、各時間點的累積成功比例）。
+* 不同 run 之間不是交錯執行，機器或時段不同，跨 run 的比較是**系統層級**比較，論文中要如此說明。
 
 ## 沒有 GPU 的機器
 

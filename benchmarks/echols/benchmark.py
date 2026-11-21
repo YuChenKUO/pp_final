@@ -31,37 +31,47 @@ from monitor import (
 )
 
 HERE = Path(__file__).resolve().parent
-# Our methods. device "gpu" runs --ours-bin on --gpu; device "cpu" runs --ours-cpu-bin (the OpenMP
-# build) on the --cpu-workers cores with OMP_NUM_THREADS=--cpu-workers and no GPU visible.
-# A CPU build is assumed to take the same command line and print the same RESULT line as cwsa;
+# Our methods. device "gpu" runs --ours-bin on --gpu; device "cpu" runs --ours-cpu-bin (the CPU
+# port, src/cwsa_cpu.cpp) on the --cpu-workers cores with -threads --cpu-workers and no GPU visible.
+# The CPU port takes the same command line (plus -threads) and prints the same RESULT line as cwsa;
 # add its methods here with the same arguments as the GPU method they mirror.
-# best_ever: cwsa's bestEver is a true historical best only in plain tabu mode (PT prints the
-# final cost; D-core reseeding resets the walks' bests), so it is kept only where marked.
+# best_ever: cwsa's bestEver is the lowest cost any walk reached (tabu and PT walks, including
+# bests from before D-core reseeds) and is kept only where marked; LNS runs no walks.
+# Ablations of pt_dcore: _noreseed never restarts walks from the backbone, _nopool skips the GPU
+# pool heuristic (-dgpu 0) so only the exact clique search completes the code.
 METHODS = {
     "gpu_tabu": dict(device="gpu", args=["-tabu"], best_ever=True),
-    "pt": dict(device="gpu", args=["-pt", "0.3", "3.0"]),
-    "dcore": dict(device="gpu", args=["-dcore", "10"]),
-    "pt_dcore": dict(device="gpu", args=["-pt", "0.3", "3.0", "-dcore", "10"]),
+    "pt": dict(device="gpu", args=["-pt", "0.3", "3.0"], best_ever=True),
+    "dcore": dict(device="gpu", args=["-dcore", "10"], best_ever=True),
+    "pt_dcore": dict(device="gpu", args=["-pt", "0.3", "3.0", "-dcore", "10"], best_ever=True),
+    "pt_dcore_noreseed": dict(
+        device="gpu", args=["-pt", "0.3", "3.0", "-dcore", "10", "-noreseed"], best_ever=True
+    ),
+    "pt_dcore_nopool": dict(
+        device="gpu", args=["-pt", "0.3", "3.0", "-dcore", "10", "-dgpu", "0"], best_ever=True
+    ),
     "lns": dict(device="gpu", args=["-lns", "6"]),
     "cpu_pt_dcore": dict(device="cpu", args=["-pt", "0.3", "3.0", "-dcore", "10"]),
 }
 VALID_RESULTS = {"SUCCESS", "TIMEOUT", "NOT_FOUND"}
+RESULT_GRACE = 3.0  # seconds our solver gets after SIGTERM to print RESULT before SIGKILL
 
 
 def device(method):
     return "cpu" if method == "echols" else METHODS[method]["device"]
 
 
-def terminate(process, reap_seconds=10.0):
-    """Kill the whole isolated process group and reap the leader, waiting at most reap_seconds
-    after SIGKILL. Returns False when the leader is still alive: a CUDA process stuck in the
-    driver (uninterruptible sleep) ignores SIGKILL, and waiting on it would hang the harness."""
+def terminate(process, reap_seconds=10.0, grace=0.2):
+    """SIGTERM the whole isolated process group, SIGKILL it after `grace` seconds, and reap the
+    leader, waiting at most reap_seconds after SIGKILL. Returns False when the leader is still
+    alive: a CUDA process stuck in the driver (uninterruptible sleep) ignores SIGKILL, and
+    waiting on it would hang the harness."""
     try:
         os.killpg(process.pid, signal.SIGTERM)
     except ProcessLookupError:
         pass
     try:
-        process.wait(timeout=0.2)
+        process.wait(timeout=grace)
     except subprocess.TimeoutExpired:
         try:
             os.killpg(process.pid, signal.SIGKILL)
@@ -129,9 +139,10 @@ def run_trial(
         ours, walks = ours_cpu, cpu_walks or walks
     env = dict(
         os.environ,
-        # CPU methods must not touch any GPU; OpenMP builds get one thread per assigned core.
+        # CPU methods must not touch any GPU; the CPU port gets one thread per assigned core
+        # through -threads (it uses std::thread, not OpenMP).
         CUDA_VISIBLE_DEVICES="" if on_cpu else gpu,
-        OMP_NUM_THREADS=str(workers) if on_cpu and method != "echols" else "1",
+        OMP_NUM_THREADS="1",
         OPENBLAS_NUM_THREADS="1",
     )
     states, attempts, stuck = [], [], []
@@ -184,6 +195,7 @@ def run_trial(
                 str(w),
                 str(target),
                 *METHODS[method]["args"],
+                *(["-threads", str(workers)] if on_cpu else []),
                 "-init",
                 case["path"],
                 "-keep",
@@ -196,7 +208,7 @@ def run_trial(
                 "1e12",
                 "-restart",
                 "20000",
-                "-time",
+                "-time",  # safety net only; the harness deadline below is what ends the search
                 str(seconds),
                 "-o",
                 str(output),
@@ -284,7 +296,13 @@ def run_trial(
         record["search_seconds"] = time.monotonic() - start
         for state in states:
             if state is not None:
-                if not terminate(state["process"], reap_seconds):
+                # Only an output that exists before the stop signal can count (see below).
+                state["output_before_stop"] = state["output"].exists()
+                # cwsa stops searching on SIGTERM and prints its RESULT line (best, bestEver);
+                # the grace only lets it write that out. Nothing it finds after the deadline
+                # counts: success needs detection, or a certificate file, by the deadline.
+                grace = 0.2 if method == "echols" else RESULT_GRACE
+                if not terminate(state["process"], reap_seconds, grace):
                     stuck.append(state["process"].pid)
                 state["info"]["returncode"] = state["process"].returncode
         record["elapsed_seconds"] = time.monotonic() - start
@@ -318,7 +336,9 @@ def run_trial(
         # A certificate may have been saved just before the deadline, before process exit.
         if winner is None and record["status"] == "TIMEOUT":
             for state in states:
-                if state is None or not state["output"].exists():
+                # Written after SIGTERM means after the deadline, whatever its mtime says: mtimes
+                # come from a coarse clock that can lag a few ms behind time.time().
+                if state is None or not state.get("output_before_stop") or not state["output"].exists():
                     continue
                 if state["output"].stat().st_mtime > wall_start + seconds:
                     continue
@@ -348,6 +368,19 @@ def run_trial(
                 record.update(certificate=str(output), certificate_sha256=sha256(output))
         record["validation_seconds"] = time.monotonic() - validation_start
     return record
+
+
+def median_tts(valid):
+    """Median time-to-solution over valid trials, unsolved ones counted as infinite; inf means
+    half or fewer were solved (shown as > budget)."""
+    times = [r["success_seconds"] if r["status"] == "SUCCESS" else float("inf") for r in valid]
+    return statistics.median(times) if times else None
+
+
+def format_tts(value, budget):
+    if value is None:
+        return "—"
+    return f"> {budget:g}" if value == float("inf") else f"{value:.3f}"
 
 
 def mean(values):
@@ -448,6 +481,7 @@ def report(out, slow_fraction=None):
                 unavailable=sum(r["status"] == "UNAVAILABLE" for r in rows),
                 errors=sum(r["status"] in ("ERROR", "INVALID") for r in rows),
                 success_rate=len(solved) / len(valid) if valid else None,
+                median_tts_seconds=median_tts(valid),
                 par2_seconds=par2,
                 mean_success_seconds=sum(r["success_seconds"] for r in solved) / len(solved)
                 if solved
@@ -468,6 +502,7 @@ def report(out, slow_fraction=None):
         writer = csv.DictWriter(f, fieldnames=list(table[0]) if table else ["case"])
         writer.writeheader()
         writer.writerows(table)
+    budget = provenance.get("arguments", {}).get("seconds") or max((r["seconds"] for r in records), default=0)
     lines = ["# Benchmark results", ""]
     unavailable = sorted({r["method"] for r in table if r["unavailable"]})
     unpaired, pending = pairing(records, provenance.get("plan"))
@@ -492,7 +527,8 @@ def report(out, slow_fraction=None):
         "process startup and CPU restarts. Independent validation runs outside the search budget.",
         "CPU core(s) versus GPU + host core(s): system comparison, not an equal-hardware speedup.",
         "",
-        "PAR-2 = success time, or 2 × budget for TIMEOUT / NOT_FOUND.",
+        "Median TTS = median time-to-solution, unsolved trials counted as infinite (> budget when",
+        "half or fewer are solved). PAR-2 = success time, or 2 × budget for TIMEOUT / NOT_FOUND.",
         "ERROR, INVALID and UNAVAILABLE are excluded from rates and PAR-2 and shown separately.",
         "No statistical significance claim; seeds are repeated measurements within each target.",
         "",
@@ -502,13 +538,14 @@ def report(out, slow_fraction=None):
         "compare before reporting. Throughput outliers (moves/s below the group median) are listed",
         "for information only: early success and D-core pauses lower a run's average too.",
         "",
-        "| suite | target | method | solved / valid | interference | unknown | unavailable | errors | pending | PAR-2 (s) |",
-        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|",
+        "| suite | target | method | solved / valid | median TTS (s) | interference | unknown | unavailable | errors | pending | PAR-2 (s) |",
+        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for row in table:
         par2 = "—" if row["par2_seconds"] is None else f"{row['par2_seconds']:.3f}"
+        tts = format_tts(row["median_tts_seconds"], budget)
         lines.append(
-            f"| {row['suite']} | {row['case']} | {row['method']} | {row['successes']}/{row['valid_runs']} | {row['interference']} | {row['unknown']} | {row['unavailable']} | {row['errors']} | {row['pending']} | {par2} |"
+            f"| {row['suite']} | {row['case']} | {row['method']} | {row['successes']}/{row['valid_runs']} | {tts} | {row['interference']} | {row['unknown']} | {row['unavailable']} | {row['errors']} | {row['pending']} | {par2} |"
         )
     flagged = [
         r
@@ -552,7 +589,7 @@ def main():
         "--cpu-workers",
         type=int,
         default=1,
-        help="cores N: SBST workers, OpenMP threads of CPU methods, and host CPU affinity of GPU methods",
+        help="cores N: SBST workers, threads of CPU methods (-threads N), and host CPU affinity of GPU methods",
     )
     p.add_argument(
         "--cpus",
@@ -564,7 +601,9 @@ def main():
     p.add_argument("--gpu", default="0", help="physical GPU index/UUID assigned through CUDA_VISIBLE_DEVICES")
     p.add_argument("--echols-bin", type=Path, default=ROOT / "third_party/cwc-seeded-tabu-search/bin/sbst")
     p.add_argument("--ours-bin", type=Path, default=ROOT / "bin/cwsa")
-    p.add_argument("--ours-cpu-bin", type=Path, default=ROOT / "bin/cwsa_cpu", help="OpenMP build of cwsa")
+    p.add_argument(
+        "--ours-cpu-bin", type=Path, default=ROOT / "bin/cwsa_cpu", help="CPU port of cwsa (src/cwsa_cpu.cpp)"
+    )
     p.add_argument(
         "--monitor-interval",
         type=float,

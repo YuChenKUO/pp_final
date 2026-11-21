@@ -12,10 +12,11 @@ from pathlib import Path
 from unittest import mock
 
 import benchmark
+import merge
 import monitor
-from benchmark import report, run_trial, terminate
+from benchmark import format_tts, median_tts, report, run_trial, terminate
 from common import ROOT, check, read_binary, sha256, write_binary
-from monitor import TrialMonitor, assess, classify_gpu, parse_cwsa_log, query, spread_cpus
+from monitor import TrialMonitor, assess, classify_gpu, parse_cwsa_log, query, spread_cpus, thread_siblings
 
 HERE = Path(__file__).resolve().parent
 
@@ -80,6 +81,32 @@ class HarnessTest(unittest.TestCase):
                 break
             time.sleep(0.02)
         self.assertIn(state, (None, "Z", "X"))
+
+    def test_result_printed_after_sigterm_is_kept_but_late_code_is_not(self):
+        # Like cwsa at the deadline: on SIGTERM it stops, writes a (valid) code and prints RESULT.
+        binary = self.fake(
+            "import signal,sys,time\nfrom pathlib import Path\n"
+            "def stop(*_):\n"
+            "    Path(sys.argv[sys.argv.index('-o')+1]).write_text('# n=6 d=4 w=3 M=4\\n0 1 2\\n0 3 4\\n1 3 5\\n2 4 5\\n')\n"
+            "    print('RESULT found=0 best=3 bestEver=1 moves=10 secs=1.00', flush=True)\n"
+            "    sys.exit(1)\n"
+            "signal.signal(signal.SIGTERM, stop)\ntime.sleep(60)\n"
+        )
+        result = self.run_fake(binary, 1)
+        self.assertEqual(result["status"], "TIMEOUT")  # the code was written after the deadline
+        self.assertNotIn("certificate", result)
+        self.assertEqual((result["best_ever"], result["final_best_cost"]), (1, 3))
+        self.assertLess(result["cleanup_seconds"], benchmark.RESULT_GRACE)
+
+    def test_code_saved_before_deadline_counts_even_if_process_runs_on(self):
+        binary = self.fake(
+            "import sys,time\nfrom pathlib import Path\ntime.sleep(0.3)\n"
+            "Path(sys.argv[sys.argv.index('-o')+1]).write_text('# n=6 d=4 w=3 M=4\\n0 1 2\\n0 3 4\\n1 3 5\\n2 4 5\\n')\n"
+            "time.sleep(60)\n"
+        )
+        result = self.run_fake(binary, 1)
+        self.assertEqual((result["status"], result["success_seconds"]), ("SUCCESS", 1))
+        self.assertIn("censored", result["time_note"])
 
     def test_report_excludes_infrastructure_failures(self):
         records = []
@@ -194,18 +221,28 @@ class HarnessTest(unittest.TestCase):
         self.assertTrue(result["stuck_pids"])
         self.assertIn("SIGKILL", result["infrastructure_error"])
 
-    def test_best_ever_only_kept_for_plain_tabu(self):
+    def test_best_ever_only_kept_for_walk_methods(self):
         source = (
             "import sys\nprint('gpu: not found, 32 walks x 10 moves, 0.10s, 3.2e+03 moves/s')\n"
-            "print('RESULT found=0 best=4 bestEver=4 moves=10 secs=0.10')\nraise SystemExit(1)\n"
+            "print('RESULT found=0 best=4 bestEver=2 moves=10 secs=0.10')\nraise SystemExit(1)\n"
         )
-        result = self.run_fake(self.fake(source))
+        result = self.run_fake(self.fake(source))  # pt_dcore
         self.assertEqual(result["status"], "NOT_FOUND")
-        self.assertEqual((result["best_ever"], result["final_best_cost"]), (None, 4))
-        tabu = run_trial(
-            self.case, "gpu_tabu", 1, self.root / "tabu", 1, 1, self.cpu, 32, "0", self.fake(source), self.fake(source)
+        self.assertEqual((result["best_ever"], result["final_best_cost"]), (2, 4))
+        lns = run_trial(
+            self.case, "lns", 1, self.root / "lns", 1, 1, self.cpu, 32, "0", self.fake(source), self.fake(source)
         )  # fmt: skip
-        self.assertEqual(tabu["best_ever"], 4)
+        self.assertIsNone(lns["best_ever"])
+
+    def test_median_tts_counts_unsolved_as_infinite(self):
+        def trials(*times):
+            return [dict(status="SUCCESS", success_seconds=x) if x else dict(status="TIMEOUT") for x in times]
+
+        self.assertEqual(median_tts(trials(3, 5, None)), 5)
+        self.assertEqual(median_tts(trials(3, None, None)), float("inf"))
+        self.assertEqual(median_tts(trials(2, 4)), 3)
+        self.assertIsNone(median_tts([]))
+        self.assertEqual(format_tts(float("inf"), 300), "> 300")
 
     def test_gpu_classification_is_never_clean_without_evidence(self):
         ok = dict(alive=True, returncode=None)
@@ -264,6 +301,30 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual((status, interference), ("unknown", []))
         self.assertIn("GPU sampling disabled (--monitor-interval 0)", unknown)
 
+    def test_sibling_load_is_interference(self):
+        base = dict(elapsed_seconds=5.0, foreign_cpu_fraction=0.0, sibling_cpus=[1])
+        self.assertEqual(assess(dict(base, foreign_sibling_cpu_fraction=0.02), 0.10)[0], "clean")
+        self.assertEqual(assess(dict(base, foreign_sibling_cpu_fraction=None), 0.10)[0], "clean")
+        status, interference, _ = assess(dict(base, foreign_sibling_cpu_fraction=0.5), 0.10)
+        self.assertEqual(status, "interference")
+        self.assertIn("SMT siblings [1]", interference[0])
+
+    def test_monitor_measures_free_siblings_of_assigned_cpus(self):
+        cpu = self.cpu[0]
+        siblings = sorted(thread_siblings(cpu) - {cpu})
+        monitor = TrialMonitor(self.root, [cpu], gpu=None, sampler_cpus=[cpu])
+        time.sleep(1.1)
+        summary = monitor.stop([], 1)
+        self.assertEqual(summary["sibling_cpus"], siblings)
+        self.assertFalse(summary["harness_on_sibling_cpus"])
+        if siblings:
+            self.assertGreaterEqual(summary["foreign_sibling_cpu_fraction"], 0)
+        else:
+            self.assertIsNone(summary["foreign_sibling_cpu_fraction"])
+        # A sibling that is also assigned is a solver core, not a sibling to watch.
+        both = sorted(thread_siblings(cpu))
+        self.assertEqual(TrialMonitor(self.root, both, gpu=None).sibling_cpus, [])
+
     def test_cli_refuses_unavailable_methods_unless_allowed(self):
         missing = ["--methods", "cpu_pt_dcore", "--ours-cpu-bin", str(self.root / "missing")]
         refused = self.cli(*missing, "--out", str(self.root / "refused"))
@@ -291,7 +352,9 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual((result["device"], result["cpu_workers"], result["walks"]), ("cpu", 1, 64))
         seen = json.loads((self.root / "cpu_trial/env.json").read_text())
         self.assertEqual((seen["cuda"], seen["omp"]), ("", "1"))
+        self.assertEqual(seen["argv"][seen["argv"].index("-threads") + 1], "1")  # one per assigned core
         self.assertEqual(seen["argv"][seen["argv"].index("-walks") + 1], "64")
+        self.assertEqual(seen["argv"][seen["argv"].index("-time") + 1], "2")  # the full budget
 
     def test_parse_cwsa_log(self):
         log = (
@@ -385,6 +448,69 @@ class HarnessTest(unittest.TestCase):
                 case["d"],
             )
             self.assertEqual(case["target"], case["initial"] + 1)
+
+
+class MergeTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.case = dict(id="c", suite="known", n=6, d=4, w=3, target=4, sha256="x")
+
+    def run_dir(self, name, results, workers=8, seconds=30, host="gpu-box", case=None):
+        """A fake benchmark.py --out directory; results is [(method, seed, success seconds or None)]."""
+        run = self.root / name
+        run.mkdir()
+        case = case or self.case
+        records = [
+            dict(
+                case=case["id"], seed=seed, method=method, seconds=seconds,
+                status="SUCCESS" if tts is not None else "TIMEOUT", success_seconds=tts,
+                walks=None if method == "echols" else 2048, interference_status="clean",
+            )
+            for method, seed, tts in results
+        ]  # fmt: skip
+        plan = [dict(case=r["case"], seed=r["seed"], method=r["method"]) for r in records]
+        provenance = dict(
+            arguments=dict(seconds=seconds, cpu_workers=workers), cases=[case], plan=plan, hostname=host
+        )
+        (run / "provenance.json").write_text(json.dumps(provenance))
+        (run / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records))
+        return run
+
+    def test_merges_runs_from_two_machines(self):
+        gpu = self.run_dir(
+            "gpu", [("echols", 1, None), ("echols", 2, 20), ("pt_dcore", 1, 2), ("pt_dcore", 2, 5)]
+        )
+        cpu = self.run_dir("cpu", [("echols", 1, None), ("echols", 2, None)], workers=4, host="ws3")
+        trials, problems, sources, budget = merge.merge([gpu, cpu])
+        self.assertEqual((problems, budget, len(sources)), ([], 30, 2))
+        rows = {r["config"]: r for r in merge.summarise(trials)}
+        self.assertEqual(rows["pt_dcore N=8 walks=2048 @gpu-box"]["median_tts_seconds"], 3.5)
+        self.assertEqual(rows["echols N=8 @gpu-box"]["median_tts_seconds"], float("inf"))
+        self.assertEqual(rows["echols N=4 @ws3"]["successes"], 0)
+        merge.write(self.root / "out", trials, problems, sources, budget)
+        text = (self.root / "out/MERGED.md").read_text()
+        self.assertNotIn("INCOMPLETE", text)
+        self.assertIn("system-level", text)
+        self.assertIn("| pt_dcore N=8 walks=2048 @gpu-box | 2 | 50% | 100% | 100% | 100% |", text)
+
+    def test_unpaired_configurations_are_incomplete(self):
+        a = self.run_dir("a", [("pt_dcore", 1, 2), ("pt_dcore", 2, 5)])
+        b = self.run_dir("b", [("echols", 1, None)], workers=4)
+        problems = merge.merge([a, b])[1]
+        self.assertEqual(len(problems), 1)
+        self.assertIn("echols N=4", problems[0])
+        self.assertIn("c seed 2", problems[0])
+
+    def test_refuses_runs_that_cannot_be_compared(self):
+        a = self.run_dir("a", [("pt_dcore", 1, 2)])
+        with self.assertRaisesRegex(ValueError, "different budgets"):
+            merge.merge([a, self.run_dir("b", [("echols", 1, None)], seconds=60)])
+        with self.assertRaisesRegex(ValueError, "different input"):
+            merge.merge([a, self.run_dir("c", [("echols", 1, None)], case=dict(self.case, sha256="y"))])
+        with self.assertRaisesRegex(ValueError, "appears in both"):
+            merge.merge([a, self.run_dir("d", [("pt_dcore", 2, 3)])])
 
 
 if __name__ == "__main__":

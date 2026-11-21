@@ -2,7 +2,9 @@
 
 CPU: the solver's own CPU time (getrusage of reaped children) and the busy time of the assigned
 cores (/proc/stat). Busy time not explained by the solver is foreign load: other users' work on
-the cores this trial was pinned to.
+the cores this trial was pinned to. The SMT siblings of the assigned cores (hyper-threads on the
+same physical cores that the solver may not use) are measured too: load there takes execution
+units from the solver although its own cores look clean.
 
 GPU: long-lived `nvidia-smi -lms` samplers write utilisation, memory, power, SM clock and the
 compute processes on the selected GPU. A compute process that is not one of the trial's own
@@ -77,6 +79,11 @@ def children_cpu_seconds():
     return usage.ru_utime + usage.ru_stime
 
 
+def self_cpu_seconds():
+    usage = resource.getrusage(resource.RUSAGE_SELF)
+    return usage.ru_utime + usage.ru_stime
+
+
 def process_cpu_seconds(pid):
     """utime + stime of a live process, or 0 when it is gone."""
     try:
@@ -130,14 +137,14 @@ def cpu_model():
 def parse_cwsa_log(text):
     """Throughput and outcome details printed by cwsa (None where a mode does not print them).
 
-    best_ever is the lowest cost cwsa reports; it is a true historical best only in plain tabu
-    mode, so callers must discard it for other modes. final_best_cost is the best cost among the
+    best_ever is the lowest cost any walk reached (tabu and PT walks, kept across D-core reseeds);
+    callers keep it only for the methods marked best_ever in METHODS. final_best_cost is the best cost among the
     walks at exit and is meaningful for every walk-based mode.
     """
     info = dict(
         moves_per_second=None, moves=None, final_best_cost=None, best_ever=None, completed_by_core=None
     )
-    final = re.findall(r"^gpu: .*?, ([\d.e+]+) moves/s", text, re.M)
+    final = re.findall(r"^(?:gpu|cpu): .*?, ([\d.e+]+) moves/s", text, re.M)
     progress = re.findall(r"^\s+t=\d+\s+best cost=-?\d+\s+[\d.]+s\s+([\d.e+]+) moves/s", text, re.M)
     rate = final or progress
     if rate:
@@ -194,6 +201,7 @@ class TrialMonitor:
         # The period nvidia-smi actually uses; coverage is judged against this, not the request.
         self.interval = max(MIN_SAMPLE_INTERVAL, interval) if interval > 0 else 0.0
         self.sampler_cpus = sampler_cpus or self.cpus
+        self.sibling_cpus = sorted({s for c in self.cpus for s in thread_siblings(c)} - set(self.cpus))
         self.samplers = {}
         self.load_start = os.getloadavg()
         self.wall_start = time.monotonic()
@@ -209,7 +217,8 @@ class TrialMonitor:
             )
         # Snapshot after the samplers started so their start-up is outside the window.
         self.children_start = children_cpu_seconds()
-        self.busy_start = cpu_busy_seconds(self.cpus)
+        self.self_start = self_cpu_seconds()
+        self.busy_start = cpu_busy_seconds(self.cpus + self.sibling_cpus)
 
     def _sampler(self, name, args):
         cpus = self.sampler_cpus
@@ -235,9 +244,10 @@ class TrialMonitor:
         """Summarise the trial; own_pids are every solver process the trial launched."""
         elapsed = time.monotonic() - self.wall_start
         own = children_cpu_seconds() - self.children_start
-        busy_end = cpu_busy_seconds(self.cpus)
+        busy_end = cpu_busy_seconds(self.cpus + self.sibling_cpus)
         live = [s for s in self.samplers.values() if s]
         sampler_cpu = sum(process_cpu_seconds(p.pid) for p, _, _ in live)
+        harness_cpu = self_cpu_seconds() - self.self_start
         status = {}
         for name, sampler in self.samplers.items():
             if sampler is None:
@@ -254,6 +264,17 @@ class TrialMonitor:
             busy -= sampler_cpu
         capacity = max(elapsed * len(self.cpus), 1e-9)
         foreign_fraction = max(0.0, busy - own) / capacity
+        # Siblings run no solver thread. The harness and samplers avoid them when spare cores
+        # exist; when they fall back onto siblings, their own CPU time is not foreign.
+        sibling_busy = sum(busy_end.get(c, 0) - self.busy_start.get(c, 0) for c in self.sibling_cpus)
+        harness_on_siblings = bool(set(self.sampler_cpus) & set(self.sibling_cpus))
+        if harness_on_siblings:
+            sibling_busy -= sampler_cpu + harness_cpu
+        sibling_fraction = (
+            max(0.0, sibling_busy) / max(elapsed * len(self.sibling_cpus), 1e-9)
+            if self.sibling_cpus
+            else None
+        )
         summary = dict(
             elapsed_seconds=elapsed,
             assigned_cpus=self.cpus,
@@ -262,6 +283,10 @@ class TrialMonitor:
             effective_cpu_utilization=own / max(elapsed * workers, 1e-9),
             assigned_cpu_busy_seconds=busy,
             foreign_cpu_fraction=foreign_fraction,
+            sibling_cpus=self.sibling_cpus,
+            harness_on_sibling_cpus=harness_on_siblings,
+            # Busy share of the siblings' capacity; None when the assigned cores have no free sibling.
+            foreign_sibling_cpu_fraction=sibling_fraction,
             loadavg_start=self.load_start,
             loadavg_end=os.getloadavg(),
         )
@@ -326,8 +351,14 @@ def assess(monitor, max_foreign_cpu):
         return "unknown", interference, ["not monitored"]
     if monitor["elapsed_seconds"] < MIN_WINDOW:
         unknown.append(f"CPU window {monitor['elapsed_seconds']:.2f}s < {MIN_WINDOW:g}s")
-    elif monitor["foreign_cpu_fraction"] > max_foreign_cpu:
-        interference.append(f"foreign CPU load {monitor['foreign_cpu_fraction']:.0%} on assigned cores")
+    else:
+        if monitor["foreign_cpu_fraction"] > max_foreign_cpu:
+            interference.append(f"foreign CPU load {monitor['foreign_cpu_fraction']:.0%} on assigned cores")
+        sibling = monitor.get("foreign_sibling_cpu_fraction")
+        if sibling is not None and sibling > max_foreign_cpu:
+            interference.append(
+                f"foreign CPU load {sibling:.0%} on SMT siblings {monitor['sibling_cpus']} of assigned cores"
+            )
     gpu = monitor.get("gpu")
     if gpu is not None:
         (interference if gpu["status"] == "interference" else unknown).extend(gpu["reasons"])
