@@ -18,6 +18,7 @@
 #include <cstring>
 #include <functional>
 #include <future>
+#include <memory>
 #include <random>
 #include <string>
 #include <thread>
@@ -719,6 +720,10 @@ int main(int argc, char** argv) {
             return 2;
         }
     }
+    if (walks < 1) {
+        fprintf(stderr, "need -walks >= 1\n");
+        return 2;
+    }
     if (pt) tabu = false;  // -pt -dcore: PT walks with the difference core on top
     if (p.n < 2 || p.n > 64 || p.w < 1 || p.w >= p.n || p.d < 2 || (p.d & 1) || p.M < 2) {
         fprintf(stderr, "need 2<=n<=64, 1<=w<n, even d>=2, M>=2\n");
@@ -886,10 +891,6 @@ int main(int argc, char** argv) {
         sd.w.assign(sw.begin(), sw.begin() + sd.k);
         printf("seed: %zu words from %s, keeping %d, adding %d\n", sw.size(), init, sd.k, p.M - sd.k);
     }
-    if (tabu && p.M > 65535) {
-        fprintf(stderr, "M=%d too large (near-list indices are 16 bit on the GPU; kept for parity)\n", p.M);
-        return 2;
-    }
     const bool snap = dperiod > 0;  // each walk keeps its lowest-cost code for the difference core
     parFor(walks, threads, [&](int i) { initWalk(p, tabu || pt ? sd : Seed{}, W[i], seed, i, snap); });
     std::vector<int> hc(walks);
@@ -1029,16 +1030,20 @@ int main(int argc, char** argv) {
                     cpuFreeWords(p, R.B, 1u << 20, threads, deadline(), R.pool) && R.pool.size() <= 2000;
                 std::vector<int> sel;
                 int gbest = -1, needN = p.M - (int)R.B.size();
-                if (small && needN > 0 && dgpu > 0 &&
-                    cpuPoolClique(R.pool, p.d, needN, dgpu, std::max(walks, 2 * threads),
-                                  seed + (uint64_t)(secs() * 1000), threads, sel, gbest)) {
+                if (needN <= 0) {
+                    coreCode.assign(R.B.begin(), R.B.begin() + p.M);
+                    printf("  dcore %.1fs: backbone of %zu words is already a code  -> CODE COMPLETED\n",
+                           secs(), R.B.size());
+                } else if (small && dgpu > 0 &&
+                           cpuPoolClique(R.pool, p.d, needN, dgpu, std::max(walks, 2 * threads),
+                                         seed + (uint64_t)(secs() * 1000), threads, sel, gbest)) {
                     coreCode = R.B;
                     for (int i : sel) coreCode.push_back(R.pool[i]);
                     printf(
                         "  dcore %.1fs: theta %.3f, backbone %zu, need %d, pool %zu: pool search "
                         "found it  -> CODE COMPLETED\n",
                         secs(), dtheta, R.B.size(), needN, R.pool.size());
-                } else if (small && needN > 0) {
+                } else if (small) {
                     if (dgpu > 0)
                         printf(
                             "  dcore %.1fs: pool search (%gs) best cost %d for need %d of pool %zu; "
@@ -1046,12 +1051,15 @@ int main(int argc, char** argv) {
                             secs(), dgpu, gbest, needN, R.pool.size());
                     fflush(stdout);
                     int d = p.d;
-                    coreJob = std::async(std::launch::async, [R, d]() mutable {
+                    auto prom = std::make_shared<std::promise<CoreResult>>();
+                    coreJob = prom->get_future();
+                    // detached: a std::async future would make main wait for the MCQ at exit
+                    std::thread([R, d, prom]() mutable {
                         ColorClique cq(R.pool, d, 10000000);
                         R.clique = cq.best;
                         R.exact = cq.budget >= 0;
-                        return R;
-                    });
+                        prom->set_value(std::move(R));
+                    }).detach();
                 } else {
                     printf(
                         "  dcore %.1fs: theta %.3f, backbone %zu, pool %zu too large for exact clique, "
