@@ -12,9 +12,10 @@ from pathlib import Path
 from unittest import mock
 
 import benchmark
+import monitor
 from benchmark import report, run_trial, terminate
 from common import ROOT, check, read_binary, sha256, write_binary
-from monitor import TrialMonitor, assess, classify_gpu, parse_cwsa_log, query
+from monitor import TrialMonitor, assess, classify_gpu, parse_cwsa_log, query, spread_cpus
 
 HERE = Path(__file__).resolve().parent
 
@@ -236,6 +237,14 @@ class HarnessTest(unittest.TestCase):
             self.skipTest("needs two allowed CPUs")
         self.assertEqual(result.returncode, 2)
         self.assertIn("no repeats", result.stderr)
+
+    def test_default_cpus_prefer_distinct_physical_cores(self):
+        cores = {0: {0, 1}, 1: {0, 1}, 2: {2, 3}, 3: {2, 3}, 4: {4, 5}, 5: {4, 5}}  # 3 cores x 2 SMT
+        with mock.patch.object(monitor, "thread_siblings", side_effect=lambda c: cores[c]):
+            self.assertEqual(spread_cpus(range(6), 2), [0, 2])
+            self.assertEqual(spread_cpus(range(6), 3), [0, 2, 4])
+            self.assertEqual(spread_cpus(range(6), 4), [0, 2, 4, 1])  # siblings only when needed
+            self.assertEqual(spread_cpus([1, 2, 3], 2), [1, 2])
 
     def test_cli_rejects_sampling_faster_than_nvidia_smi(self):
         result = self.cli("--methods", "echols", "--monitor-interval", "0.01", "--dry-run")

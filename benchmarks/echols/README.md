@@ -167,8 +167,9 @@ A(33,8,7)≥558、A(31,8,8)≥1353、A(38,8,6)≥304、A(40,8,7)≥1231。
 
 * 吞吐量 outlier 不代表有干擾：提早成功（啟動時間占比高）、D-core 暫停與 pool search 都會降低整段
   平均 moves/s。不要用它決定刪除哪些 trial；要比較硬體吞吐量請用固定時間窗另外量。
-* `--cpus 0-7` 可指定 solver 用哪些核心（不可重複）；共用機器上請挑空閒的**實體**核心。指派到同一
-  實體核心的超執行緒時會印出警告，並記錄在 `provenance.json`。
+* `--cpus 0-7` 可指定 solver 用哪些核心（不可重複）；共用機器上請挑空閒的**實體**核心
+  （`lscpu -e` 的 CORE 欄）。沒指定時，預設每顆實體核心只取一個 CPU，實體核心不夠才用到 SMT sibling。
+  指派到同一實體核心的超執行緒時會印出警告，並記錄在 `provenance.json`。
 * 有空餘核心時，harness 本身與 `nvidia-smi` 取樣程序會被綁到 solver 核心**及其 SMT sibling** 以外的核心。
 * interference 與 unknown 的 trial 仍計入成績，`REPORT.md` 另列「Trials to review」與原因。
   請把它們重跑到新的 `--out`，比較後再決定是否採用，並在論文中說明處理方式。

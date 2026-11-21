@@ -100,6 +100,17 @@ def thread_siblings(cpu):
     return siblings | {cpu}
 
 
+def spread_cpus(allowed, n):
+    """n of the allowed CPUs, one per physical core first (the lowest id of each core); SMT
+    siblings are used only when there are fewer free physical cores than n."""
+    first, rest, seen = [], [], set()
+    for cpu in sorted(allowed):
+        core = frozenset(thread_siblings(cpu))
+        (rest if core in seen else first).append(cpu)
+        seen.add(core)
+    return (first + rest)[:n]
+
+
 def smt_siblings(cpus):
     """Pairs of the given CPUs that share a physical core (hyper-threads)."""
     cpus = set(cpus)

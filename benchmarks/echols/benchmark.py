@@ -26,6 +26,7 @@ from monitor import (
     parse_cwsa_log,
     query,
     smt_siblings,
+    spread_cpus,
     thread_siblings,
 )
 
@@ -555,7 +556,7 @@ def main():
     )
     p.add_argument(
         "--cpus",
-        help="explicit CPU ids for the N cores, e.g. 0-7 or 0,2,4,6 (default: the first N allowed); "
+        help="explicit CPU ids for the N cores, e.g. 0-7 or 0,2,4,6 (default: N allowed CPUs on distinct physical cores, SMT siblings only if needed); "
         "prefer idle physical cores on a shared machine",
     )
     p.add_argument("--walks", type=int, default=2048)
@@ -632,7 +633,7 @@ def main():
         if not len(cpus) == len(set(cpus)) == a.cpu_workers or not set(cpus) <= set(allowed_cpus):
             p.error("--cpus must list exactly --cpu-workers distinct CPUs (no repeats) this process may use")
     else:
-        cpus = allowed_cpus[: a.cpu_workers]
+        cpus = spread_cpus(allowed_cpus, a.cpu_workers)
     if (
         not methods
         or len(set(methods)) != len(methods)
