@@ -3,8 +3,16 @@
 // algorithm here, with "one block/warp per walk" becoming "one host thread works through whole walks".
 //
 // Usage: ./cwsa_cpu n d w M [-walks 64] [-threads min(cores,4)] [-iters 1e7] [-T0 1.0] [-T1 0.05] [-seed 1]
-//        [-tabu] [-restart R] [-pt Tmin Tmax] [-dcore secs] [-dtheta 0.9] [-dgpu secs] [-noreseed]
+//        [-tabu] [-restart R] [-pt Tmin Tmax] [-dcore secs] [-dtheta 0.9] [-dgpu secs] [-noreseed] [-nogood
+//        F]
+//        [-share K [-shareall] [-shareevery N]]
 //        [-scan] [-lns K] [-init file] [-keep K] [-time secs] [-o code.txt]
+// -nogood F (needs -pt): a backbone MCQ proves dead is kept as a nogood; walks holding at least a
+// fraction F of it restart from the -init seed, and later backbones that contain a nogood skip MCQ.
+// -share K (needs -pt): every N chunks (-shareevery, default 50) the best quarter of a group are donors; the
+// conflict-free words they hold, ranked by how many donors hold them, give a pool of mutually compatible
+// words, and every other walk swaps K pool words in for its K most conflicted words (Metropolis at its
+// own temperature). Groups are the PT ladders, or all walks with -shareall.
 // -dgpu is the time given to the pool clique heuristic (named after the GPU flag); -weight and
 // -exchange are not ported (-weight was a negative result, -exchange is the k<=2 case of -lns).
 #include <algorithm>
@@ -359,6 +367,80 @@ static void annealSteps(const Params& p, Walk& k, long long t0, int steps, const
     }
 }
 
+// Replace word i of walk k by nw, keeping c and cur exact (the same update as an accepted anneal move).
+static void setWord(const Params& p, Walk& k, int i, uint64_t nw) {
+    uint64_t old = k.w[i];
+    int delta = 0;
+    for (int j = 0; j < p.M; j++)
+        if (j != i) {
+            int dj = pen(nw, k.w[j], p.d) - pen(old, k.w[j], p.d);
+            k.c[j] += dj;
+            delta += dj;
+        }
+    k.w[i] = nw;
+    k.c[i] += delta;
+    k.cur += delta;
+}
+
+// One sharing round over walks [g0, g1): see -share at the top of the file.
+static void shareRound(const Params& p, std::vector<Walk>& W, const std::vector<float>& Tw, int g0, int g1,
+                       int K, std::mt19937_64& rng, long long& tried, long long& taken) {
+    int n = g1 - g0, nd = std::max(1, n / 4);
+    std::vector<int> ord(n);
+    for (int i = 0; i < n; i++) ord[i] = g0 + i;
+    std::sort(ord.begin(), ord.end(), [&](int a, int b) { return W[a].cur < W[b].cur; });
+    std::unordered_map<uint64_t, int> freq;
+    for (int e = 0; e < nd; e++)
+        for (int j = 0; j < p.M; j++)
+            if (W[ord[e]].c[j] == 0) freq[W[ord[e]].w[j]]++;
+    std::vector<std::pair<int, uint64_t>> fw;
+    for (auto& [x, c] : freq) fw.push_back({c, x});
+    std::sort(fw.rbegin(), fw.rend());
+    std::vector<uint64_t> pool;  // top-scored words, mutually compatible (donors can disagree)
+    for (auto& [c, x] : fw) {
+        bool ok = true;
+        for (uint64_t y : pool)
+            if (popc(x ^ y) < p.d) {
+                ok = false;
+                break;
+            }
+        if (ok) pool.push_back(x);
+        if ((int)pool.size() >= 4 * K) break;
+    }
+    if ((int)pool.size() < K) return;
+    for (int e = nd; e < n; e++) {
+        Walk& k = W[ord[e]];
+        std::shuffle(pool.begin(), pool.end(), rng);
+        std::vector<uint64_t> in;
+        for (uint64_t x : pool) {
+            if ((int)in.size() == K) break;
+            if (std::find(k.w.begin(), k.w.end(), x) == k.w.end()) in.push_back(x);
+        }
+        if (in.empty()) continue;
+        std::vector<int> pos(p.M);
+        for (int j = 0; j < p.M; j++) pos[j] = j;
+        std::partial_sort(pos.begin(), pos.begin() + in.size(), pos.end(),
+                          [&](int a, int b) { return k.c[a] > k.c[b]; });
+        int before = k.cur;
+        std::vector<uint64_t> old(in.size());
+        for (size_t q = 0; q < in.size(); q++) {
+            old[q] = k.w[pos[q]];
+            setWord(p, k, pos[q], in[q]);
+        }
+        int delta = k.cur - before;
+        tried++;
+        if (delta <= 0 || std::uniform_real_distribution<double>(0, 1)(rng) < exp(-delta / Tw[ord[e]])) {
+            taken++;
+            if (k.cur < k.best) {
+                k.best = k.cur;
+                if (!k.bw.empty()) k.bw = k.w;
+            }
+        } else {
+            for (size_t q = in.size(); q-- > 0;) setWord(p, k, pos[q], old[q]);
+        }
+    }
+}
+
 struct Near {
     uint64_t w;
     int idx, dist;
@@ -666,7 +748,9 @@ int main(int argc, char** argv) {
     int threads =
         std::clamp((int)std::thread::hardware_concurrency(), 1, 4);  // modest default: shared machines
     uint64_t seed = 1;
-    bool tabu = false, scan = false, pt = false, noreseed = false;
+    bool tabu = false, scan = false, pt = false, noreseed = false, nogood = false, shareAll = false;
+    int shareK = 0, shareEvery = 50;
+    double nogoodF = 0.9;
     int lnsK = 0;
     double dperiod = 0, dtheta = 0.9, dgpu = 3;
     float ptMin = 0.1f, ptMax = 1.5f;
@@ -697,6 +781,14 @@ int main(int argc, char** argv) {
         else if (!strcmp(argv[a], "-noreseed"))
             noreseed =
                 true;  // ablation: the D-core only tries to complete a code, walks never restart from B
+        else if (!strcmp(argv[a], "-nogood"))
+            nogood = true, nogoodF = atof(argv[++a]);
+        else if (!strcmp(argv[a], "-share"))
+            shareK = atoi(argv[++a]);
+        else if (!strcmp(argv[a], "-shareall"))
+            shareAll = true;
+        else if (!strcmp(argv[a], "-shareevery"))
+            shareEvery = std::max(1, atoi(argv[++a]));
         else if (!strcmp(argv[a], "-dgpu"))
             dgpu = atof(argv[++a]);
         else if (!strcmp(argv[a], "-pt")) {
@@ -895,6 +987,9 @@ int main(int argc, char** argv) {
         printf("seed: %zu words from %s, keeping %d, adding %d\n", sw.size(), init, sd.k, p.M - sd.k);
     }
     const bool snap = dperiod > 0;  // each walk keeps its lowest-cost code for the difference core
+    const Seed sd0 = sd;            // the start code before any backbone replaces it
+    std::vector<std::vector<uint64_t>> nogoods;  // sorted backbones MCQ proved cannot reach M words
+    long long nogoodSkips = 0;
     parFor(walks, threads, [&](int i) { initWalk(p, tabu || pt ? sd : Seed{}, W[i], seed, i, snap); });
     std::vector<int> hc(walks);
     int chunk = tabu || pt ? 2000 : 20000;
@@ -905,7 +1000,7 @@ int main(int argc, char** argv) {
     std::vector<float> ladder(PTL), hTw(walks);
     std::vector<int> atTemp(walks);  // atTemp[g*PTL + k] = walk holding temperature k in ladder g
     std::mt19937_64 ptRng(seed);
-    long long ptTried = 0, ptSwapped = 0;
+    long long ptTried = 0, ptSwapped = 0, shareTried = 0, shareTaken = 0;
     if (pt) {
         for (int k = 0; k < PTL; k++)
             ladder[k] = ptMin * powf(ptMax / ptMin, PTL > 1 ? (float)k / (PTL - 1) : 0.f);
@@ -943,6 +1038,14 @@ int main(int argc, char** argv) {
                     }
                 }
         }
+        if (pt && shareK > 0 && f < 0 && (t / chunk) % shareEvery == 0) {
+            if (shareAll)
+                shareRound(p, W, hTw, 0, walks, shareK, ptRng, shareTried, shareTaken);
+            else
+                for (int g = 0; g + PTL <= walks; g += PTL)
+                    shareRound(p, W, hTw, g, g + PTL, shareK, ptRng, shareTried, shareTaken);
+            for (int i = 0; i < walks; i++) hc[i] = W[i].cur;
+        }
         if (secs() - lastPrint > 2 || f >= 0) {
             int best = *std::min_element(hc.begin(), hc.end());
             lastPrint = secs();
@@ -974,6 +1077,24 @@ int main(int argc, char** argv) {
                     W[i].best = 1 << 30;
                 }
             };
+            // A dead backbone stays dead when words are added, so any B containing a nogood is dead
+            // too. Walks that still hold most of a dead B restart from the original seed.
+            auto addNogood = [&](std::vector<uint64_t> B) {
+                std::sort(B.begin(), B.end());
+                for (int i = 0; i < walks; i++) hostBestEver = std::min(hostBestEver, W[i].best);
+                int evicted = 0;
+                for (int i = 0; i < walks; i++) {
+                    size_t hit = 0;
+                    for (uint64_t x : W[i].w) hit += std::binary_search(B.begin(), B.end(), x);
+                    if (!B.empty() && hit >= nogoodF * B.size()) {
+                        reseedWalk(p, sd0, W[i]);
+                        evicted++;
+                    }
+                }
+                printf("  nogood #%zu (%zu words): %d walks restarted from the seed\n", nogoods.size() + 1,
+                       B.size(), evicted);
+                nogoods.push_back(std::move(B));
+            };
             if (coreJob.valid() && coreJob.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
                 CoreResult R = coreJob.get();
                 int got = (int)R.clique.size(), need = p.M - (int)R.B.size();
@@ -991,9 +1112,10 @@ int main(int argc, char** argv) {
                     : dead      ? "  -> backbone dead"
                                 : "");
                 fflush(stdout);
-                if (dead)
+                if (dead) {
                     dtheta = 1 - (1 - dtheta) / 2;
-                else if (coreCode.empty())
+                    if (nogood && pt) addNogood(R.B);
+                } else if (coreCode.empty())
                     reseed(R.B);
             }
             if (!coreJob.valid() && coreCode.empty() && secs() - lastCore > dperiod) {
@@ -1047,6 +1169,17 @@ int main(int argc, char** argv) {
                         "  dcore %.1fs: theta %.3f, backbone %zu, need %d, pool %zu: pool search "
                         "found it  -> CODE COMPLETED\n",
                         secs(), dtheta, R.B.size(), needN, R.pool.size());
+                } else if (small && nogood && pt && [&] {
+                               std::vector<uint64_t> sb = R.B;
+                               std::sort(sb.begin(), sb.end());
+                               for (auto& g : nogoods)
+                                   if (std::includes(sb.begin(), sb.end(), g.begin(), g.end())) return true;
+                               return false;
+                           }()) {
+                    nogoodSkips++;
+                    dtheta = 1 - (1 - dtheta) / 2;
+                    printf("  dcore %.1fs: backbone %zu contains a nogood, MCQ skipped (%lld skipped)\n",
+                           secs(), R.B.size(), nogoodSkips);
                 } else if (small) {
                     if (dgpu > 0)
                         printf(
@@ -1080,6 +1213,9 @@ int main(int argc, char** argv) {
     if (pt)
         printf("pt: %d ladders of %d, T %.3g..%.3g, swap acceptance %.1f%%\n", walks / PTL, PTL, ptMin, ptMax,
                100.0 * ptSwapped / std::max(1ll, ptTried));
+    if (shareK > 0)
+        printf("share: K=%d, groups %s, %lld imports tried, %lld accepted\n", shareK,
+               shareAll ? "all" : "ladder", shareTried, shareTaken);
     int bestEver = std::min(best, hostBestEver);  // tabu walks wander, so also report the lowest cost reached
     for (auto& k : W) bestEver = std::min(bestEver, k.best);
     printf("RESULT found=%d best=%d bestEver=%d moves=%lld secs=%.2f%s\n", f >= 0 || !coreCode.empty(), best,
