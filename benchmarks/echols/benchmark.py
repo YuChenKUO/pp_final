@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Paired wall-clock comparison of unchanged Echols SBST and GPU cwsa methods."""
+"""Paired wall-clock comparison of unchanged Echols SBST and our cwsa methods (GPU or CPU builds)."""
 
 import argparse
 import collections
@@ -11,43 +11,82 @@ import random
 import re
 import shutil
 import signal
+import statistics
 import subprocess
 import sys
 import time
 from pathlib import Path
 
 from common import ROOT, check, read_binary, read_positions, sha256, write_binary, write_positions
+from monitor import (
+    MIN_SAMPLE_INTERVAL,
+    TrialMonitor,
+    assess,
+    cpu_model,
+    parse_cwsa_log,
+    query,
+    smt_siblings,
+    spread_cpus,
+    thread_siblings,
+)
 
 HERE = Path(__file__).resolve().parent
+# Our methods. device "gpu" runs --ours-bin on --gpu; device "cpu" runs --ours-cpu-bin (the CPU
+# port, src/cwsa_cpu.cpp) on the --cpu-workers cores with -threads --cpu-workers and no GPU visible.
+# The CPU port takes the same command line (plus -threads) and prints the same RESULT line as cwsa;
+# add its methods here with the same arguments as the GPU method they mirror.
+# best_ever: cwsa's bestEver is the lowest cost any walk reached (tabu and PT walks, including
+# bests from before D-core reseeds) and is kept only where marked; LNS runs no walks.
+# Ablations of pt_dcore: _noreseed never restarts walks from the backbone, _nopool skips the GPU
+# pool heuristic (-dgpu 0) so only the exact clique search completes the code.
 METHODS = {
-    "gpu_tabu": ["-tabu"],
-    "pt": ["-pt", "0.3", "3.0"],
-    "dcore": ["-dcore", "10"],
-    "pt_dcore": ["-pt", "0.3", "3.0", "-dcore", "10"],
-    "lns": ["-lns", "6"],
+    "gpu_tabu": dict(device="gpu", args=["-tabu"], best_ever=True),
+    "pt": dict(device="gpu", args=["-pt", "0.3", "3.0"], best_ever=True),
+    "dcore": dict(device="gpu", args=["-dcore", "10"], best_ever=True),
+    "pt_dcore": dict(device="gpu", args=["-pt", "0.3", "3.0", "-dcore", "10"], best_ever=True),
+    "pt_dcore_noreseed": dict(
+        device="gpu", args=["-pt", "0.3", "3.0", "-dcore", "10", "-noreseed"], best_ever=True
+    ),
+    "pt_dcore_nopool": dict(
+        device="gpu", args=["-pt", "0.3", "3.0", "-dcore", "10", "-dgpu", "0"], best_ever=True
+    ),
+    "lns": dict(device="gpu", args=["-lns", "6"]),
+    "cpu_pt_dcore": dict(device="cpu", args=["-pt", "0.3", "3.0", "-dcore", "10"]),
 }
 VALID_RESULTS = {"SUCCESS", "TIMEOUT", "NOT_FOUND"}
+RESULT_GRACE = 3.0  # seconds our solver gets after SIGTERM to print RESULT before SIGKILL
 
 
-def terminate(process):
-    """Kill the whole isolated process group, then reap the leader."""
+def device(method):
+    return "cpu" if method == "echols" else METHODS[method]["device"]
+
+
+def terminate(process, reap_seconds=10.0, grace=0.2):
+    """SIGTERM the whole isolated process group, SIGKILL it after `grace` seconds, and reap the
+    leader, waiting at most reap_seconds after SIGKILL. Returns False when the leader is still
+    alive: a CUDA process stuck in the driver (uninterruptible sleep) ignores SIGKILL, and
+    waiting on it would hang the harness."""
     try:
         os.killpg(process.pid, signal.SIGTERM)
     except ProcessLookupError:
         pass
     try:
-        process.wait(timeout=0.2)
+        process.wait(timeout=grace)
     except subprocess.TimeoutExpired:
         try:
             os.killpg(process.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
-        process.wait()
+        try:
+            process.wait(timeout=reap_seconds)
+        except subprocess.TimeoutExpired:
+            return False
     # A child could outlive its leader after the leader handled SIGTERM.
     try:
         os.killpg(process.pid, signal.SIGKILL)
     except ProcessLookupError:
         pass
+    return True
 
 
 def launch(command, directory, log, cpus, env):
@@ -74,11 +113,48 @@ def certificate(path, case, binary):
     return words
 
 
-def run_trial(case, method, seed, directory, seconds, workers, cpus, walks, gpu, echols, ours):
+def run_trial(
+    case,
+    method,
+    seed,
+    directory,
+    seconds,
+    workers,
+    cpus,
+    walks,
+    gpu,
+    echols,
+    ours,
+    ours_cpu=None,
+    cpu_walks=None,
+    monitor_interval=0.0,
+    max_foreign_cpu=0.10,
+    sampler_cpus=None,
+    reap_seconds=10.0,
+):
     directory.mkdir(parents=True)
     n, d, w, target = (case[k] for k in ("n", "d", "w", "target"))
-    env = dict(os.environ, CUDA_VISIBLE_DEVICES=gpu, OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1")
-    states, attempts = [], []
+    on_cpu = device(method) == "cpu"
+    if on_cpu and method != "echols":
+        ours, walks = ours_cpu, cpu_walks or walks
+    env = dict(
+        os.environ,
+        # CPU methods must not touch any GPU; the CPU port gets one thread per assigned core
+        # through -threads (it uses std::thread, not OpenMP).
+        CUDA_VISIBLE_DEVICES="" if on_cpu else gpu,
+        OMP_NUM_THREADS="1",
+        OPENBLAS_NUM_THREADS="1",
+    )
+    states, attempts, stuck = [], [], []
+    monitor = None
+    if monitor_interval is not None:
+        monitor = TrialMonitor(
+            directory,
+            cpus[:workers] if on_cpu else cpus,
+            gpu=None if on_cpu else gpu,
+            interval=monitor_interval,
+            sampler_cpus=sampler_cpus,
+        )
     start = time.monotonic()
     wall_start = time.time()
     deadline = start + seconds
@@ -93,8 +169,10 @@ def run_trial(case, method, seed, directory, seconds, workers, cpus, walks, gpu,
         status="TIMEOUT",
         elapsed_seconds=None,
         success_seconds=None,
-        cpu_workers=workers if method == "echols" else 0,
+        device=device(method),
+        cpu_workers=workers if on_cpu else 0,
         host_cpus=cpus,
+        walks=None if method == "echols" else walks,
         attempts=attempts,
     )
 
@@ -116,7 +194,8 @@ def run_trial(case, method, seed, directory, seconds, workers, cpus, walks, gpu,
                 str(d),
                 str(w),
                 str(target),
-                *METHODS[method],
+                *METHODS[method]["args"],
+                *(["-threads", str(workers)] if on_cpu else []),
                 "-init",
                 case["path"],
                 "-keep",
@@ -129,7 +208,7 @@ def run_trial(case, method, seed, directory, seconds, workers, cpus, walks, gpu,
                 "1e12",
                 "-restart",
                 "20000",
-                "-time",
+                "-time",  # safety net only; the harness deadline below is what ends the search
                 str(seconds),
                 "-o",
                 str(output),
@@ -151,7 +230,7 @@ def run_trial(case, method, seed, directory, seconds, workers, cpus, walks, gpu,
         attempts.append(info)
         return dict(process=process, info=info, output=output, work=work)
 
-    winner = None
+    winner = candidate = None
     try:
         for worker in range(workers if method == "echols" else 1):
             if time.monotonic() >= deadline:
@@ -169,13 +248,10 @@ def run_trial(case, method, seed, directory, seconds, workers, cpus, walks, gpu,
                 output = state["output"]
                 if output.exists():
                     detected = time.monotonic() - start
-                    try:
-                        words = certificate(output, case, method == "echols")
-                    except (ValueError, OSError) as error:
-                        record.update(status="INVALID", reason=str(error))
-                        return record
                     if detected <= seconds:
-                        winner = words
+                        # Validated only after every solver is stopped and monitoring has ended,
+                        # so a slow pairwise check neither extends the search nor the window.
+                        candidate = output
                         record.update(status="SUCCESS", success_seconds=detected)
                         break
                     # Full output exists but was only observed after the deadline.
@@ -203,28 +279,66 @@ def run_trial(case, method, seed, directory, seconds, workers, cpus, walks, gpu,
                         returncode=rc,
                     )
                     return record
-                terminate(state["process"])
+                if not terminate(state["process"], reap_seconds):
+                    stuck.append(state["process"].pid)
                 states[index] = None
                 if result.get("reason") == "no_additional_word":
                     continue
                 if time.monotonic() < deadline:
                     states[index] = spawn(state["info"]["worker"], state["info"]["attempt"] + 1)
-            if winner is not None:
+            if candidate is not None:
                 break
             if all(state is None for state in states):
                 record["status"] = "NOT_FOUND"
                 break
             time.sleep(max(0, min(0.02, deadline - time.monotonic())))
     finally:
+        record["search_seconds"] = time.monotonic() - start
         for state in states:
             if state is not None:
-                terminate(state["process"])
+                # Only an output that exists before the stop signal can count (see below).
+                state["output_before_stop"] = state["output"].exists()
+                # cwsa stops searching on SIGTERM and prints its RESULT line (best, bestEver);
+                # the grace only lets it write that out. Nothing it finds after the deadline
+                # counts: success needs detection, or a certificate file, by the deadline.
+                grace = 0.2 if method == "echols" else RESULT_GRACE
+                if not terminate(state["process"], reap_seconds, grace):
+                    stuck.append(state["process"].pid)
                 state["info"]["returncode"] = state["process"].returncode
         record["elapsed_seconds"] = time.monotonic() - start
+        record["cleanup_seconds"] = record["elapsed_seconds"] - record["search_seconds"]
+        if stuck:
+            # The process may still hold the GPU or cores; later trials would not be comparable.
+            record.update(
+                stuck_pids=stuck,
+                infrastructure_error="solver process(es) still alive after SIGKILL (stuck in a driver?)",
+            )
+            if candidate is None:
+                record.update(status="ERROR", reason=record["infrastructure_error"])
+        if monitor is not None:
+            # Before verification: verify.py is a child too and must not count as solver CPU time.
+            record["monitor"] = monitor.stop([a["pid"] for a in attempts], workers)
+            status, interference, unknown = assess(record["monitor"], max_foreign_cpu)
+            record.update(interference_status=status, interference=interference, monitor_unknown=unknown)
+        if method != "echols" and attempts:
+            try:
+                record.update(parse_cwsa_log(Path(attempts[-1]["log"]).read_text(errors="replace")))
+            except OSError:
+                pass
+            if not METHODS[method].get("best_ever"):
+                record["best_ever"] = None  # not a historical best in this mode; see METHODS
+        validation_start = time.monotonic()
+        if candidate is not None:
+            try:
+                winner = certificate(candidate, case, method == "echols")
+            except (ValueError, OSError) as error:
+                record.update(status="INVALID", reason=str(error), success_seconds=None)
         # A certificate may have been saved just before the deadline, before process exit.
         if winner is None and record["status"] == "TIMEOUT":
             for state in states:
-                if state is None or not state["output"].exists():
+                # Written after SIGTERM means after the deadline, whatever its mtime says: mtimes
+                # come from a coarse clock that can lag a few ms behind time.time().
+                if state is None or not state.get("output_before_stop") or not state["output"].exists():
                     continue
                 if state["output"].stat().st_mtime > wall_start + seconds:
                     continue
@@ -252,18 +366,137 @@ def run_trial(case, method, seed, directory, seconds, workers, cpus, walks, gpu,
                 record.update(status="INVALID", reason="independent verify.py failed", success_seconds=None)
             else:
                 record.update(certificate=str(output), certificate_sha256=sha256(output))
+        record["validation_seconds"] = time.monotonic() - validation_start
     return record
 
 
-def report(out):
+PORTFOLIOS = {"portfolio_pt_dcore": ("pt", "dcore"), "portfolio_dcore_pt": ("dcore", "pt")}
+STATUS_ORDER = {"clean": 0, "unknown": 1, "interference": 2}
+
+
+def virtual_portfolios(records):
+    """Virtual sequential portfolios (proposal: half the budget for PT, half for D-core), derived
+    from the pt and dcore trials of the same (case, seed) instead of being run. The second method
+    starts from the seed code, as in its own trial; a run's first half is what that method alone
+    does in its first half, since a seed fixes its trajectory. The restart overhead of a real
+    portfolio is not counted. Only (case, seed) pairs where both trials are valid are derived."""
+    valid = {(r["case"], r.get("seed"), r["method"]): r for r in records if r["status"] in VALID_RESULTS}
+    derived = []
+    for name, (first, second) in PORTFOLIOS.items():
+        for (case, seed, method), a in sorted(valid.items(), key=lambda item: str(item[0])):
+            b = valid.get((case, seed, second))
+            if method != first or b is None:
+                continue
+            half = a["seconds"] / 2
+            ta, tb = (r["success_seconds"] if r["status"] == "SUCCESS" else float("inf") for r in (a, b))
+            used = [a] if ta <= half else [a, b]
+            tts = ta if ta <= half else half + tb if tb <= half else None
+            worst = max((status_of(r) for r in used), key=STATUS_ORDER.get)
+            derived.append(
+                dict(
+                    case=case,
+                    suite=a["suite"],
+                    method=name,
+                    seed=seed,
+                    seconds=a["seconds"],
+                    target=a.get("target"),
+                    walks=a.get("walks"),
+                    status="SUCCESS" if tts is not None else "TIMEOUT",
+                    success_seconds=tts,
+                    virtual=True,
+                    derived_from=[f"{r['method']} seed {seed}" for r in used],
+                    interference_status=worst,
+                    interference=[x for r in used for x in r.get("interference", [])],
+                    monitor_unknown=[x for r in used for x in r.get("monitor_unknown", [])],
+                )
+            )
+    return derived
+
+
+def median_tts(valid):
+    """Median time-to-solution over valid trials, unsolved ones counted as infinite; inf means
+    half or fewer were solved (shown as > budget)."""
+    times = [r["success_seconds"] if r["status"] == "SUCCESS" else float("inf") for r in valid]
+    return statistics.median(times) if times else None
+
+
+def format_tts(value, budget):
+    if value is None:
+        return "—"
+    return f"> {budget:g}" if value == float("inf") else f"{value:.3f}"
+
+
+def mean(values):
+    values = [v for v in values if v is not None]
+    return sum(values) / len(values) if values else None
+
+
+def pairing(records, plan=None):
+    """Check that the comparison is paired: on every target, every method has a valid result on
+    exactly the same seeds, and that is every planned seed. Equal valid-run counts are not enough
+    (PT valid on seed 1 and Echols on seed 2 would compare different inputs).
+
+    Returns (problems per target, planned (case, seed, method) with no result yet). Uses the
+    plan from provenance when available; legacy records without seeds cannot be checked.
+    """
+    if plan is None:
+        if not records or any("seed" not in r for r in records):
+            return [], []
+        plan = [dict(case=r["case"], seed=r["seed"], method=r["method"]) for r in records]
+    done = collections.defaultdict(list)
+    for r in records:
+        done[(r["case"], r.get("seed"), r["method"])].append(r["status"])
+    pending = [j for j in plan if (j["case"], j["seed"], j["method"]) not in done]
+    cases = collections.defaultdict(lambda: (set(), set()))
+    for job in plan:
+        cases[job["case"]][0].add(job["method"])
+        cases[job["case"]][1].add(job["seed"])
+    problems = []
+    for case, (methods, seeds) in sorted(cases.items()):
+        valid = {
+            m: {s for s in seeds if any(x in VALID_RESULTS for x in done.get((case, s, m), []))}
+            for m in sorted(methods)
+        }
+        paired = set.intersection(*valid.values())
+        if paired != seeds or any(v != paired for v in valid.values()):
+            detail = ", ".join(f"{m} valid on seeds {sorted(v)}" for m, v in valid.items())
+            problems.append(f"{case}: {len(paired)}/{len(seeds)} seeds valid for every method ({detail})")
+    return problems, pending
+
+
+def status_of(record):
+    """clean / interference / unknown; records from before monitoring existed are unknown."""
+    if record.get("interference_status"):
+        return record["interference_status"]
+    return "interference" if record.get("interference") else "unknown"
+
+
+def report(out, slow_fraction=None):
     records = [json.loads(line) for line in (out / "results.jsonl").read_text().splitlines() if line.strip()]
+    records += virtual_portfolios(records)
     grouped = collections.defaultdict(list)
     for row in records:
         grouped[(row["suite"], row["case"], row["method"])].append(row)
     planned = collections.Counter()
     provenance_path = out / "provenance.json"
-    if provenance_path.exists():
-        provenance = json.loads(provenance_path.read_text())
+    provenance = json.loads(provenance_path.read_text()) if provenance_path.exists() else {}
+    if slow_fraction is None:
+        slow_fraction = provenance.get("arguments", {}).get("slow_fraction", 0.9)
+    # Throughput outliers are informational only. A run's average moves/s also drops with early
+    # success (start-up dominates), D-core pauses and pool searches, so it is not evidence of
+    # interference and must not decide which trials to drop; compare hardware throughput with a
+    # fixed-window measurement instead.
+    for rows in grouped.values():
+        rates = [r["moves_per_second"] for r in rows if r.get("moves_per_second")]
+        if len(rates) < 3:
+            continue
+        median = statistics.median(rates)
+        for r in rows:
+            if r.get("moves_per_second") and r["moves_per_second"] < slow_fraction * median:
+                r["throughput_outlier"] = (
+                    f"moves/s {r['moves_per_second']:.3g} < {slow_fraction:g} x group median {median:.3g}"
+                )
+    if provenance:
         suites = {case["id"]: case["suite"] for case in provenance["cases"]}
         for job in provenance["plan"]:
             key = (suites[job["case"]], job["case"], job["method"])
@@ -292,37 +525,95 @@ def report(out):
                 unavailable=sum(r["status"] == "UNAVAILABLE" for r in rows),
                 errors=sum(r["status"] in ("ERROR", "INVALID") for r in rows),
                 success_rate=len(solved) / len(valid) if valid else None,
+                median_tts_seconds=median_tts(valid),
                 par2_seconds=par2,
                 mean_success_seconds=sum(r["success_seconds"] for r in solved) / len(solved)
                 if solved
                 else None,
+                interference=sum(status_of(r) == "interference" for r in valid),
+                unknown=sum(status_of(r) == "unknown" for r in valid),
+                throughput_outliers=sum(bool(r.get("throughput_outlier")) for r in valid),
+                mean_moves_per_second=mean(r.get("moves_per_second") for r in valid),
+                mean_effective_cpu_utilization=mean(
+                    r.get("monitor", {}).get("effective_cpu_utilization") for r in valid
+                ),
+                max_foreign_cpu_fraction=max(
+                    (r["monitor"]["foreign_cpu_fraction"] for r in valid if r.get("monitor")), default=None
+                ),
             )
         )
     with (out / "summary.csv").open("w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(table[0]) if table else ["case"])
         writer.writeheader()
         writer.writerows(table)
-    lines = [
-        "# Benchmark results",
-        "",
+    budget = provenance.get("arguments", {}).get("seconds") or max((r["seconds"] for r in records), default=0)
+    lines = ["# Benchmark results", ""]
+    unavailable = sorted({r["method"] for r in table if r["unavailable"]})
+    unpaired, pending = pairing(records, provenance.get("plan"))
+    stuck = [r for r in records if r.get("stuck_pids")]
+    if unavailable or unpaired or pending or stuck:
+        lines += ["**INCOMPLETE COMPARISON — do not rank methods from this report.**", ""]
+        if unavailable:
+            lines.append(f"- Unavailable method(s): {', '.join(unavailable)}.")
+        if pending:
+            lines.append(f"- {len(pending)} planned trial(s) have no result yet.")
+        lines += [f"- Not fully paired: {problem}." for problem in unpaired]
+        if stuck:
+            pids = sorted({p for r in stuck for p in r["stuck_pids"]})
+            lines.append(
+                f"- Aborted: solver PID(s) {pids} could not be reaped; remaining trials are pending."
+            )
+        lines.append("")
+    lines += [
         f"Recorded trials: {len(records)} / {sum(r['planned'] for r in table)} planned. Pending: {sum(r['pending'] for r in table)}.",
         "",
         "Same input certificate and target; end-to-end wall-clock budget includes seeding, enumeration,",
         "process startup and CPU restarts. Independent validation runs outside the search budget.",
         "CPU core(s) versus GPU + host core(s): system comparison, not an equal-hardware speedup.",
         "",
-        "PAR-2 = success time, or 2 × budget for TIMEOUT / NOT_FOUND.",
+        "Median TTS = median time-to-solution, unsolved trials counted as infinite (> budget when",
+        "half or fewer are solved). PAR-2 = success time, or 2 × budget for TIMEOUT / NOT_FOUND.",
         "ERROR, INVALID and UNAVAILABLE are excluded from rates and PAR-2 and shown separately.",
+        "portfolio_pt_dcore / portfolio_dcore_pt are virtual: derived from the pt and dcore trials of",
+        "the same seed (first method for half the budget, then the second from the seed code); not run,",
+        "restart overhead not counted.",
         "No statistical significance claim; seeds are repeated measurements within each target.",
         "",
-        "| suite | target | method | solved / valid | unavailable | errors | pending | PAR-2 (s) |",
-        "|---|---|---|---:|---:|---:|---:|---:|",
+        "Every valid trial is clean, interference (foreign CPU load on its assigned cores or a",
+        "foreign GPU compute process) or unknown (window too short, sampler failure, unmatched PIDs).",
+        "All are still counted below; re-run interference and unknown trials into a new --out and",
+        "compare before reporting. Throughput outliers (moves/s below the group median) are listed",
+        "for information only: early success and D-core pauses lower a run's average too.",
+        "",
+        "| suite | target | method | solved / valid | median TTS (s) | interference | unknown | unavailable | errors | pending | PAR-2 (s) |",
+        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for row in table:
         par2 = "—" if row["par2_seconds"] is None else f"{row['par2_seconds']:.3f}"
+        tts = format_tts(row["median_tts_seconds"], budget)
         lines.append(
-            f"| {row['suite']} | {row['case']} | {row['method']} | {row['successes']}/{row['valid_runs']} | {row['unavailable']} | {row['errors']} | {row['pending']} | {par2} |"
+            f"| {row['suite']} | {row['case']} | {row['method']} | {row['successes']}/{row['valid_runs']} | {tts} | {row['interference']} | {row['unknown']} | {row['unavailable']} | {row['errors']} | {row['pending']} | {par2} |"
         )
+    flagged = [
+        r
+        for r in records
+        if r["status"] in VALID_RESULTS and (status_of(r) != "clean" or r.get("throughput_outlier"))
+    ]
+    if flagged:
+        lines += [
+            "",
+            "## Trials to review",
+            "",
+            "| target | seed | method | status | monitor | reasons |",
+            "|---|---:|---|---|---|---|",
+        ]
+        for r in sorted(flagged, key=lambda r: (r["case"], r.get("seed", 0), r["method"])):
+            reasons = [*r.get("interference", []), *r.get("monitor_unknown", [])]
+            if r.get("throughput_outlier"):
+                reasons.append(f"throughput outlier (info): {r['throughput_outlier']}")
+            lines.append(
+                f"| {r['case']} | {r.get('seed', '')} | {r['method']} | {r['status']} | {status_of(r)} | {'; '.join(reasons) or '—'} |"
+            )
     lines += [
         "",
         "Raw commands, CPU affinity and every attempt are retained in results.jsonl and each trial/result.json.",
@@ -342,12 +633,56 @@ def main():
     p.add_argument("--seeds", default="1,2,3,4,5")
     p.add_argument("--seconds", type=float, default=300)
     p.add_argument(
-        "--cpu-workers", type=int, default=1, help="CPU SBST workers and cwsa host CPU affinity limit"
+        "--cpu-workers",
+        type=int,
+        default=1,
+        help="cores N: SBST workers, threads of CPU methods (-threads N), and host CPU affinity of GPU methods",
+    )
+    p.add_argument(
+        "--cpus",
+        help="explicit CPU ids for the N cores, e.g. 0-7 or 0,2,4,6 (default: N allowed CPUs on distinct physical cores, SMT siblings only if needed); "
+        "prefer idle physical cores on a shared machine",
     )
     p.add_argument("--walks", type=int, default=2048)
+    p.add_argument("--cpu-walks", type=int, help="walks for CPU methods (default: --walks)")
     p.add_argument("--gpu", default="0", help="physical GPU index/UUID assigned through CUDA_VISIBLE_DEVICES")
     p.add_argument("--echols-bin", type=Path, default=ROOT / "third_party/cwc-seeded-tabu-search/bin/sbst")
     p.add_argument("--ours-bin", type=Path, default=ROOT / "bin/cwsa")
+    p.add_argument(
+        "--ours-cpu-bin", type=Path, default=ROOT / "bin/cwsa_cpu", help="CPU port of cwsa (src/cwsa_cpu.cpp)"
+    )
+    p.add_argument(
+        "--monitor-interval",
+        type=float,
+        default=1.0,
+        help="GPU sampling period in seconds, >= 0.1 (0 disables GPU sampling: GPU trials are then "
+        "judged unknown, never clean)",
+    )
+    p.add_argument(
+        "--max-foreign-cpu",
+        type=float,
+        default=0.10,
+        help="flag a trial when other processes used more than this share of its assigned cores",
+    )
+    p.add_argument(
+        "--slow-fraction",
+        type=float,
+        default=0.9,
+        help="list a trial as a throughput outlier (information only, not interference) when its "
+        "moves/s is below this fraction of its (target, method) median",
+    )
+    p.add_argument(
+        "--allow-unavailable",
+        action="store_true",
+        help="run even if a method's binary or GPU is unavailable (its trials become UNAVAILABLE and "
+        "the report is marked incomplete); by default the harness refuses to start",
+    )
+    p.add_argument(
+        "--reap-seconds",
+        type=float,
+        default=10.0,
+        help="wait this long for a killed solver to exit; if it does not, stop the whole benchmark",
+    )
     p.add_argument("--out", type=Path)
     p.add_argument("--dry-run", action="store_true", help="save the plan and provenance, execute no solvers")
     p.add_argument("--report", type=Path, help="regenerate report for an existing result directory")
@@ -358,16 +693,39 @@ def main():
     methods = a.methods.split(",")
     seeds = list(map(int, a.seeds.split(",")))
     allowed_cpus = sorted(os.sched_getaffinity(0))
-    if a.seconds <= 0 or not 1 <= a.cpu_workers <= len(allowed_cpus) or a.walks < 32 or a.walks % 32:
+    walks_ok = all(x >= 32 and x % 32 == 0 for x in [a.walks, a.cpu_walks or a.walks])
+    if a.seconds <= 0 or not 1 <= a.cpu_workers <= len(allowed_cpus) or not walks_ok:
         p.error(
             "need positive seconds, 1 <= cpu-workers <= allowed CPUs, and walks a positive multiple of 32"
         )
+    if (
+        not (a.monitor_interval == 0 or a.monitor_interval >= MIN_SAMPLE_INTERVAL)
+        or not 0 <= a.max_foreign_cpu <= 1
+        or not 0 < a.slow_fraction <= 1
+        or a.reap_seconds <= 0
+    ):
+        p.error(
+            f"need monitor-interval 0 or >= {MIN_SAMPLE_INTERVAL:g} (nvidia-smi samples at most every "
+            "100 ms), 0 <= max-foreign-cpu <= 1, 0 < slow-fraction <= 1, reap-seconds > 0"
+        )
+    if a.cpus:
+        try:
+            cpus = []
+            for part in a.cpus.split(","):
+                lo, _, hi = part.partition("-")
+                cpus.extend(range(int(lo), int(hi or lo) + 1))
+        except ValueError:
+            p.error("--cpus: comma-separated ids or ranges, e.g. 0-7 or 0,2,4,6")
+        if not len(cpus) == len(set(cpus)) == a.cpu_workers or not set(cpus) <= set(allowed_cpus):
+            p.error("--cpus must list exactly --cpu-workers distinct CPUs (no repeats) this process may use")
+    else:
+        cpus = spread_cpus(allowed_cpus, a.cpu_workers)
     if (
         not methods
         or len(set(methods)) != len(methods)
         or any(m not in ["echols", *METHODS] for m in methods)
     ):
-        p.error("methods: echols,gpu_tabu,pt,dcore,pt_dcore,lns (no duplicates)")
+        p.error(f"methods: {','.join(['echols', *METHODS])} (no duplicates)")
     if not seeds or len(set(seeds)) != len(seeds) or any(s < 0 or s > 0xFFFFFFFF for s in seeds):
         p.error("seeds must be distinct unsigned 32-bit integers")
     manifest = json.loads(a.manifest.read_text())
@@ -395,6 +753,45 @@ def main():
         if minimum != case["d"] or case["target"] != case["initial"] + 1:
             p.error("unchanged upstream direct mode needs actual min distance=d and target=initial+1")
         case["path"] = str(path)
+    # Check every method before creating any output: a comparison with a missing method would
+    # rank methods over different denominators.
+    availability = {}
+    a.echols_bin, a.ours_bin, a.ours_cpu_bin = (
+        x.resolve() for x in (a.echols_bin, a.ours_bin, a.ours_cpu_bin)
+    )
+    gpu_info = gpu_details = None
+    if any(device(m) == "gpu" for m in methods):
+        gpu_info = query(
+            ["nvidia-smi", "-i", a.gpu, "--query-gpu=name,uuid,driver_version", "--format=csv,noheader"]
+        )
+        if gpu_info:
+            gpu_details = query(
+                [
+                    "nvidia-smi",
+                    "-i",
+                    a.gpu,
+                    "--query-gpu=memory.total,power.limit,clocks.max.sm,pcie.link.gen.current,pcie.link.width.current",
+                    "--format=csv",
+                ]
+            )
+    for method in methods:
+        binary = (
+            a.echols_bin if method == "echols" else a.ours_cpu_bin if device(method) == "cpu" else a.ours_bin
+        )
+        availability[method] = (
+            "binary missing/not executable"
+            if not os.access(binary, os.X_OK)
+            else "nvidia-smi cannot access the selected GPU"
+            if device(method) == "gpu" and not gpu_info
+            else None
+        )
+    missing = {m: r for m, r in availability.items() if r}
+    if missing and not (a.allow_unavailable or a.dry_run):
+        p.error(
+            "unavailable: "
+            + "; ".join(f"{m} ({r})" for m, r in missing.items())
+            + ". Fix them, or pass --allow-unavailable for a deliberately incomplete run."
+        )
     out = (
         a.out or HERE / "results" / (datetime.datetime.now().strftime("%Y%m%d_%H%M%S") + f"_{os.getpid()}")
     ).resolve()
@@ -406,30 +803,9 @@ def main():
         destination = out / "inputs" / (case["id"] + ".txt")
         shutil.copyfile(case["path"], destination)
         case["path"] = str(destination)
-    cpus = allowed_cpus[: a.cpu_workers]
-    availability = {}
-    a.echols_bin, a.ours_bin = a.echols_bin.resolve(), a.ours_bin.resolve()
-    gpu_info = None
-    if any(m != "echols" for m in methods):
-        try:
-            probe = subprocess.run(
-                ["nvidia-smi", "-i", a.gpu, "--query-gpu=name,uuid,driver_version", "--format=csv,noheader"],
-                capture_output=True,
-                text=True,
-                timeout=5,
-            )
-            gpu_info = probe.stdout.strip() if probe.returncode == 0 else None
-        except (OSError, subprocess.TimeoutExpired):
-            pass
-    for method in methods:
-        binary = a.echols_bin if method == "echols" else a.ours_bin
-        availability[method] = (
-            "binary missing/not executable"
-            if not os.access(binary, os.X_OK)
-            else "nvidia-smi cannot access the selected GPU"
-            if method != "echols" and not gpu_info
-            else None
-        )
+    siblings = smt_siblings(cpus)
+    if siblings:
+        print(f"warning: assigned CPUs share physical cores (SMT siblings): {siblings}", flush=True)
     plan = []
     for case in cases:
         for seed in seeds:
@@ -446,23 +822,53 @@ def main():
         except (OSError, subprocess.CalledProcessError):
             return None
 
+    def repo(*args):
+        try:
+            return subprocess.check_output(
+                ["git", "-C", str(ROOT), *args], text=True, stderr=subprocess.DEVNULL
+            ).strip()
+        except (OSError, subprocess.CalledProcessError):
+            return None
+
+    # Harness and nvidia-smi samplers stay off the solver cores, and off their SMT siblings, when
+    # spare cores exist; otherwise they fall back to any non-solver core, then to the solver cores.
+    shared_core = {s for c in cpus for s in thread_siblings(c)}
+    spare_cpus = [c for c in allowed_cpus if c not in shared_core] or [
+        c for c in allowed_cpus if c not in cpus
+    ]
     provenance = dict(
         arguments=vars(a),
         cases=cases,
         plan=plan,
         allowed_cpus=allowed_cpus,
         assigned_cpus=cpus,
+        assigned_smt_siblings=siblings,
+        harness_cpus=spare_cpus or cpus,
+        harness_shares_solver_physical_cores=bool(set(spare_cpus or cpus) & shared_core),
+        cpu_model=cpu_model(),
+        cpu_count=os.cpu_count(),
         gpu_info=gpu_info,
+        gpu_details=gpu_details,
         availability=availability,
         hostname=os.uname().nodename,
         python=sys.version,
+        repo_commit=repo("rev-parse", "HEAD"),
+        repo_changes=repo("status", "--porcelain", "--untracked-files=no"),
         manifest_sha256=sha256(a.manifest),
         upstream_expected=manifest["upstream"],
         upstream_actual=git("rev-parse", "HEAD"),
         upstream_tracked_changes=git("status", "--porcelain", "--untracked-files=no"),
         hashes={
             str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path): sha256(path)
-            for path in [a.echols_bin, a.ours_bin, ROOT / "src/cwsa.cu", Path(__file__), HERE / "common.py"]
+            for path in [
+                a.echols_bin,
+                a.ours_bin,
+                a.ours_cpu_bin,
+                ROOT / "src/cwsa.cu",
+                Path(__file__),
+                HERE / "common.py",
+                HERE / "monitor.py",
+            ]
             if path.exists()
         },
     )
@@ -494,6 +900,8 @@ def main():
             print(f"{method}: UNAVAILABLE ({reason})", flush=True)
     if a.dry_run:
         return
+    if spare_cpus:
+        os.sched_setaffinity(0, spare_cpus)
     by_id = {c["id"]: c for c in cases}
     with (out / "results.jsonl").open("a") as results:
         for job in plan:
@@ -524,6 +932,12 @@ def main():
                         a.gpu,
                         a.echols_bin,
                         a.ours_bin,
+                        ours_cpu=a.ours_cpu_bin,
+                        cpu_walks=a.cpu_walks,
+                        monitor_interval=a.monitor_interval,
+                        max_foreign_cpu=a.max_foreign_cpu,
+                        sampler_cpus=spare_cpus or cpus,
+                        reap_seconds=a.reap_seconds,
                     )
                 except (OSError, ValueError, subprocess.SubprocessError) as error:
                     trial.mkdir(parents=True, exist_ok=True)
@@ -540,8 +954,18 @@ def main():
             results.write(json.dumps(result) + "\n")
             results.flush()
             print(f"{job['case']} seed={job['seed']} {job['method']}: {result['status']}", flush=True)
+            if result.get("stuck_pids"):
+                print(
+                    f"ABORT: solver PID(s) {result['stuck_pids']} survived SIGKILL; remaining trials are "
+                    "left pending. Check the GPU/driver before re-running into a new --out.",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                break
     table = report(out)
     print(f"Report: {out / 'REPORT.md'}", flush=True)
+    if any(r.get("stuck_pids") for r in map(json.loads, (out / "results.jsonl").read_text().splitlines())):
+        raise SystemExit(3)
     if any(row["errors"] for row in table):
         raise SystemExit(2)
 

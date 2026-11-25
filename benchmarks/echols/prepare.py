@@ -1,15 +1,45 @@
 #!/usr/bin/env python3
-"""Fetch/build pinned upstream, build cwsa, and freeze identical input certificates."""
+"""Fetch/build pinned upstream, build cwsa, and freeze identical input certificates.
+
+Usage: python3 benchmarks/echols/prepare.py [--skip-gpu-build] [--prepare-only]
+
+Suites: smoke, recovery, known, frontier (from the Echols repository and our results), and the
+proposal's sets built from old_records.json: setA (28 known-feasible targets, L+1 from the record
+code that stood before our improvement) and pilot (the 4 pilot targets, for tuning -walks).
+Missing old record codes are downloaded from Brouwer's table into data/seeds/brouwer_old/ and
+must match the SHA-256 pinned in old_records.json.
+"""
 
 import argparse
+import hashlib
 import json
 import random
 import subprocess
+import urllib.request
 from pathlib import Path
 
 from common import ROOT, check, read_binary, read_positions, sha256, write_binary
 
 HERE = Path(__file__).resolve().parent
+
+
+def old_record(entry):
+    """Words of a pinned old record code, downloading it into data/seeds/brouwer_old/ if missing."""
+    path = ROOT / "data/seeds/brouwer_old" / entry["file"]
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        request = urllib.request.Request(entry["url"], headers={"User-Agent": "cw-benchmark-prepare"})
+        with urllib.request.urlopen(request, timeout=60) as response:
+            data = response.read()
+        if hashlib.sha256(data).hexdigest() != entry["sha256"]:
+            raise SystemExit(f"{entry['url']} changed since it was pinned in old_records.json; not used.")
+        path.write_bytes(data)
+    if sha256(path) != entry["sha256"]:
+        raise SystemExit(f"{path} does not match the SHA-256 pinned in old_records.json.")
+    lines = [line.strip() for line in path.read_text().splitlines() if line.strip()]
+    if lines[0] != "$BASE=16":
+        raise ValueError(f"{path}: expected Brouwer's $BASE=16 format")
+    return [int(x, 16) for x in lines[1:]]  # bit k of the number is coordinate k
 
 
 def main():
@@ -151,10 +181,34 @@ def main():
             source_sha256=sha256(source),
             known_feasible=False,
         )
+    # Proposal sec. 5: start from the record code that stood before our improvement, target L+1.
+    for entry in json.loads((HERE / "old_records.json").read_text())["entries"]:
+        if entry["set"] not in ("setA", "pilot"):
+            continue
+        n, d, w, record = entry["n"], entry["d"], entry["w"], entry["record"]
+        words = old_record(entry)
+        check(words, n, d, w, record)
+        witness = ROOT / entry["witness"]
+        check(read_positions(witness, n, d, w), n, d, w, record + 1)
+        save(
+            f"{entry['set']}_{n}_{d}_{w}_{record}",
+            entry["set"],
+            n,
+            d,
+            w,
+            words,
+            record + 1,
+            entry["url"],
+            source_sha256=entry["sha256"],
+            known_feasible=True,
+            witness=entry["witness"],
+            witness_sha256=sha256(witness),
+        )
     config = dict(
         schema=1,
         upstream=upstream,
-        note="Recovery is selected and biased, frontier means local best as of preparation, not a current world-record claim.",
+        note="Recovery is selected and biased, frontier means local best as of preparation, not a current world-record claim. "
+        "setA and pilot are entries we improved before, so they are biased toward our method.",
         cases=cases,
     )
     path = HERE / "manifest.json"

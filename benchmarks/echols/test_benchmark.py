@@ -1,14 +1,23 @@
 #!/usr/bin/env python3
 """Harness regression tests; simulated solver tests never enter benchmark results."""
 
+import collections
 import json
 import os
+import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from benchmark import report, run_trial
+import benchmark
+import merge
+import monitor
+from benchmark import format_tts, median_tts, report, run_trial, terminate
 from common import ROOT, check, read_binary, sha256, write_binary
+from monitor import TrialMonitor, assess, classify_gpu, parse_cwsa_log, query, spread_cpus, thread_siblings
 
 HERE = Path(__file__).resolve().parent
 
@@ -61,8 +70,44 @@ class HarnessTest(unittest.TestCase):
         self.assertLess(result["elapsed_seconds"], 2)
         child = int((self.root / "trial/child.pid").read_text())
         stat = Path(f"/proc/{child}/stat")
-        if stat.exists():
-            self.assertIn(stat.read_text().split(") ")[1].split()[0], ("Z", "X"))
+        # A killed process can still show R for a moment while it exits; give it up to 2 s.
+        state = None
+        for _ in range(100):
+            try:
+                state = stat.read_text().split(") ")[1].split()[0]
+            except (OSError, IndexError):
+                state = None  # gone: reaped by init
+                break
+            if state in ("Z", "X"):
+                break
+            time.sleep(0.02)
+        self.assertIn(state, (None, "Z", "X"))
+
+    def test_result_printed_after_sigterm_is_kept_but_late_code_is_not(self):
+        # Like cwsa at the deadline: on SIGTERM it stops, writes a (valid) code and prints RESULT.
+        binary = self.fake(
+            "import signal,sys,time\nfrom pathlib import Path\n"
+            "def stop(*_):\n"
+            "    Path(sys.argv[sys.argv.index('-o')+1]).write_text('# n=6 d=4 w=3 M=4\\n0 1 2\\n0 3 4\\n1 3 5\\n2 4 5\\n')\n"
+            "    print('RESULT found=0 best=3 bestEver=1 moves=10 secs=1.00', flush=True)\n"
+            "    sys.exit(1)\n"
+            "signal.signal(signal.SIGTERM, stop)\ntime.sleep(60)\n"
+        )
+        result = self.run_fake(binary, 1)
+        self.assertEqual(result["status"], "TIMEOUT")  # the code was written after the deadline
+        self.assertNotIn("certificate", result)
+        self.assertEqual((result["best_ever"], result["final_best_cost"]), (1, 3))
+        self.assertLess(result["cleanup_seconds"], benchmark.RESULT_GRACE)
+
+    def test_code_saved_before_deadline_counts_even_if_process_runs_on(self):
+        binary = self.fake(
+            "import sys,time\nfrom pathlib import Path\ntime.sleep(0.3)\n"
+            "Path(sys.argv[sys.argv.index('-o')+1]).write_text('# n=6 d=4 w=3 M=4\\n0 1 2\\n0 3 4\\n1 3 5\\n2 4 5\\n')\n"
+            "time.sleep(60)\n"
+        )
+        result = self.run_fake(binary, 1)
+        self.assertEqual((result["status"], result["success_seconds"]), ("SUCCESS", 1))
+        self.assertIn("censored", result["time_note"])
 
     def test_report_excludes_infrastructure_failures(self):
         records = []
@@ -112,10 +157,320 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual((row["planned"], row["pending"], row["valid_runs"]), (1, 1, 0))
         self.assertIsNone(row["par2_seconds"])
 
+    def test_monitor_accounts_solver_cpu_time(self):
+        binary = self.fake(
+            "import sys,time\nfrom pathlib import Path\nend=time.process_time()+0.6\nwhile time.process_time()<end: pass\n"
+            "p=Path(sys.argv[sys.argv.index('-o')+1])\np.write_text('# n=6 d=4 w=3 M=4\\n0 1 2\\n0 3 4\\n1 3 5\\n2 4 5\\n')\n"
+        )
+        result = self.run_fake(binary, 5)
+        self.assertEqual(result["status"], "SUCCESS")
+        monitor = result["monitor"]
+        self.assertGreater(monitor["own_cpu_seconds"], 0.5)
+        self.assertGreater(monitor["effective_cpu_utilization"], 0.3)
+        self.assertGreaterEqual(monitor["foreign_cpu_fraction"], 0)
+        # A GPU method run without GPU sampling (monitor_interval 0) is unknown, never clean.
+        self.assertEqual(monitor["gpu"]["status"], "unknown")
+        self.assertIsInstance(result["interference"], list)
+        self.assertEqual(result["interference_status"], "unknown")
+
+    def test_validation_runs_after_search_and_monitoring(self):
+        binary = self.fake(
+            "import sys\nfrom pathlib import Path\np=Path(sys.argv[sys.argv.index('-o')+1])\np.write_text('# n=6 d=4 w=3 M=4\\n0 1 2\\n0 3 4\\n1 3 5\\n2 4 5\\n')\n"
+        )
+        real = benchmark.certificate
+
+        def slow(*args):
+            time.sleep(0.5)
+            return real(*args)
+
+        with mock.patch.object(benchmark, "certificate", side_effect=slow):
+            result = self.run_fake(binary, 3)
+        self.assertEqual(result["status"], "SUCCESS")
+        self.assertLess(result["monitor"]["elapsed_seconds"], 0.45)
+        self.assertLess(result["search_seconds"], 0.45)
+        self.assertGreaterEqual(result["validation_seconds"], 0.5)
+
+    def test_invalid_candidate_validated_after_stop(self):
+        binary = self.fake(
+            "import sys\nfrom pathlib import Path\np=Path(sys.argv[sys.argv.index('-o')+1])\np.write_text('# n=6 d=4 w=3 M=4\\n0 1 2\\n0 1 2\\n1 3 5\\n2 4 5\\n')\n"
+        )
+        result = self.run_fake(binary)
+        self.assertEqual(result["status"], "INVALID")
+        self.assertIsNone(result["success_seconds"])
+        self.assertIn("monitor", result)
+
+    def test_terminate_reports_unreapable_process(self):
+        process = subprocess.Popen(["sleep", "30"], start_new_session=True)
+        self.addCleanup(lambda: (process.kill(), subprocess.Popen.wait(process)))
+        real_wait = process.wait
+
+        def never(timeout=None):  # simulate uninterruptible sleep: the kill never completes
+            if timeout is None:
+                return real_wait()
+            raise subprocess.TimeoutExpired("sleep", timeout)
+
+        process.wait = never
+        start = time.monotonic()
+        self.assertFalse(terminate(process, reap_seconds=0.2))
+        self.assertLess(time.monotonic() - start, 2)
+
+    def test_stuck_solver_is_infrastructure_error(self):
+        binary = self.fake("import time\ntime.sleep(30)\n")
+        with mock.patch.object(benchmark, "terminate", side_effect=lambda p, *_: bool(p.kill()) and False):
+            result = self.run_fake(binary, 0.3)
+        self.assertEqual(result["status"], "ERROR")
+        self.assertTrue(result["stuck_pids"])
+        self.assertIn("SIGKILL", result["infrastructure_error"])
+
+    def test_best_ever_only_kept_for_walk_methods(self):
+        source = (
+            "import sys\nprint('gpu: not found, 32 walks x 10 moves, 0.10s, 3.2e+03 moves/s')\n"
+            "print('RESULT found=0 best=4 bestEver=2 moves=10 secs=0.10')\nraise SystemExit(1)\n"
+        )
+        result = self.run_fake(self.fake(source))  # pt_dcore
+        self.assertEqual(result["status"], "NOT_FOUND")
+        self.assertEqual((result["best_ever"], result["final_best_cost"]), (2, 4))
+        lns = run_trial(
+            self.case, "lns", 1, self.root / "lns", 1, 1, self.cpu, 32, "0", self.fake(source), self.fake(source)
+        )  # fmt: skip
+        self.assertIsNone(lns["best_ever"])
+
+    def test_virtual_portfolio_runs_each_method_for_half_the_budget(self):
+        def trial(method, seed, tts, status="clean"):
+            return dict(
+                case="c", suite="setA", method=method, seed=seed, seconds=300, walks=2048,
+                status="SUCCESS" if tts else "TIMEOUT", success_seconds=tts, interference_status=status,
+            )  # fmt: skip
+
+        records = [
+            trial("pt", 1, 100), trial("dcore", 1, None, "interference"),  # PT solves in its half
+            trial("pt", 2, None), trial("dcore", 2, 140),  # D-core solves 140 s into its half
+            trial("pt", 3, 200), trial("dcore", 3, 160),  # both only after their half
+            trial("pt", 4, 50),  # no dcore trial: nothing derived
+        ]  # fmt: skip
+        got = {(r["method"], r["seed"]): r for r in benchmark.virtual_portfolios(records)}
+        self.assertEqual(len(got), 6)
+        self.assertEqual(got[("portfolio_pt_dcore", 1)]["success_seconds"], 100)
+        self.assertEqual(got[("portfolio_pt_dcore", 1)]["interference_status"], "clean")  # dcore unused
+        self.assertEqual(got[("portfolio_dcore_pt", 1)]["success_seconds"], 250)
+        self.assertEqual(got[("portfolio_dcore_pt", 1)]["interference_status"], "interference")
+        self.assertEqual(got[("portfolio_pt_dcore", 2)]["success_seconds"], 290)
+        self.assertEqual(got[("portfolio_dcore_pt", 2)]["success_seconds"], 140)
+        self.assertEqual(got[("portfolio_pt_dcore", 3)]["status"], "TIMEOUT")
+        self.assertTrue(all(r["virtual"] for r in got.values()))
+
+    def test_median_tts_counts_unsolved_as_infinite(self):
+        def trials(*times):
+            return [dict(status="SUCCESS", success_seconds=x) if x else dict(status="TIMEOUT") for x in times]
+
+        self.assertEqual(median_tts(trials(3, 5, None)), 5)
+        self.assertEqual(median_tts(trials(3, None, None)), float("inf"))
+        self.assertEqual(median_tts(trials(2, 4)), 3)
+        self.assertIsNone(median_tts([]))
+        self.assertEqual(format_tts(float("inf"), 300), "> 300")
+
+    def test_gpu_classification_is_never_clean_without_evidence(self):
+        ok = dict(alive=True, returncode=None)
+        both = dict(gpu_samples=ok, gpu_apps=ok)
+        self.assertEqual(classify_gpu(10, 10, {7}, {7}, both)[0], "clean")
+        self.assertEqual(classify_gpu(10, 10, {7, 9}, {7}, both)[0], "interference")
+        self.assertEqual(classify_gpu(10, 10, {8, 9}, {7}, both)[0], "interference")  # namespace, 2 PIDs
+        self.assertEqual(classify_gpu(10, 10, {9}, {7}, both)[0], "unknown")  # one unmatched PID
+        self.assertEqual(classify_gpu(10, 10, set(), {7}, both)[0], "unknown")  # process sampler empty
+        self.assertEqual(classify_gpu(2, 10, {7}, {7}, both)[0], "unknown")  # low state coverage
+        dead = dict(both, gpu_apps=dict(alive=False, returncode=6))
+        self.assertEqual(classify_gpu(10, 10, {7}, {7}, dead)[0], "unknown")
+        # No evidence is never clean, however short the window (expected < 2 samples).
+        self.assertEqual(classify_gpu(0, 0.5, set(), {7}, both)[0], "unknown")
+        self.assertEqual(classify_gpu(0, 1.5, set(), {7}, both)[0], "unknown")
+        self.assertEqual(classify_gpu(1, 1.5, set(), {7}, both)[0], "unknown")  # solver never seen
+        self.assertEqual(classify_gpu(1, 1.5, {7}, {7}, both)[0], "clean")
+
+    def cli(self, *args):
+        return subprocess.run(
+            [sys.executable, str(HERE / "benchmark.py"), "--suite", "smoke", "--seeds", "1", "--seconds", "1", *args],
+            capture_output=True, text=True, timeout=60,
+        )  # fmt: skip
+
+    def test_cli_rejects_repeated_cpus(self):
+        cpu = self.cpu[0]
+        result = self.cli("--methods", "echols", "--cpu-workers", "2", "--cpus", f"{cpu},{cpu}", "--dry-run")
+        if len(os.sched_getaffinity(0)) < 2:
+            self.skipTest("needs two allowed CPUs")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("no repeats", result.stderr)
+
+    def test_default_cpus_prefer_distinct_physical_cores(self):
+        cores = {0: {0, 1}, 1: {0, 1}, 2: {2, 3}, 3: {2, 3}, 4: {4, 5}, 5: {4, 5}}  # 3 cores x 2 SMT
+        with mock.patch.object(monitor, "thread_siblings", side_effect=lambda c: cores[c]):
+            self.assertEqual(spread_cpus(range(6), 2), [0, 2])
+            self.assertEqual(spread_cpus(range(6), 3), [0, 2, 4])
+            self.assertEqual(spread_cpus(range(6), 4), [0, 2, 4, 1])  # siblings only when needed
+            self.assertEqual(spread_cpus([1, 2, 3], 2), [1, 2])
+
+    def test_cli_rejects_sampling_faster_than_nvidia_smi(self):
+        result = self.cli("--methods", "echols", "--monitor-interval", "0.01", "--dry-run")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("monitor-interval", result.stderr)
+
+    def test_monitor_uses_actual_sampler_interval(self):
+        self.assertEqual(TrialMonitor(self.root, self.cpu, gpu=None, interval=0.01).interval, 0.1)
+        self.assertEqual(TrialMonitor(self.root, self.cpu, gpu=None, interval=2.0).interval, 2.0)
+
+    def test_disabled_gpu_sampling_is_unknown_not_clean(self):
+        monitor = TrialMonitor(self.root, self.cpu, gpu="0", interval=0)  # starts no nvidia-smi
+        time.sleep(1.1)
+        summary = monitor.stop([], 1)
+        self.assertEqual(summary["gpu"]["status"], "unknown")
+        status, interference, unknown = assess(summary, 1.0)  # CPU check cannot flag at 100%
+        self.assertEqual((status, interference), ("unknown", []))
+        self.assertIn("GPU sampling disabled (--monitor-interval 0)", unknown)
+
+    def test_sibling_load_is_interference(self):
+        base = dict(elapsed_seconds=5.0, foreign_cpu_fraction=0.0, sibling_cpus=[1])
+        self.assertEqual(assess(dict(base, foreign_sibling_cpu_fraction=0.02), 0.10)[0], "clean")
+        self.assertEqual(assess(dict(base, foreign_sibling_cpu_fraction=None), 0.10)[0], "clean")
+        status, interference, _ = assess(dict(base, foreign_sibling_cpu_fraction=0.5), 0.10)
+        self.assertEqual(status, "interference")
+        self.assertIn("SMT siblings [1]", interference[0])
+
+    def test_monitor_measures_free_siblings_of_assigned_cpus(self):
+        cpu = self.cpu[0]
+        siblings = sorted(thread_siblings(cpu) - {cpu})
+        monitor = TrialMonitor(self.root, [cpu], gpu=None, sampler_cpus=[cpu])
+        time.sleep(1.1)
+        summary = monitor.stop([], 1)
+        self.assertEqual(summary["sibling_cpus"], siblings)
+        self.assertFalse(summary["harness_on_sibling_cpus"])
+        if siblings:
+            self.assertGreaterEqual(summary["foreign_sibling_cpu_fraction"], 0)
+        else:
+            self.assertIsNone(summary["foreign_sibling_cpu_fraction"])
+        # A sibling that is also assigned is a solver core, not a sibling to watch.
+        both = sorted(thread_siblings(cpu))
+        self.assertEqual(TrialMonitor(self.root, both, gpu=None).sibling_cpus, [])
+
+    def test_cli_refuses_unavailable_methods_unless_allowed(self):
+        missing = ["--methods", "cpu_pt_dcore", "--ours-cpu-bin", str(self.root / "missing")]
+        refused = self.cli(*missing, "--out", str(self.root / "refused"))
+        self.assertEqual(refused.returncode, 2)
+        self.assertIn("unavailable", refused.stderr)
+        self.assertFalse((self.root / "refused").exists())
+        allowed = self.cli(*missing, "--allow-unavailable", "--out", str(self.root / "allowed"))
+        self.assertEqual(allowed.returncode, 0, allowed.stderr)
+        self.assertIn("INCOMPLETE COMPARISON", (self.root / "allowed/REPORT.md").read_text())
+
+    def test_cpu_method_uses_cpu_build_without_gpu(self):
+        gpu = self.fake("raise SystemExit(3)\n")
+        cpu = self.root / "simulated_cpu_solver"
+        cpu.write_text(
+            "#!/usr/bin/env python3\nimport json,os,sys\nfrom pathlib import Path\n"
+            "Path('env.json').write_text(json.dumps(dict(argv=sys.argv,cuda=os.environ.get('CUDA_VISIBLE_DEVICES'),"
+            "omp=os.environ.get('OMP_NUM_THREADS'))))\nprint('RESULT found=0 best=9')\nraise SystemExit(1)\n"
+        )
+        cpu.chmod(0o755)
+        result = run_trial(
+            self.case, "cpu_pt_dcore", 1, self.root / "cpu_trial", 2, 1, self.cpu, 2048, "0", gpu, gpu,
+            ours_cpu=cpu, cpu_walks=64,
+        )  # fmt: skip
+        self.assertEqual(result["status"], "NOT_FOUND")
+        self.assertEqual((result["device"], result["cpu_workers"], result["walks"]), ("cpu", 1, 64))
+        seen = json.loads((self.root / "cpu_trial/env.json").read_text())
+        self.assertEqual((seen["cuda"], seen["omp"]), ("", "1"))
+        self.assertEqual(seen["argv"][seen["argv"].index("-threads") + 1], "1")  # one per assigned core
+        self.assertEqual(seen["argv"][seen["argv"].index("-walks") + 1], "64")
+        self.assertEqual(seen["argv"][seen["argv"].index("-time") + 1], "2")  # the full budget
+
+    def test_parse_cwsa_log(self):
+        log = (
+            "  t=40000  best cost=3  2.0s  4.1e+08 moves/s\n"
+            "gpu: FOUND, 2048 walks x 120000 moves, 5.01s, 4.9e+08 moves/s\n"
+            "RESULT found=1 best=0 bestEver=0 moves=120000 secs=5.01 (completed by difference core)\n"
+        )
+        info = parse_cwsa_log(log)
+        self.assertEqual(info["moves_per_second"], 4.9e8)
+        self.assertEqual((info["moves"], info["best_ever"], info["completed_by_core"]), (120000, 0, True))
+        killed = parse_cwsa_log("  t=40000  best cost=3  2.0s  4.1e+08 moves/s\n")
+        self.assertEqual((killed["moves_per_second"], killed["moves"]), (4.1e8, None))
+
+    def test_report_separates_interference_unknown_and_throughput(self):
+        base = dict(
+            case="small", suite="test", method="pt", seconds=1, status="TIMEOUT", success_seconds=None,
+            interference_status="clean", interference=[], monitor_unknown=[],
+        )  # fmt: skip
+        records = [
+            dict(base, seed=s, moves_per_second=r) for s, r in [(1, 100.0), (2, 100.0), (3, 100.0), (4, 50.0)]
+        ]
+        records.append(
+            dict(
+                base,
+                seed=5,
+                interference_status="interference",
+                interference=["foreign GPU process(es) [42]"],
+            )
+        )
+        records.append(dict(base, seed=6, interference_status="unknown", monitor_unknown=["no samples"]))
+        legacy = {k: v for k, v in base.items() if k not in ("interference_status", "interference")}
+        records.append(dict(legacy, seed=7))  # record from before monitoring existed
+        (self.root / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records))
+        row = report(self.root)[0]
+        self.assertEqual(
+            (row["valid_runs"], row["interference"], row["unknown"], row["throughput_outliers"]), (7, 1, 2, 1)
+        )
+        text = (self.root / "REPORT.md").read_text()
+        self.assertIn("Trials to review", text)
+        self.assertIn("throughput outlier (info)", text)
+        self.assertNotIn("INCOMPLETE", text)
+
+    def write_run(self, outcomes, plan=None):
+        """outcomes: {(seed, method): status}; plan: list of (seed, method), default = outcomes."""
+        records = [
+            dict(case="small", suite="test", method=m, seed=s, seconds=1, status=st,
+                 success_seconds=0.1 if st == "SUCCESS" else None)
+            for (s, m), st in outcomes.items()
+        ]  # fmt: skip
+        (self.root / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records))
+        plan = [dict(case="small", seed=s, method=m) for s, m in (plan or outcomes)]
+        provenance = dict(cases=[self.case], plan=plan)
+        (self.root / "provenance.json").write_text(json.dumps(provenance))
+        report(self.root)
+        return (self.root / "REPORT.md").read_text()
+
+    def test_report_requires_same_valid_seeds_not_just_counts(self):
+        # Equal valid counts (1 each) but on different seeds: not a paired comparison.
+        text = self.write_run(
+            {(1, "pt"): "SUCCESS", (2, "pt"): "ERROR", (1, "echols"): "ERROR", (2, "echols"): "SUCCESS"}
+        )
+        self.assertIn("INCOMPLETE COMPARISON", text)
+        self.assertIn("0/2 seeds valid for every method", text)
+        self.assertIn("pt valid on seeds [1]", text)
+
+    def test_report_marks_pending_trials_incomplete(self):
+        plan = [(1, "pt"), (1, "echols"), (2, "pt"), (2, "echols")]
+        text = self.write_run({(1, "pt"): "SUCCESS", (1, "echols"): "TIMEOUT"}, plan)
+        self.assertIn("INCOMPLETE COMPARISON", text)
+        self.assertIn("2 planned trial(s) have no result yet", text)
+
+    def test_report_complete_when_fully_paired(self):
+        text = self.write_run(
+            {(1, "pt"): "SUCCESS", (2, "pt"): "TIMEOUT", (1, "echols"): "NOT_FOUND", (2, "echols"): "SUCCESS"}
+        )
+        self.assertNotIn("INCOMPLETE", text)
+
+    def test_query_never_blocks_on_hung_command(self):
+        start = time.monotonic()
+        self.assertIsNone(query(["sleep", "30"], timeout=0.2))
+        self.assertLess(time.monotonic() - start, 3)
+
     def test_frozen_inputs_and_problem_parameters(self):
         manifest = json.loads((HERE / "manifest.json").read_text())
-        self.assertEqual(len(manifest["cases"]), 23)
+        suites = collections.Counter(case["suite"] for case in manifest["cases"])
+        self.assertEqual(
+            suites, dict(smoke=1, recovery=6, known=8, frontier=8, setA=28, pilot=4)
+        )  # proposal sec. 5: Set A has 28 entries
         for case in manifest["cases"]:
+            if case["suite"] in ("setA", "pilot"):  # L+1 is feasible: our certificate is still there
+                self.assertEqual(sha256(ROOT / case["witness"]), case["witness_sha256"])
             path = HERE / case["input"]
             self.assertEqual(sha256(path), case["sha256"])
             self.assertEqual(
@@ -123,6 +478,69 @@ class HarnessTest(unittest.TestCase):
                 case["d"],
             )
             self.assertEqual(case["target"], case["initial"] + 1)
+
+
+class MergeTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.case = dict(id="c", suite="known", n=6, d=4, w=3, target=4, sha256="x")
+
+    def run_dir(self, name, results, workers=8, seconds=30, host="gpu-box", case=None):
+        """A fake benchmark.py --out directory; results is [(method, seed, success seconds or None)]."""
+        run = self.root / name
+        run.mkdir()
+        case = case or self.case
+        records = [
+            dict(
+                case=case["id"], seed=seed, method=method, seconds=seconds,
+                status="SUCCESS" if tts is not None else "TIMEOUT", success_seconds=tts,
+                walks=None if method == "echols" else 2048, interference_status="clean",
+            )
+            for method, seed, tts in results
+        ]  # fmt: skip
+        plan = [dict(case=r["case"], seed=r["seed"], method=r["method"]) for r in records]
+        provenance = dict(
+            arguments=dict(seconds=seconds, cpu_workers=workers), cases=[case], plan=plan, hostname=host
+        )
+        (run / "provenance.json").write_text(json.dumps(provenance))
+        (run / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records))
+        return run
+
+    def test_merges_runs_from_two_machines(self):
+        gpu = self.run_dir(
+            "gpu", [("echols", 1, None), ("echols", 2, 20), ("pt_dcore", 1, 2), ("pt_dcore", 2, 5)]
+        )
+        cpu = self.run_dir("cpu", [("echols", 1, None), ("echols", 2, None)], workers=4, host="ws3")
+        trials, problems, sources, budget = merge.merge([gpu, cpu])
+        self.assertEqual((problems, budget, len(sources)), ([], 30, 2))
+        rows = {r["config"]: r for r in merge.summarise(trials)}
+        self.assertEqual(rows["pt_dcore N=8 walks=2048 @gpu-box"]["median_tts_seconds"], 3.5)
+        self.assertEqual(rows["echols N=8 @gpu-box"]["median_tts_seconds"], float("inf"))
+        self.assertEqual(rows["echols N=4 @ws3"]["successes"], 0)
+        merge.write(self.root / "out", trials, problems, sources, budget)
+        text = (self.root / "out/MERGED.md").read_text()
+        self.assertNotIn("INCOMPLETE", text)
+        self.assertIn("system-level", text)
+        self.assertIn("| pt_dcore N=8 walks=2048 @gpu-box | 2 | 50% | 100% | 100% | 100% |", text)
+
+    def test_unpaired_configurations_are_incomplete(self):
+        a = self.run_dir("a", [("pt_dcore", 1, 2), ("pt_dcore", 2, 5)])
+        b = self.run_dir("b", [("echols", 1, None)], workers=4)
+        problems = merge.merge([a, b])[1]
+        self.assertEqual(len(problems), 1)
+        self.assertIn("echols N=4", problems[0])
+        self.assertIn("c seed 2", problems[0])
+
+    def test_refuses_runs_that_cannot_be_compared(self):
+        a = self.run_dir("a", [("pt_dcore", 1, 2)])
+        with self.assertRaisesRegex(ValueError, "different budgets"):
+            merge.merge([a, self.run_dir("b", [("echols", 1, None)], seconds=60)])
+        with self.assertRaisesRegex(ValueError, "different input"):
+            merge.merge([a, self.run_dir("c", [("echols", 1, None)], case=dict(self.case, sha256="y"))])
+        with self.assertRaisesRegex(ValueError, "appears in both"):
+            merge.merge([a, self.run_dir("d", [("pt_dcore", 2, 3)])])
 
 
 if __name__ == "__main__":
