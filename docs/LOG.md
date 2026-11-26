@@ -1,5 +1,8 @@
 # cwcode 實驗紀錄
 
+> 歷史實驗日誌：以下保留當時的名稱、進度、環境與計畫，不作為現行執行指示。現在的研究範圍見 [研究共識](research-scope.md)，完整 Set A 成績見 [報告](benchmark-report-2026-11-26.md)。舊稱 D-core 對應目前的 tabu+D-core；CPU port 使用 std::thread，原先 SIGTERM 問題已修正，140 次 Set A 結果已完成。
+
+
 目標：在 Brouwer 的 constant-weight code 表（https://aeb.win.tue.nl/codes/Andw.html）找到比目前紀錄更大的 code，
 也就是證明新的下界 A(n,d,w) ≥ L+1。每次修改記下：改了什麼、為什麼、測出來的結果。
 
@@ -442,3 +445,25 @@ GPU 5 跑 seed 1、2，GPU 1 跑 seed 3、4。23:17 時因為同時用了 3 張�
   140 trials，上限 11.67 小時。結果在 `benchmarks/echols/results/setA_cpu_pt_dcore_2048_1795663985908/`，
   同名 `.log` 是即時日誌；修好的 `cwsa_cpu.cpp` 與 `cwsa_cpu` 執行檔已複製到結果目錄，因為啟動時修改
   尚未 commit。CPU 成績尚未完成，之後要與上面的五方法結果合併。
+
+## 11-26 晚：CPU Set A 完成、新增 dataset、文件依研究共識整理
+
+- **CPU PT+D-core Set A 跑完**：`setA_cpu_pt_dcore_2048_1795663985908` 140/140 完成，51 次成功、89 次逾時，
+  沒有 ERROR、INVALID 或缺測。和前面五方法合併在 `benchmarks/echols/results/setA_merged_with_cpu_20261126/`。
+  六方法完整結果與限制寫在 `docs/benchmark-report-2026-11-26.md`：PT+D-core 98、tabu+D-core 85、
+  GPU tabu 73、PT 69、CPU PT+D-core 51、Echols 42（各 140 次）。`benchmarks/echols/results/` 仍照 .gitignore 不進 git。
+- **新增 `data/datasets/`**（索引見 `data/datasets/README.md`）：
+  - `old_codes`：和現行 d=8、10 表相同的 233 組 `(n,d,w)`，每組從已收集的合法 code 選最小的一份；
+    117 組嚴格小於現行大小（`smaller_codes.json`，新 benchmark 主候選），116 組沒找到較小版本（`same_size_codes.json`）。
+    混合來源，不是某一天整張表的重建。
+  - `current_codes`：同 233 組參數的 2026-11-26 現行快照（238 份合法版本），做大小對照與來源追溯。
+  - `old_codes_archive`：原本 147 份舊 code、146 組參數的封存，含 d=14，保留供追溯。
+  - 建立與驗證腳本：`scripts/build_old_codes.py`、`archive_current_codes.py`、`archive_historical_codes.py`。
+  - 117 組先用 `L+1 ≤ 3750` 並排除 4 題 pilot，剩 97 題候選；正式 benchmark 規則尚未凍結，97 題不是選定的測試集。
+  - 三個 `.tar.gz` 和目錄內容重複，沒有進 git。
+- **文件**：新增 `docs/research-scope.md`（研究共識，其他文件以它為準）、`docs/README.md`（導覽）、`docs/paper.tex`、
+  `docs/references.bib`、`docs/cleanup-candidates.md`；`proposal.md` 改寫成現行計畫，原版移到 `docs/archive/`。
+  README、`benchmarks/echols/README.md`、`future-direction.md` 對齊同樣的名稱：`dcore` = tabu+D-core，LNS 是主比較方法。
+- **本地封存**：SAT／CPU clique 支線（`src/sat_repair.py`、`pool_sat.py`、`cpu_clique.cpp`、`tests/test_sat_repair.py`、
+  `experiments/sat_clique/`）與 `data/lists/cw_scan2_*.txt` 移到本地 `local_archive/`（從未進 git，由 `.git/info/exclude` 忽略）。
+- `results/found/` 補 commit 4 份 11-22 產生的 code：a30.10.13.942、a40.14.14.494、a53.10.6.84、a62.12.7.81。

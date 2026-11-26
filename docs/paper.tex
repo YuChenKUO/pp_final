@@ -1,0 +1,76 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{hyperref}
+
+\title{GPU-Parallel Consensus Search for Binary Constant-Weight Codes\\[0.4em]
+\large Consensus Completion with Tabu and Parallel Tempering}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We study the extension of an existing binary constant-weight code by at least one codeword under a fixed time budget. Our GPU search system combines multiple search trajectories with a consensus-based difference-core completion step. We evaluate tabu search and parallel tempering as alternative sources of candidate solutions, and use large neighborhood search as a single-code repair comparator. The central question is whether cross-trajectory consensus identifies useful local completion problems. Existing results are retrospective observations on previously solved targets; a separate archive of smaller inputs supports the next benchmark selection. These observations do not establish general superiority or causal synergy.
+\end{abstract}
+
+\paragraph{Draft status.}
+This draft follows \texttt{docs/research-scope.md}, updated 2026-11-26. The new benchmark is not frozen, and its principal comparison has not been run. Earlier Set A measurements are labeled as retrospective evidence.
+
+\section{Problem and research question}
+A binary constant-weight code contains words of length $n$ and weight $w$, with pairwise Hamming distance at least $d$. A legal code of size $M$ certifies $A(n,d,w)\ge M$. Starting from a legal input of size $L$, our task is to find a legal code of size at least $L+1$. Seeded tabu search provides an external reference~\cite{rosin2026,echols2026}.
+
+The design narrative starts with GPU seeded tabu, adds consensus completion, and then evaluates parallel tempering as an alternative search engine. It is not a claim that each component improves every target. The main question concerns cross-walk consensus, rather than sustained progress beyond every current record or a CPU-versus-GPU speedup claim.
+
+\section{Search and completion}
+\subsection{Tabu and parallel tempering}
+For an indexed candidate $C=(c_1,\ldots,c_M)$ of $M=L+1$ words, define
+\[
+\operatorname{cost}(C)=\sum_{1\le i<j\le M}\frac{\max(0,d-d_H(c_i,c_j))}{2}.
+\]
+The evaluated distances are even. Cost zero identifies a legal code. Bit-swaps preserve weight. Our tabu engine evaluates candidate swaps around selected conflicting words and uses recent-move prohibitions with aspiration. PT uses Metropolis acceptance across temperature ladders and exchanges temperature labels. Both can leave local optima. Our GPU tabu is our implementation; the external Echols baseline is the unchanged pinned CPU program.
+
+\subsection{Cross-walk difference core}
+The difference-core idea~\cite{grossmann2025} is adapted to an implicit global compatibility graph. Elite historical snapshots supply frequently shared codewords, greedily assembled into a compatible backbone $B$. GPU enumeration constructs the compatible pool. Completion seeks $M-|B|$ mutually compatible additions, using a GPU heuristic followed, for suitable pools, by a budgeted host clique solver~\cite{tomita2003}. The host search is asynchronous. Exhausting its budget is not an infeasibility proof. The backbone is fixed for completion, while reseeded walks may modify its words.
+
+The harness label \texttt{dcore} denotes \emph{tabu+D-core}; \texttt{pt\_dcore} denotes PT+D-core. Higher PT+D-core success would not alone establish better backbone quality, since search throughput and restart policies also differ.
+
+\subsection{LNS comparator}
+LNS starts from a single legal code. Candidate conflict sets guide a removal region $R$ of at most $K$ words. The pool includes $R$ itself and profiled words whose conflicts lie entirely in $R$. Budgeted clique search seeks more than $|R|$ compatible words; removed words may be selected again. Unsuccessful repairs leave the input unchanged.
+
+D-core and LNS share local completion but select regions differently. Their current implementations also differ in enumeration, pool limits and repair budgets. This is therefore a comparison of complete methods, not an isolated causal test of region selection. Integrating LNS into a new PT+D-core hybrid is outside the current study.
+
+\section{Evaluation design}
+The main methods are GPU tabu, tabu+D-core, PT, PT+D-core and LNS. An equal-total-time PT/tabu+D-core portfolio tests independent allocation; log-derived portfolios must be labeled virtual and omit a second startup. Echols is an external system baseline, while our \texttt{std::thread} CPU port supports hardware analysis.
+
+The smaller-input archive has 233 parameter groups matching the current $d=8,10$ archive. Of these, 117 have a strictly smaller available authentic code; 116 have no smaller version found. This is a mixed historical-source collection, not a single-date reconstruction or an unseen test set. The 117 known-feasible extension cases are the main candidate source. Applying the shared target-size limit of 3750 and excluding four pilot parameters leaves 97 provisional candidates, not a frozen benchmark.
+
+Before new measurements, fix eligibility, prior-exposure handling, all exclusions, parameters and analysis. Do not select by solver outcomes. Use the same legal input and target for each method and include initialization, profiling, enumeration and search in the budget. The reference budget is 300 seconds and five seeds. Success rate per target is primary; TTS and PAR-2 are secondary. Repetitions within a target are not independent benchmark problems. Record backbone sizes, pool sizes, repair outcomes and stage times to investigate mechanism hypotheses.
+
+\section{Retrospective evidence and limitations}
+Set A contains 28 targets selected from entries previously improved by our methods, with five seeds per target. All six runs below are complete.
+
+\begin{center}
+\begin{tabular}{lr}
+\hline
+Method & Successful trials \\
+\hline
+GPU tabu & 73/140 \\
+GPU tabu+D-core & 85/140 \\
+GPU PT & 69/140 \\
+GPU PT+D-core & 98/140 \\
+Echols seeded tabu & 42/140 \\
+CPU PT+D-core & 51/140 \\
+\hline
+\end{tabular}
+\end{center}
+
+These runs used different time windows and contain interference flags. They support further study, not general superiority, equal-hardware acceleration or statistical significance. No matched LNS result is present in these six runs, and the new archive has no completed formal comparison. Historical lower-bound certificates were obtained with multiple methods and are separate from evidence for consensus. Current world-record or acceptance status is not inferred from historical counts.
+
+\section{Next evaluation}
+Freeze the benchmark and analysis, perform the principal method and portfolio comparisons, and then test explanations with repair statistics and reseed/pool ablations. New SAT backends, explicit sharing frameworks and repeated mixed-method record pushing remain separate future work.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

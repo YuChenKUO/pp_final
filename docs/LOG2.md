@@ -1,5 +1,8 @@
 # 實驗紀錄 2
 
+> 歷史實驗日誌：以下保留當時的名稱、進度、環境與計畫，不作為現行執行指示。現在的研究範圍見 [研究共識](research-scope.md)，完整 Set A 成績見 [報告](benchmark-report-2026-11-26.md)。舊稱 D-core 對應目前的 tabu+D-core；CPU port 使用 std::thread，原先 SIGTERM 問題已修正，140 次 Set A 結果已完成。
+
+
 這份是我（不是 `LOG.md` 的作者）的實驗紀錄；`LOG.md` 是隊友的，兩份分開寫以免衝突。
 每次修改記下：改了什麼、為什麼、測出來的結果。
 

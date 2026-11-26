@@ -1,125 +1,118 @@
 # GPU-Parallel Consensus Search for Binary Constant-Weight Codes
 
+Current scope, updated 2026-11-26. The governing project decisions are in [research-scope.md](research-scope.md); the [original proposal](archive/proposal-original.md) is retained as a historical plan.
+
 ## Abstract
 
-The maximum size $A(n,d,w)$ of a binary constant-weight code is a classic combinatorial problem in coding theory, and improvements to its lower bounds often rely on heuristic search. This paper proposes a GPU-parallel search method: parallel tempering (PT) runs thousands of walks simultaneously, consensus is extracted from the elite solutions and fixed as a backbone, and the remaining subproblem is solved by exact completion (the difference core, or D-core). We have so far improved the lower bound for 41 entries in Brouwer's table, 32 of which have been accepted. In a pilot experiment, PT + D-core achieved a success rate of 16/16, while PT and D-core alone achieved 5/16 and 10/16, respectively; however, this gap is not yet sufficient to demonstrate synergy between the two methods. This project will conduct a formal evaluation using pre-registered target sets, the original authors' programs, and a portfolio baseline.
+This project studies the improvement of an existing binary constant-weight code from L to L+1 codewords under a fixed wall-clock budget. We investigate whether consensus among parallel GPU search trajectories can identify useful backbones for local completion. GPU seeded tabu provides the search baseline; adding a difference-core step allows trajectories to contribute common structure. Parallel tempering provides an alternative search engine whose interaction with consensus is evaluated rather than assumed. Large neighborhood search supplies a single-code repair comparator. The evaluation separates retrospective results on previously solved targets from a newly curated archive of smaller code inputs. Hardware throughput and new lower-bound certificates are supporting results, not substitutes for evidence about consensus.
 
-## 1. Introduction
+## 1. Research question and scope
 
-A binary constant-weight code is a set of binary words of length $n$, all with Hamming weight $w$, such that the Hamming distance between every pair of words is at least $d$. $A(n,d,w)$ denotes the maximum size of such a code. The exact value remains unknown for most parameter settings, and the best known bounds are maintained in Brouwer's table [1]. Constructing a valid code of size $L+1$ proves that $A(n,d,w) \ge L+1$, and anyone can verify it independently.
+The central question is whether cross-walk consensus improves fixed-budget code extension. The design narrative is GPU seeded tabu, then tabu+D-core, then evaluation of PT+D-core. This organizes the method comparisons; it is not a claim that every modification improves every target or that this was the exact chronological development order.
 
-This problem is equivalent to finding a maximum clique in a compatibility graph: the vertices are all weight-$w$ words, and two words are connected when their distance is at least $d$. The number of vertices is $\binom{n}{w}$; for example, $\binom{60}{8} \approx 2.6 \times 10^9$, making explicit graph construction impossible. Recent seeded tabu search methods [2, 3] have shown that starting from a record code is highly effective, but the search often stalls at cost 1: in our implementation, running for 15 minutes on each of 24 such targets succeeded on only one.
+The primary task starts with the same legal input code of size L and seeks a legal code of size at least L+1 with the same (n,d,w). Tabu and PT allow conflicts during search, whereas LNS starts its repair from the legal code. Their different initialization and profiling work are included in the full-method timing.
 
-This problem is well suited to parallelization for reasons beyond throughput. Move evaluation consists largely of regular XOR and popcount operations, and the walks are independent; more importantly, both consensus and the temperature ladder require many walks to coexist, so the degree of parallelism directly determines how much information the algorithm can obtain.
+The new candidate archive covers d=8 and d=10. Repeated record pushing, a PT+D-core+LNS hybrid, new SAT/CP-SAT backends, and PaInleSS-style sharing are outside this evaluation. Historical d=14 improvements may be reported separately. CPU portability and hardware scaling remain supporting analyses.
 
-The expected contributions of this paper are:
+## 2. Method definitions
 
-1. A GPU-based constant-weight code search combining tabu search, PT, D-core, and LNS.
-2. A cross-walk D-core that requires no explicit graph construction and dynamically generates subproblems through GPU enumeration.
-3. An experiment with pre-registered targets to test whether PT + D-core outperforms a non-cooperative portfolio.
-4. New lower bounds, with all codes and verification programs made public.
+| Paper name | Harness method | Role |
+| --- | --- | --- |
+| GPU tabu | gpu_tabu | Parallel seeded search baseline |
+| GPU tabu+D-core | dcore | Consensus completion on tabu trajectories |
+| GPU PT | pt | Multi-temperature Metropolis search |
+| GPU PT+D-core | pt_dcore | Main consensus-assisted search system |
+| LNS | lns | Single-code, conflict-guided region selection and repair |
+| Echols seeded tabu | echols | Pinned, unchanged external CPU baseline |
+| CPU PT+D-core | cpu_pt_dcore | Our std::thread CPU port for supporting analysis |
 
-## 2. Related Work
+The CLI name dcore is retained for compatibility, but the method contains tabu. Our GPU tabu is our implementation, not an unchanged GPU translation of the Echols program. All three engines, tabu, PT, and LNS, can leave local optima.
 
-Rosin [2] improved the bounds for 24 entries using bit-swap tabu search and randomized greedy search, with a 16-core CPU and approximately 2 to 48 hours per instance. Echols [3] used record codes and neighboring codes for seeding and improved 124 entries, but did not compare the success rates of different methods.
+### Search objective
 
-Another line of work reduces the problem using structural information. Lysenstøen [4] fixes the code on half of the coordinates and then solves a maximum-weight independent set problem on the compatible pool using CHILS [6]; Dzoba [5] instead solves the problem on the orbit graph of a prescribed automorphism group.
-
-The consensus concept in this paper comes from the D-core in CHILS [6], which searches only in regions where multiple solutions disagree. The difference is that CHILS operates on an explicit graph, whereas the graph for this problem is too large to construct. To the best of our knowledge, our literature search has found no published work applying GPU PT and cross-walk consensus to this problem.
-
-## 3. Method
-
-### 3.1 Search Formulation
-
-Fix the target size at $M = L+1$, let the candidate code $C$ contain $M$ words, and temporarily allow violations of the distance constraint:
+For an indexed candidate C=(c_1,...,c_M) with M=L+1 words, use
 
 $$
-\mathrm{cost}(C) = \sum_{\{x,y\} \subseteq C} \frac{\max\bigl(0,\ d - d_H(x,y)\bigr)}{2}
+\operatorname{cost}(C)=\sum_{1\le i<j\le M}\frac{\max(0,d-d_H(c_i,c_j))}{2}.
 $$
 
-When $\mathrm{cost}(C) = 0$, $C$ is a valid code. A move selects a word involved in a conflict and swaps one of its 1-bits with one of its 0-bits, so its weight remains unchanged. Each walk starts from a record code and then adds minimal-deficit words until its size is $M$ [3].
+For the even distances considered here, cost zero identifies a legal code. A bit-swap exchanges one 1 and one 0 within a codeword, preserving weight. Our tabu implementation evaluates multiple swaps around selected conflicting words and uses short-term prohibitions with aspiration. PT proposes random swaps and uses Metropolis acceptance at different temperatures; adjacent temperature labels are exchanged periodically.
 
-### 3.2 Parallel Tempering
+### Cross-walk difference core
 
-Every 32 walks form a ladder, with temperatures in a geometric progression from $T_{\min}=0.3$ to $T_{\max}=3.0$; each walk accepts moves according to the Metropolis rule. Every 2000 steps, adjacent temperatures are exchanged with the following probability:
+At each D-core round, select elite historical snapshots from the walks. Construct a pairwise-compatible backbone B from frequently occurring codewords, enumerate a pool compatible with B, and seek M minus the size of B mutually compatible additions. This adapts the D-core idea to an implicit global compatibility graph [6].
 
-$$
-P_{\mathrm{swap}} = \min\left(1,\ \exp\left[\left(\frac{1}{T_k} - \frac{1}{T_{k+1}}\right)\left(E_k - E_{k+1}\right)\right]\right)
-$$
+The current implementation first uses a GPU pool heuristic, then uses a budgeted clique search on the host when the pool is small enough. The host search runs asynchronously with the main GPU search. A completed exact search can prove that a particular backbone cannot reach the target; a search that hits its node budget cannot. The backbone is fixed for that completion subproblem, but reseeded walks can subsequently modify its words.
 
-In the implementation, only the temperature labels are exchanged, rather than copying the codes, so each exchange costs $O(1)$.
+Current settings inherited from the pilot are 2048 walks, 32-walk PT ladders, temperatures 0.3 to 3.0, exchange attempts every 2000 steps, and a 10-second D-core period. These are fixed settings to evaluate, not evidence that they are optimal on every device.
 
-### 3.3 Difference Core
+### LNS repair comparator
 
-This step adapts the D-core of CHILS [6], which runs local search on the subgraph where several concurrent solutions disagree, to an implicit graph. At fixed intervals (10 seconds by default), the host performs the following steps on the historical best code from every walk:
+LNS profiles candidate words having between 1 and K conflicts with a legal input code. It samples and combines their conflict sets into a removal set R of at most K old words. Its pool contains R and profiled words whose conflicts are entirely inside R. A budgeted clique search seeks more than the size of R compatible words. Removed words may be selected again; unsuccessful repairs leave the input code unchanged.
 
-1. **Elite selection**: Select walks whose cost is no more than $c_{\min}+1$, with at least 8 walks and at most half of all walks.
-2. **Backbone**: Greedily add to $B$ the words appearing in at least a fraction $\theta$ (0.9 by default) of the elite set, ordered by frequency, while skipping mutually conflicting words.
-3. **Candidate pool**: Enumerate all $\binom{n}{w}$ words on the GPU and obtain the set $P$ compatible with every word in $B$.
-4. **Completion**: Find $M - \lvert B \rvert$ pairwise compatible words in $P$. First search heuristically on the GPU for 3 seconds; if this fails and $\lvert P \rvert \le 2000$, run the exact clique solver MCQ [7] on a host thread.
-5. **Feedback**: If MCQ proves that no solution exists, set $\theta \leftarrow 1 - (1-\theta)/2$; in other incomplete cases, restart the hotter half of each ladder from $B$.
+D-core selects a retained structure from multiple walks; LNS selects a repair region from the conflict relationships around a single code. Both use candidate pools and local completion. Their current implementations also differ in candidate generation, size limits, and repair budgets, so comparing them is a full-method comparison rather than a clean isolation of consensus alone.
 
-PT provides diversity, while D-core fully solves the small region outside the consensus. The clique solver runs asynchronously, so the GPU does not need to wait.
+## 3. Hypotheses and comparisons
 
-### 3.4 Large Neighborhood Search
+1. Compare GPU tabu with tabu+D-core to assess the benefit of adding consensus-assisted completion to the tabu system.
+2. Compare PT with PT+D-core, and PT+D-core with tabu+D-core, to assess the interaction between the search engine and completion. Better PT+D-core performance does not by itself prove better backbone quality: step throughput and restart policies also differ.
+3. Include LNS to compare a single-code repair strategy with the cross-walk approach. Do not treat the existence of a pool or escape from local optima as unique to PT+D-core.
+4. Compare PT+D-core with an equal-total-time PT/tabu+D-core portfolio to assess cooperation against independent time allocation. Log-derived portfolios are virtual and omit a second startup; label them accordingly.
+5. Use the unchanged Echols program [3] as an external system baseline. CPU port and moves/s comparisons are separate from the principal algorithm comparisons.
 
-When $d$ is larger, any single-word move may increase the cost, making it difficult for PT and D-core to progress. In this case, LNS is used: first, the GPU lists words with at most $K$ conflicts ($K=6$, or $K=4$ when memory is insufficient); then a set of code words $R$ is selected, and a maximum clique is found among $R$ and all words whose conflict sets are contained in $R$. If the clique has size at least $\lvert R \rvert + 1$, a $k$-for-$(k+1)$ exchange is completed, increasing the code size by one word.
+Mechanism analysis should measure backbone and pool sizes, completion outcomes, proven-dead backbones, and time spent in each stage. Reseed and pool-heuristic ablations may separate component effects. A proposed explanation is not an established cause.
 
-### 3.5 GPU Parallelization
+## 4. Data and benchmark selection
 
-| Task | Parallelization |
-|---|---|
-| PT move | One warp per walk; 32 lanes share the $O(M)$ delta computation and reduce it using `__shfl_xor_sync` |
-| Tabu move | One block per walk; threads share the $2w(n-w)$ swaps, with 64-bit `atomicMin` implementing argmin and tie-breaking |
-| Word enumeration | Each thread locates a segment using the combinatorial number system and then enumerates it sequentially using Gosper's hack |
-| Pool heuristic | 512 walks, with the conflict count incrementally updated using a bitset conflict matrix |
-| Exact clique | Run on a host thread using `std::async`, asynchronously with respect to the GPU |
+| Source | Current status |
+| --- | --- |
+| [old_codes](../data/datasets/old_codes/README.md) | 233 parameter groups, each with the smallest validated authentic code among collected sources |
+| old_codes/smaller_codes.json | 117 groups strictly smaller than their current counterparts; L+1 feasibility is supported by larger certificates |
+| old_codes/same_size_codes.json | 116 groups with no smaller code found; L+1 feasibility is not assumed |
+| [current_codes](../data/datasets/current_codes/README.md) | 233 parameter groups, 238 valid source versions, largest linked code selected per group |
+| [old_codes_archive](../data/datasets/old_codes_archive/README.md) | Original 147-file historical archive, retained for provenance and rebuilding |
+| Set A | 28 previously improved targets, used for retrospective evaluation |
+| Pilot | Four previously used tuning targets, excluded from new unseen-test claims |
 
-## 4. Preliminary Results
+The smaller-code archive mixes historical sources and is not a reconstruction of the entire record table on one past date. It does not fabricate smaller inputs by deleting words. Selecting strictly smaller available versions is a historical-availability filter, not random sampling or an independent held-out dataset.
 
-**New bounds.** We have so far improved 41 entries: 25 for $d=8$, 14 for $d=10$, and 2 for $d=14$. As of 2026-11-01, all codes have passed independent verification; 28 entries exceed the values in the table, with the largest gap being $A(59,10,8) \ge 3011$ (the table value is 3000). Five entries were found within one second, suggesting that the codes in the table may not be maximal; these cases will be confirmed separately and counted separately. There have been no improvements for $d=6$.
+The formal benchmark is not yet frozen. Start from the 117 known-feasible extension candidates and document shared implementation capacity, prior tuning/exploration, and all exclusions. Applying the existing GPU tabu target capacity of 3750 and removing the four pilot parameters leaves 97 provisional candidates; this is a count for planning, not a finalized test set or an instruction to launch it. The 233-group archive has n=16 to 64 and w=5 to 16; earlier suggestions of a 24-target sample or w=6 to 8 are not adopted rules.
 
-**Pilot experiment.** Each method was run with 4 seeds for 300 seconds per run, using 2048 walks. The portfolio ran PT and D-core for 150 seconds each, with its results inferred from logs from the same runs.
+Known-optimal targets, prior exposure, maximality, and profile/enumeration feasibility require explicit handling before the new run. A quick success alone does not prove non-maximality. Do not remove targets based on new solver outcomes. Keep all versions of one parameter group on the same side of any tuning/test split. Freeze inputs, hashes, exclusions, settings and analysis rules before new measurements; do not retrospectively call Set A pre-registered.
 
-| Target | PT | D-core | Portfolio | PT + D-core |
-|---|---|---|---|---|
-| $A(29,8,7) \ge 352$ | 4/4 | 1/4 | 4/4 | 4/4 |
-| $A(33,8,7) \ge 558$ | 1/4 | 3/4 | 3/4 | 4/4 |
-| $A(48,8,6) \ge 672$ | 0/4 | 3/4 | 3/4 | 4/4 |
-| $A(57,10,8) \ge 2859$ | 0/4 | 3/4 | 3/4 | 4/4 |
-| **Total** | **5/16** | **10/16** | **13/16** | **16/16** |
+## 5. Evaluation protocol
 
-Of the 16 successes by PT + D-core, 11 were completed by the core; the other 5 had exactly the same number of moves as PT alone, indicating that D-core had no effect. Moreover, the difference between 16/16 and 13/16 is not significant (Fisher $p \approx 0.23$), and all 4 targets were entries on which these methods had previously succeeded. Therefore, this result can only be treated as a hypothesis.
+Use the same input certificate and target for all methods on each eligible case. The existing reference budget is 300 seconds with five seed repetitions. Charge startup, initialization, enumeration/profile construction and search to the budget; verify successful certificates independently outside it. Interleave compared methods within a run where practical and retain interference/unknown classifications.
 
-## 5. Evaluation Plan
+The primary outcome is fixed-budget success rate per target. Report per-target outcomes and differences, TTS with unsolved runs censored or infinite as defined by the reporting tool, and PAR-2. Seeds are repeated observations within a target, not independent benchmark problems. Specify a target-level uncertainty or hypothesis-testing procedure before the new comparison, rather than inheriting an unexamined test from the original plan.
 
-**Target sets.** The targets and analysis methods will be fixed before the experiment.
+GPU versus Echols is a system comparison, not an equal-hardware acceleration claim. The CPU port uses std::thread, already exists, and has not been separately tuned for walk count. No new OpenMP implementation is required for this scope.
 
-- **Set A (28 entries, known-feasible)**: From the 41 improved entries, exclude the 4 pilot targets, 5 suspected non-maximal entries, and 4 entries with $M > 3750$ that cannot be handled by tabu search, then search for $L+1$ starting from the old record code. These targets are guaranteed to be solvable, but are still biased toward entries on which this method has previously succeeded.
-- **Set B (20 entries, open)**: $d=8$ and $d=10$ near-misses that we have not yet improved. A success would be a new record and can be used to test external validity.
+## 6. Existing evidence
 
-**Baselines.** The comparison methods include the original programs by Rosin [2] and Echols [3] (using all host CPU cores and the same wall-clock time), GPU seeded tabu, PT, D-core, and a portfolio allocating half the time to PT and half to D-core.
+Set A has 140 recorded valid trials for each method:
 
-**Metrics.** The primary metric is the success rate within 300 seconds. The primary test compares PT + D-core with the portfolio using a paired Wilcoxon signed-rank test at the target level, avoiding treating multiple runs on the same target as independent samples. The secondary metric is time-to-target, with failed runs treated as censored.
+| Method | Successful trials |
+| --- | ---: |
+| GPU tabu | 73/140 |
+| GPU tabu+D-core | 85/140 |
+| GPU PT | 69/140 |
+| GPU PT+D-core | 98/140 |
+| Echols seeded tabu | 42/140 |
+| CPU PT+D-core | 51/140 |
 
-**Scalability.** The current GPU is approximately 400 to 570 times faster than a single CPU core, but this is not a fair comparison. We will implement an OpenMP baseline, compare moves per second, and test the effect of 512 to 4096 walks on the success rate. The previous observations of 1/4 to 3/4 were based on only 4 runs per group and are insufficient for a conclusion. We will also conduct ablation experiments that separately remove reseeding and the GPU pool heuristic to assess each component's contribution.
+These are retrospective, selected-target, cross-run observations containing interference flags. They support further evaluation, not general superiority, synergy or statistical significance. LNS has no matched result in these six Set A runs; it is pending, not a failure. See the [full report](benchmark-report-2026-11-26.md).
 
-**Correctness.** Every code must pass the built-in checks and an independent Python verifier. Kernels will be checked for data races using `compute-sanitizer --tool racecheck`, and Steiner systems with known optimal values (such as $A(12,4,6)=132$) will be used as sanity checks.
+The historical 41 improved entries were obtained with several methods. Code certificates support specific lower bounds, but do not automatically establish current world-record status or attribute every improvement to PT+D-core. Current acceptance status is not inferred from the old count of listed entries.
 
-**Resources.** The experiments will run exclusively on an RTX 4090. The GPU experiment budget is approximately 93 GPU-hours; within a quota of 24 GPU-hours per day, one card will require approximately 4 days.
+## 7. Deliverables and order of work
 
-## 6. Schedule and Risks
+First freeze the benchmark and analysis rules; then run the principal methods and portfolio comparison; then analyze component behavior and write the conclusions supported by the evidence. Retain raw trials, code certificates, source versions and hashes. Hardware measurements and new-record certificates may be added as supporting sections.
 
-| Week | Work |
-|---|---|
-| 1 | Submit the second batch of bounds; confirm non-maximal entries; fix the targets; get the baseline programs running |
-| 2 | Run Set A and Set B; implement the OpenMP baseline |
-| 3 | Run the scalability and ablation experiments; conduct statistical analysis |
-| 4 | Complete the paper; release the programs and codes |
-
-The main risk is that PT + D-core will not significantly outperform the portfolio. If this happens, the paper will instead argue for complementarity among the methods and analyze the target characteristics for which PT, D-core, and LNS are each suitable. Another risk is that the table may be updated rapidly, so the existing results will be submitted in the first week.
+No fixed four-week schedule, Set B quota, OpenMP task or total GPU-hour commitment is carried over from the original proposal. Additional sharing frameworks, SAT/CP-SAT backends and multi-round hybrids remain future work and should not delay answering the main question.
 
 ## References
+
 
 [1] A. E. Brouwer, *Bounds for binary constant weight codes*. https://aeb.win.tue.nl/codes/Andw.html
 
