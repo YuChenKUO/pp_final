@@ -12,6 +12,7 @@
 #include <cctype>
 #include <chrono>
 #include <cmath>
+#include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -24,6 +25,13 @@
 #include <thread>
 #include <unordered_map>
 #include <vector>
+
+// The benchmark sends SIGTERM at its wall-clock deadline. A lock-free atomic is safe to set
+// from a signal handler and to read from the worker threads.
+static_assert(std::atomic<bool>::is_always_lock_free, "stop flag must be signal-safe");
+static std::atomic<bool> gStop{false};
+static void requestStop(int) { gStop.store(true, std::memory_order_relaxed); }
+static bool stopRequested() { return gStop.load(std::memory_order_relaxed); }
 
 struct Params {
     int n, d, w, M;
@@ -87,7 +95,7 @@ static inline int pickConflict(const int* c, int M, uint64_t& s) {
 static void parFor(int n, int threads, const std::function<void(int)>& f) {
     std::atomic<int> next{0};
     auto work = [&] {
-        for (int i; (i = next++) < n;) f(i);
+        for (int i; !stopRequested() && (i = next++) < n;) f(i);
     };
     std::vector<std::thread> ts;
     for (int t = 1; t < std::min(threads, n); t++) ts.emplace_back(work);
@@ -102,7 +110,7 @@ using Clock = std::chrono::steady_clock;
 // adjacent = compatible), i.e. a maximum clique. Simple branch and bound, fine for pools <= ~300.
 static void maxClique(const std::vector<uint64_t>& pool, int d, std::vector<int>& cur, std::vector<int> cand,
                       std::vector<int>& best, long long& budget) {
-    if (--budget < 0) return;
+    if (--budget < 0 || stopRequested()) return;
     if (cur.size() > best.size()) best = cur;
     while (!cand.empty()) {
         if (cur.size() + cand.size() <= best.size()) return;
@@ -135,7 +143,7 @@ struct ColorClique {
         expand(P);
     }
     void expand(std::vector<uint64_t> P) {
-        if (--budget < 0) return;
+        if (--budget < 0 || stopRequested()) return;
         std::vector<int> order, color;  // greedy colouring of P: color[i] bounds cliques among order[0..i]
         std::vector<uint64_t> Q = P;
         for (int k = 1;; k++) {
@@ -154,7 +162,7 @@ struct ColorClique {
             if (!any) break;
         }
         for (int i = (int)order.size() - 1; i >= 0; i--) {
-            if ((int)cur.size() + color[i] <= (int)best.size() || budget < 0) return;
+            if ((int)cur.size() + color[i] <= (int)best.size() || budget < 0 || stopRequested()) return;
             int v = order[i];
             cur.push_back(v);
             std::vector<uint64_t> NP(W);
@@ -334,7 +342,7 @@ static void annealSteps(const Params& p, Walk& k, long long t0, int steps, const
                         bool snap, std::atomic<int>& found, int id) {
     uint64_t& s = k.rng;
     for (int step = 0; step < steps && k.cur > 0; step++) {
-        if ((step & 1023) == 0 && found.load(std::memory_order_relaxed) >= 0) break;
+        if ((step & 1023) == 0 && (stopRequested() || found.load(std::memory_order_relaxed) >= 0)) break;
         int i = Tw ? pickConflict(k.c.data(), p.M, s) : pickWord(k.c.data(), p.M, s);
         uint64_t nw = propose(k.w[i], s, p.n, p.w), old = k.w[i];
         float u = urand(s);
@@ -386,7 +394,9 @@ static void tabuSteps(const Params& p, Walk& k, long long t0, int steps, int res
     uint64_t& s = k.rng;
     for (int step = 0; step < steps; step++) {
         long long t = t0 + step;
-        if (k.cur == 0 || ((step & 255) == 0 && found.load(std::memory_order_relaxed) >= 0)) break;
+        if (k.cur == 0 ||
+            ((step & 255) == 0 && (stopRequested() || found.load(std::memory_order_relaxed) >= 0)))
+            break;
         if (t - k.lastImp > restartAfter) {
             restart(p, sd, k);
             k.lastImp = t;
@@ -497,12 +507,12 @@ static bool enumerate(int n, int w, int threads, Clock::time_point deadline,
     std::atomic<bool> timedOut{false};
     auto work = [&] {
         int me = tid++;
-        for (int pc; !timedOut && (pc = next++) < pieces;) {
+        for (int pc; !timedOut && !stopRequested() && (pc = next++) < pieces;) {
             unsigned long long start = pc * chunk;
             if (start >= total) return;
             uint64_t x = unrank(start, n, w);
             for (unsigned long long k = 0; k < chunk && start + k < total; k++) {
-                if ((k & 0xFFFF) == 0xFFFF && Clock::now() > deadline) {
+                if ((k & 0xFFF) == 0 && (stopRequested() || Clock::now() > deadline)) {
                     timedOut = true;
                     return;
                 }
@@ -516,7 +526,7 @@ static bool enumerate(int n, int w, int threads, Clock::time_point deadline,
     for (int t = 1; t < threads; t++) ts.emplace_back(work);
     work();
     for (auto& t : ts) t.join();
-    return !timedOut;
+    return !timedOut && !stopRequested();
 }
 
 // All weight-w words at distance >= d from every word of `code`. Returns false if the scan is too
@@ -570,6 +580,7 @@ static void poolInit(int N, int W, int k, const std::vector<uint64_t>& conf, Poo
     uint64_t s = seedFor(seed, walk);
     int m = 0;
     for (int tries = 0; m < k && tries < 20 * N; tries++) {  // randomized greedy: compatible words first
+        if ((tries & 255) == 0 && stopRequested()) return;
         int i = xs(s) % N;
         if (pw.in[i / 64] >> (i % 64) & 1) continue;
         bool ok = true;
@@ -580,6 +591,7 @@ static void poolInit(int N, int W, int k, const std::vector<uint64_t>& conf, Poo
         }
     }
     while (m < k) {  // then fill
+        if (stopRequested()) return;
         int i = xs(s) % N;
         if (!(pw.in[i / 64] >> (i % 64) & 1)) {
             pw.in[i / 64] |= 1ull << (i % 64);
@@ -602,7 +614,9 @@ static void poolStep(int N, int W, int k, const std::vector<uint64_t>& conf, Poo
     uint64_t& s = pw.rng;
     for (int step = 0; step < steps; step++) {
         long long t = t0 + step;
-        if (pw.cost == 0 || ((step & 63) == 0 && found.load(std::memory_order_relaxed) >= 0)) break;
+        if (pw.cost == 0 ||
+            ((step & 63) == 0 && (stopRequested() || found.load(std::memory_order_relaxed) >= 0)))
+            break;
         int pos = 0, cnt = 0;  // u = random conflicting member of S
         for (int q = 0; q < k; q++)
             if (pw.cc[pw.S[q]] > 0 && xs(s) % ++cnt == 0) pos = q;
@@ -639,14 +653,16 @@ static bool cpuPoolClique(const std::vector<uint64_t>& pool, int d, int k, doubl
     bestCost = -1;
     if (k <= 0 || k > N) return false;
     std::vector<uint64_t> conf((size_t)N * W, 0);
-    for (int i = 0; i < N; i++)
+    for (int i = 0; i < N && !stopRequested(); i++)
         for (int j = 0; j < N; j++)
             if (i != j && popc(pool[i] ^ pool[j]) < d) conf[(size_t)i * W + j / 64] |= 1ull << (j % 64);
+    if (stopRequested()) return false;
     std::vector<PoolWalk> pw(walks);
     std::atomic<int> found{-1};
     parFor(walks, threads, [&](int i) { poolInit(N, W, k, conf, pw[i], seed, i); });
+    if (stopRequested()) return false;
     auto t0 = Clock::now();
-    for (long long t = 0; found < 0; t += 5000) {
+    for (long long t = 0; found < 0 && !stopRequested(); t += 5000) {
         parFor(walks, threads, [&](int i) { poolStep(N, W, k, conf, pw[i], t, 5000, found, i); });
         if (std::chrono::duration<double>(Clock::now() - t0).count() > secs) break;
     }
@@ -657,6 +673,7 @@ static bool cpuPoolClique(const std::vector<uint64_t>& pool, int d, int k, doubl
 }
 
 int main(int argc, char** argv) {
+    std::signal(SIGTERM, requestStop);
     if (argc < 5) {
         fprintf(stderr, "usage: %s n d w M [options, see the top of src/cwsa_cpu.cpp]\n", argv[0]);
         return 2;
@@ -773,6 +790,10 @@ int main(int argc, char** argv) {
                     }
                 if (e.cnt >= 1 && e.cnt <= lnsK && nK++ < capK) part[t].push_back(e);
             });
+            if (stopRequested()) {
+                printf("RESULT found=0 best=%d\n", M0);
+                return 1;
+            }
             if (nK > capK) {
                 fprintf(stderr, "profile overflow: %zu words with <= %d conflicts\n", nK.load(), lnsK);
                 return 2;
@@ -797,7 +818,7 @@ int main(int argc, char** argv) {
             std::mt19937_64 rng(seed);
             std::vector<int> stamp(prof.size(), -1), gainHist(4, 0);
             long long iters = 0, skipped = 0;
-            while (secs() < limit) {
+            while (secs() < limit && !stopRequested()) {
                 iters++;
                 const NearK& u = prof[rng() % prof.size()];
                 std::vector<int> R(u.c, u.c + u.cnt);
@@ -859,6 +880,10 @@ int main(int argc, char** argv) {
         std::vector<uint64_t> freeW;
         const unsigned cap = 1u << 22;
         cpuFreeWords(p, base, cap, threads, Clock::time_point::max(), freeW);
+        if (stopRequested()) {
+            printf("RESULT found=0 best=%d\n", M0);
+            return 1;
+        }
         // ponytail: greedy in ascending order; a max independent set over the free words could add more
         code = base;
         for (uint64_t x : freeW) {
@@ -896,6 +921,10 @@ int main(int argc, char** argv) {
     }
     const bool snap = dperiod > 0;  // each walk keeps its lowest-cost code for the difference core
     parFor(walks, threads, [&](int i) { initWalk(p, tabu || pt ? sd : Seed{}, W[i], seed, i, snap); });
+    if (stopRequested()) {
+        printf("RESULT found=0 best=-1 bestEver=-1 moves=0 secs=%.2f\n", secs());
+        return 1;
+    }
     std::vector<int> hc(walks);
     int chunk = tabu || pt ? 2000 : 20000;
     // Parallel tempering: ladders of PTL walks with geometric temperatures ptMin..ptMax; after
@@ -920,7 +949,7 @@ int main(int argc, char** argv) {
     std::future<CoreResult> coreJob;
     std::vector<uint64_t> coreCode;  // set when the difference-core step completes a code itself
     int f = -1;
-    for (; t < p.iters && f < 0 && coreCode.empty() && secs() < limit; t += chunk) {
+    for (; t < p.iters && f < 0 && coreCode.empty() && secs() < limit && !stopRequested(); t += chunk) {
         parFor(walks, threads, [&](int i) {
             if (tabu)
                 tabuSteps(p, W[i], t, chunk, restartAfter, sd, snap, found, i);
@@ -950,7 +979,7 @@ int main(int argc, char** argv) {
                    (double)(t + chunk) * walks / lastPrint);
             fflush(stdout);
         }
-        if ((tabu || pt) && dperiod > 0 && f < 0) {
+        if ((tabu || pt) && dperiod > 0 && f < 0 && !stopRequested()) {
             // Difference core across walks (CHILS D-core / CMSA idea, new for code search):
             // words present in >= dtheta of the elite walks (lowest best cost, using each walk's
             // best snapshot) form a backbone B, made pairwise compatible greedily; a scan gives
@@ -959,6 +988,7 @@ int main(int argc, char** argv) {
             // Proven-dead backbones raise theta; otherwise even walks restart from B with their
             // best forgotten (odd walks keep their trajectories for diversity).
             auto reseed = [&](const std::vector<uint64_t>& B) {
+                if (stopRequested()) return;
                 for (int i = 0; i < walks; i++) hostBestEver = std::min(hostBestEver, W[i].best);
                 if (noreseed) return;
                 sd.w = B;
@@ -996,7 +1026,7 @@ int main(int argc, char** argv) {
                 else if (coreCode.empty())
                     reseed(R.B);
             }
-            if (!coreJob.valid() && coreCode.empty() && secs() - lastCore > dperiod) {
+            if (!coreJob.valid() && coreCode.empty() && !stopRequested() && secs() - lastCore > dperiod) {
                 lastCore = secs();
                 for (int i = 0; i < walks; i++) {
                     hc[i] = W[i].best;
@@ -1032,6 +1062,7 @@ int main(int argc, char** argv) {
                 }
                 bool small =
                     cpuFreeWords(p, R.B, 1u << 20, threads, deadline(), R.pool) && R.pool.size() <= 2000;
+                if (stopRequested()) break;
                 std::vector<int> sel;
                 int gbest = -1, needN = p.M - (int)R.B.size();
                 if (needN <= 0) {
