@@ -1891,7 +1891,7 @@ int main(int argc, char** argv) {
             CK(cudaMemcpy(dTw, hTw.data(), sizeof(float) * walks, cudaMemcpyHostToDevice));
         }
         long long t = 0;
-        double lastPrint = 0, lastCore = 0;
+        double lastPrint = 0, lastCore = 0, lastEnum = 0;  // lastEnum: previous D-core pool enumeration time
         int hostBestEver = 1 << 30;  // -dcore resets walks' best, so remember the overall best here
         std::future<CoreResult> coreJob;
         std::vector<uint64_t> coreCode;  // set when the difference-core step completes a code itself
@@ -2003,7 +2003,9 @@ int main(int argc, char** argv) {
                     else if (coreCode.empty() && !noreseed)
                         reseed(R.B);
                 }
-                if (!coreJob.valid() && coreCode.empty() && !gStop && secs() - lastCore > dperiod) {
+                // no new round if its (uninterruptible) pool enumeration would end past -time
+                if (!coreJob.valid() && coreCode.empty() && !gStop && secs() - lastCore > dperiod &&
+                    secs() + lastEnum < limit) {
                     lastCore = secs();
                     double tc0 = secs();  // stage timing, printed as "dcore stages"
                     std::vector<uint64_t> allW((size_t)walks * p.M);  // each walk's best code so far
@@ -2042,6 +2044,7 @@ int main(int argc, char** argv) {
                     double tc3 = secs();
                     bool small = gpuFreeWords(p, R.B, 1u << 20, R.pool) && R.pool.size() <= 2000;
                     double tc4 = secs();
+                    lastEnum = tc4 - tc3;
                     printf("  dcore stages: copy %.3fs, elite+freq %.3fs, backbone %.3fs, pool enum %.3fs\n",
                            tc1 - tc0, tc2 - tc1, tc3 - tc2, tc4 - tc3);
                     std::vector<int> sel;
@@ -2062,8 +2065,9 @@ int main(int argc, char** argv) {
                         printf("  dcore %.1fs: backbone of %zu words is already a code  -> CODE COMPLETED\n",
                                secs(), R.B.size());
                     } else if (small && dgpu > 0 && !quick &&
-                               gpuPoolClique(R.pool, p.d, needN, dgpu, 512, seed + (uint64_t)(secs() * 1000),
-                                             sel, gbest)) {
+                               gpuPoolClique(R.pool, p.d, needN,
+                                             std::min(dgpu, std::max(0.0, limit - secs())), 512,
+                                             seed + (uint64_t)(secs() * 1000), sel, gbest)) {
                         coreCode = R.B;
                         for (int i : sel) coreCode.push_back(R.pool[i]);
                         printf(
@@ -2094,6 +2098,9 @@ int main(int argc, char** argv) {
                 }
             }
         }
+        // Past -time (or found): stop a pending host clique job the way SIGTERM does, instead of
+        // waiting for its node budget when coreJob goes out of scope.
+        gStop = 1;
         double el = secs();
         CK(cudaMemcpy(hc.data(), cost, sizeof(int) * walks, cudaMemcpyDeviceToHost));
         int best = hc[0];
