@@ -15,6 +15,7 @@
 | `bin/cwsa_v4` | eba91a6090 | 92efbd6 | PT 不配置 tabu 陣列 |
 | `bin/cwsa_v5` | 1452f89b62 | def1e99 | LNS 在 repair 中途時間到也印出計數 |
 | `bin/cwsa_v6` | 5338cc264d | 1e16083 | `-complete`（跨路線 D-core 的補完） |
+| `bin/cwsa_v7` | f12c77b9b4 | e891cd7 | `-complete` 的 MIS 備援和 release rounds（PT／tabu 路徑和 v6 相同） |
 
 ## 11-27 18:45：最新的 Brouwer 表
 
@@ -145,3 +146,38 @@ near list 的 atomic 順序，讓凍結版本的比較可以完全重現。
   walk 數（不超過剩餘的一半），`gpu_load` 也記下 `free_mib`（commit 8fc986f，cwsa 沒改，仍是 v6）。
   01:28 重新啟動主 driver。
 - elite_pair 進行中（GPU 1、3，各 60 對），01:24 時完成 35 對。
+
+## 11-28 03:10～03:40：elite_pair 結果、時間分配和 v7
+
+- **elite_pair 跑完**（40 格 × 3 seed）：PT 自己成功 21/120。PT 失敗的 99 對裡，LNS 從 elite 和從紀錄出發都是
+  0 勝。driver 改成 LNS 的 Thompson 抽樣值乘 0.3（`--lns-weight`）。
+- **時間分配**：還沒超過的 Bo/Sma/Di/Wu/Hu 格子，每格累計只試過 120～180 秒。driver 改成曾經成功、或上次
+  PT/tabu 到過 cost ≤ 1 的格子拿 4 倍時間片（上限 960 秒）。GPU 3 空出來，主 driver 改在 GPU 0、3 上跑，
+  d 擴到 4～18（408 格）。
+- **`-mwis` 在 PT+D-core**：driver 沒傳 `-mwis`，pool 超過 2000 字的 D-core 回合都直接跳過（d=10 w=6、7 和
+  d=12 的小 M 格子大多如此）。加上 `-mwis 8` 後那些 pool 會跑 MIS，但結果都是差 1 個字（A(55,10,7)：
+  need 33 得 32、need 39 得 38），和精確 clique 一樣。12 對 A/B（各 120 秒）兩邊都是 0 勝，moves 幾乎相同。
+  因為沒有壞處，driver 保留 `--dcore-extra "-mwis 8"`。
+- **D-core 的「差 1」很普遍**：attempts.tsv 裡 d=10 的 D-core 回合，clique 幾乎都剛好是 need−1
+  （例如 A(60,10,8)：3062/27/110/26、3016/73/332/72、2934/155/909/154）。釋放的區域補回去剛好還是 M 個字，
+  局部非常僵硬。
+- **v7 `-complete`**：精確 clique 超出預算時改跑 MIS（剩餘時間的一半），之後做 release rounds（再放掉某個
+  pool 字附近的 R 個 backbone 字，重新補完）。A(55,10,8) 跨路線 backbone 2392、need 41、pool 485：
+  v6 精確 clique 38/41；v7 MIS 40/41，7 輪 release 後仍差 1（兩個 seed 都一樣）。
+- **xline 改成 2 條路線就能跑**（backbone 取交集）。GPU 1 上開了獨立路線 L3（`results/lineages/L3`，
+  log 在 `logs/lineage3/`），只跑我們已經超過的 30 格，從表上紀錄重新出發，提供更多路線給 xline。
+- **TTS 調參**（`benchmarks/tune/run.py`，8 個以前 10～60 秒解出的 M→M+1，GPU 2 和別人共用，上限 90 秒）：
+  base（`-pt 0.3 3.0`、2048 walks、`-dcore 10`）6/6、平均 47 秒；`-pt 0.2 2.0` 5/6、70 秒；`-pt 0.5 5.0`
+  0/4；4096 walks 2/4；不用 D-core 1/4。幾乎所有成功都來自 D-core，所以第二輪調 D-core 的參數。
+- **TTS 第二輪**（D-core 參數，v7，每個變體 10～12 次）：`-dcore 5` 6/12、base 5/12、`-dtheta 0.95` 5/11、
+  `-dtheta 0.8` 5/12、不 restart 5/10、`-dcore 20` 4/12、1024 walks 3/10。差異都在雜訊內，預設值不改。
+  吞吐量（kernel）和 PT/D-core 參數都已經到頭，之後的進展要靠時間分配和新方法。
+- **從零開始搜沒有 code 的格子**（A4，28 格，n ≤ 31）：PT 從隨機起點出發，d=6 的 bestEver 停在 66～884，
+  d ≥ 8 小格子最接近的是 A(21,10,10) 差 2、A(23,8,6) 差 3、A(18,8,8) 差 4。停止。
+- **A(46,8,8)**（紀錄 9875，Sma）：03:40 起 tabu+D-core 一路推到 10000（+125，每步 1～5 秒）。
+  這一格之前只試過 2 次共 121 秒（PT 和 LNS），Thompson 依 (8,8) 類的勝率改選 tabu 後才開始成功。
+- **L3 路線**：從表上紀錄重新出發，04:20 時 A(52,10,8) 1589、A(55,10,8) 2432 追平主線，
+  **A(54,10,8) 2108 超過主線的 2107**（已用 `merge_found.py` 合併；之後每 10 分鐘自動合併一次）。
+- 04:25 起：主 driver 在 GPU 0、3、2（v7、`-mwis 8`、LNS 權重 0.3），L3 在 GPU 1。
+- **覆蓋優先**：408 格裡有 199 格從沒跑過 tabu、143 格沒跑過 PT。driver 改成每一格先各跑一次 PT 和 tabu，
+  之後才交給 Thompson（`state.json` 的 `tried`，舊紀錄整理在 `logs/tried.json`）。04:28 重啟。

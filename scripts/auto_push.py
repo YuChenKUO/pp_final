@@ -261,6 +261,8 @@ class Scheduler:
     def done(self, eid, won, m=None, best_ever=None):
         with self.lock:
             s = self.state[eid]
+            if m and m not in s.setdefault("tried", []):
+                s["tried"].append(m)
             if best_ever not in (None, ""):
                 s["be"] = int(best_ever)
             e = self.entries[eid]
@@ -316,6 +318,11 @@ def worker(gpu, sched, entries):
             sched.done(eid, False)
             continue
         m = METHODS[s["method"]]
+        # coverage first: every entry gets one PT and one tabu attempt before the bandit decides
+        # (11-28: 199 of 408 entries had never run tabu; A(46,8,8) then gave +125 to its first tabu runs)
+        missing = [x for x in ("pt", "tabu") if x not in s.setdefault("tried", [])]
+        if missing:
+            m = missing[0]
         secs = min(sched.run_slice(s), max(10, int(sched.deadline - time.time())))
         out = FOUND / f"a{n}.{d}.{w}.{M + 1}"
         elite = ELITE / f"a{n}.{d}.{w}.{M}"
@@ -474,6 +481,11 @@ def main():
         prio = RECENT.get(src, 3) * 5 - gap * 5 + (d - 8) * 0.5
         entries[eid] = {"id": eid, "key": (n, d, w), "lb": lb, "ub": ub, "seed": str(seed), "prio": prio}
     state = json.loads(STATE.read_text()) if STATE.exists() else {}
+    tried = LOGDIR / "tried.json"  # methods each entry has run, from older logs (written once by hand)
+    if tried.exists():
+        for eid, ms in json.loads(tried.read_text()).items():
+            if eid in state:
+                state[eid]["tried"] = sorted(set(state[eid].get("tried", [])) | set(ms))
     print(
         f"{len(entries)} entries, policy {a.policy}, elite {'on' if USE_ELITE else 'off'}, "
         f"bin {RUN_INFO['bin']}, commit {RUN_INFO['commit']}",
