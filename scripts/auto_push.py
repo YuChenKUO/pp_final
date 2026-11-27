@@ -46,6 +46,11 @@ from codes import read_code, write_code  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 METHODS = ["pt", "lns", "tabu", "xline"]
+# Thompson draw multipliers. benchmarks/elite_pair (11-28): after 99 PT failures LNS won 0 times, from the
+# elite or from the record, so LNS keeps a small share only.
+METHOD_WEIGHT = {"lns": 0.3}
+# extra cwsa flags for PT/tabu+D-core (set from --dcore-extra)
+DCORE_EXTRA = []
 BIN = os.environ.get("BIN", str(ROOT / "bin/cwsa"))
 LEGACY_LOG = ROOT / "logs/auto_push.tsv"  # first runs (2026-11-27 18:58-21:25), class statistics only
 # set in main()
@@ -53,14 +58,19 @@ FOUND = LOGDIR = ELITE = ATTEMPTS = TSV = STATE = CLASSES = None
 USE_ELITE = True
 RUN_INFO = {}
 # found dirs of independent lineages, for the cross-lineage backbone (method "xline")
-LINEAGE_GLOBS = ["results/found", "results/lineages/*", "benchmarks/push_policy/results/rep*/*/found"]
+LINEAGE_GLOBS = [
+    "results/found",
+    "results/lineages/*",
+    "benchmarks/push_policy/results/rep*/*/found",
+    "benchmarks/elite_pair/results/*/found",
+]
 
 
 def xline_backbone(key, M, out):
     """Cross-lineage D-core (CMSA-style merge): take the best code of each lineage for this entry
     (size >= M - slack, cwsa files only, duplicates dropped); words in at least 90% of them (>= 2) form
     the backbone, ordered by frequency and kept pairwise at distance >= d. Returns (path, info) or None
-    when fewer than 3 distinct codes exist."""
+    when fewer than 2 distinct codes exist."""
     n, d, w = key
     slack = max(2, M // 100)
     codes, srcs = [], []
@@ -76,7 +86,7 @@ def xline_backbone(key, M, out):
                 if c not in codes:
                     codes.append(c)
                     srcs.append(f"{best[1].parent.relative_to(ROOT)}:{best[0]}")
-    if len(codes) < 3:
+    if len(codes) < 2:  # two codes: the backbone is their intersection (path-relinking style)
         return None
     freq = {}
     for c in codes:
@@ -101,7 +111,7 @@ def method_args(m, n, d, w, M, seed, secs, out, K=6, elite=None, rseed=1, walks=
         return base + [str(M), "-complete", "-init", seed, "-time", str(secs), "-o", out] + tail
     eng = ["-tabu"] if m == "tabu" else ["-pt", "0.3", "3.0"]  # xline: PT+D-core from a backbone
     args = [str(M), *eng, "-dcore", "10", "-init", seed, "-walks", str(walks or walks_for(m, n, M))]
-    args += ["-iters", "1e9", "-restart", "20000", "-time", str(secs), "-o", out]
+    args += ["-iters", "1e9", "-restart", "20000", "-time", str(secs), "-o", out] + DCORE_EXTRA
     return base + args + (["-elite", elite] if elite else []) + tail
 
 
@@ -224,6 +234,7 @@ class Scheduler:
             for i, m in enumerate(METHODS):
                 wn, tr = st.get(m, [0, 0])
                 x = random.betavariate(1 + wn, 1 + tr - wn) * (0.5 if m == failed else 1.0)
+                x *= METHOD_WEIGHT.get(m, 1.0)
                 if x > best:
                     best, bm = x, i
             return bm
@@ -247,9 +258,11 @@ class Scheduler:
                     return eid
             return None
 
-    def done(self, eid, won, m=None):
+    def done(self, eid, won, m=None, best_ever=None):
         with self.lock:
             s = self.state[eid]
+            if best_ever not in (None, ""):
+                s["be"] = int(best_ever)
             e = self.entries[eid]
             if m:
                 self.record((e["key"][1], e["key"][2]), m, won)
@@ -269,6 +282,12 @@ class Scheduler:
 
     def slice(self, s):
         return self.base * 2 ** (s["fails"] // len(METHODS))
+
+    def run_slice(self, s):
+        """The time actually given: 4x for promising entries (won before, or the last PT/tabu attempt
+        reached cost <= 1), capped at max_slice. Retirement still uses slice()."""
+        boost = 4 if s.get("wins", 0) > 0 or s.get("be", 99) <= 1 else 1
+        return min(self.slice(s) * boost, max(self.max_slice, self.slice(s)))
 
 
 TSV_META = ["time", "gpu", "bin", "n", "d", "w", "from", "to", "method", "seed_src", "slice", "elapsed"]
@@ -297,7 +316,7 @@ def worker(gpu, sched, entries):
             sched.done(eid, False)
             continue
         m = METHODS[s["method"]]
-        secs = min(sched.slice(s), max(10, int(sched.deadline - time.time())))
+        secs = min(sched.run_slice(s), max(10, int(sched.deadline - time.time())))
         out = FOUND / f"a{n}.{d}.{w}.{M + 1}"
         elite = ELITE / f"a{n}.{d}.{w}.{M}"
         if m == "lns" and USE_ELITE and elite.exists() and verify(elite) and header_size(elite) == M:
@@ -310,7 +329,7 @@ def worker(gpu, sched, entries):
                 seed, xinfo = str(got[0]), got[1]
                 src = "xline"
             else:
-                m = "pt"  # fewer than 3 lineages: plain PT+D-core, counted as pt
+                m = "pt"  # fewer than 2 lineages: plain PT+D-core, counted as pt
         stamp = time.strftime("%m%d-%H%M%S")
         rseed = random.randrange(1, 2**31)
         meta = {
@@ -396,7 +415,7 @@ def worker(gpu, sched, entries):
                 if new:
                     fp.write("\t".join(TSV_COLS) + "\n")
                 fp.write("\t".join(str(row.get(c, "")) for c in TSV_COLS) + "\n")
-        sched.done(eid, won, m)
+        sched.done(eid, won, m, r.get("best_ever") if m in ("pt", "tabu") else None)
 
 
 RECENT = {"Hu": 0, "Wu": 0, "Di": 0, "Sma": 1, "Ol": 1, "Pl": 1, "Bo": 2}
@@ -419,7 +438,11 @@ def main():
     ap.add_argument("--found-dir", default=str(ROOT / "results/found"))
     ap.add_argument("--log-dir", default=str(ROOT / "logs"))
     ap.add_argument("--seed", type=int, default=None, help="random seed of the scheduler")
+    ap.add_argument("--dcore-extra", default="", help="extra cwsa flags for PT/tabu+D-core, e.g. '-mwis 8'")
+    ap.add_argument("--lns-weight", type=float, default=0.3, help="Thompson draw multiplier for LNS")
     a = ap.parse_args()
+    DCORE_EXTRA[:] = a.dcore_extra.split()
+    METHOD_WEIGHT["lns"] = a.lns_weight
     if a.seed is not None:
         random.seed(a.seed)
     FOUND, LOGDIR = Path(a.found_dir), Path(a.log_dir)

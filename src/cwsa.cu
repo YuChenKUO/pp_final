@@ -1699,23 +1699,38 @@ int main(int argc, char** argv) {
         if (need <= 0) {
             how = "backbone";
         } else if (enumOk && pool.size() <= 2000) {
+            // a third of the time each: GPU pool heuristic, exact clique, then MIS local search when the
+            // clique search ran out of budget (A(55,10,8) backbone 2392: clique stopped at 38 of 41).
             int gbest = -1;
-            if (gpuPoolClique(pool, p.d, need, std::max(1.0, std::min(limit / 2, limit - secs())), 512, seed,
+            auto cqDeadline = t0 + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                                       std::chrono::duration<double>(std::min(2 * limit / 3, 1e9)));
+            if (gpuPoolClique(pool, p.d, need, std::max(1.0, std::min(limit / 3, limit - secs())), 512, seed,
                               sel, gbest)) {
                 how = "gpu";
                 got = need;
             } else {
-                ColorClique cq(pool, p.d, 100000000, deadline);
+                ColorClique cq(pool, p.d, 100000000, cqDeadline);
                 got = (int)cq.best.size();
+                bool exact = cq.budget >= 0 && !cq.expired();
                 printf("complete: GPU pool search best cost %d; exact clique %d of %d (%s)\n", gbest, got,
-                       need, cq.budget >= 0 && !cq.expired() ? "exact" : "budget hit, lower bound");
+                       need, exact ? "exact" : "budget hit, lower bound");
                 if (got >= need) {
                     sel.assign(cq.best.begin(), cq.best.begin() + need);
                     how = "clique";
+                } else if (!exact && limit - secs() > 1) {
+                    // half of what is left, so the release rounds below still get time
+                    MisResult m = misILS(pool, p.d, need, (limit - secs()) / 2, seed, 200000000);
+                    printf("complete: mwis %d of %d after %lld ILS iterations (graph build %.2fs)\n",
+                           (int)m.best.size(), need, m.iters, m.buildSecs);
+                    got = std::max(got, (int)m.best.size());
+                    if ((int)m.best.size() >= need) {
+                        sel.assign(m.best.begin(), m.best.begin() + need);
+                        how = "mwis";
+                    }
                 }
             }
         } else if (enumOk && (int)pool.size() <= mwisCap) {
-            MisResult m = misILS(pool, p.d, need, std::max(0.0, limit - secs()), seed, 200000000);
+            MisResult m = misILS(pool, p.d, need, std::max(0.0, (limit - secs()) / 2), seed, 200000000);
             got = (int)m.best.size();
             printf("complete: mwis %d of %d after %lld ILS iterations (graph build %.2fs)\n", got, need,
                    m.iters, m.buildSecs);
@@ -1726,10 +1741,46 @@ int main(int argc, char** argv) {
         } else {
             printf("complete: pool too large (cap %d)\n", mwisCap);
         }
+        // release rounds: when the pool cannot complete the backbone, free the R backbone words nearest
+        // to a random pool word as well (a local destroy around the contested region) and complete
+        // again with MIS local search, until time runs out.
+        int rounds = 0, bestRel = need - got;
+        std::vector<uint64_t> Bk = B;
+        if (!how && need > 0 && enumOk && !pool.empty()) {
+            std::mt19937_64 rng(seed ^ 0x5eed);
+            int R = std::max(8, need / 2);
+            while (!how && limit - secs() > 2) {
+                uint64_t x = pool[rng() % pool.size()];
+                std::vector<std::pair<int, int>> byDist;  // (distance to x + random tie-break, index)
+                for (int i = 0; i < (int)B.size(); i++)
+                    byDist.push_back(
+                        {(2 * (p.w - __builtin_popcountll(B[i] & x))) * 1024 + (int)(rng() % 1024), i});
+                std::nth_element(byDist.begin(), byDist.begin() + R, byDist.end());
+                std::vector<char> drop(B.size(), 0);
+                for (int k = 0; k < R; k++) drop[byDist[k].second] = 1;
+                std::vector<uint64_t> B2, pool2;
+                for (size_t i = 0; i < B.size(); i++)
+                    if (!drop[i]) B2.push_back(B[i]);
+                int need2 = p.M - (int)B2.size();
+                rounds++;
+                if (!gpuFreeWords(p, B2, 1u << 22, pool2) || (int)pool2.size() > mwisCap) continue;
+                MisResult m =
+                    misILS(pool2, p.d, need2, std::min(5.0, limit - secs()), seed + rounds, 20000000);
+                bestRel = std::min(bestRel, need2 - (int)m.best.size());
+                if ((int)m.best.size() >= need2) {
+                    Bk = B2;
+                    pool = pool2;
+                    sel.assign(m.best.begin(), m.best.begin() + need2);
+                    how = "release";
+                }
+            }
+            printf("complete: %d release rounds (R=%d), best deficit %d\n", rounds, R, bestRel);
+        }
         if (!how) {
-            printf("RESULT found=0 best=%d secs=%.2f\n", need - got, secs());
+            printf("RESULT found=0 best=%d secs=%.2f\n", std::min(need - got, bestRel), secs());
             return 1;
         }
+        B = Bk;
         code = B;
         for (int i : sel) code.push_back(pool[i]);
         code.resize(std::min(code.size(), (size_t)p.M));
