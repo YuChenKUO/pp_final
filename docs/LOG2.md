@@ -245,3 +245,28 @@ GPU 實測（4090，GPU 空閒，所有 trial 都 clean；**每組只有 1 個 s
   逐題完全相同的題數 26、21、27、16、26 / 28。dcore 差最多：(29,8,8) 我們 0/5、他 5/5；(63,8,6) 我們 5/5、他 0/5；
   (58,8,6) 我們 0/5、他 3/5。兩邊 `cwsa.cu` 的 hash 相同，原因未知（GPU 非決定性或題目對應），要跟隊友確認。
   我們這份是同機交錯、幾乎全 clean；他的報告還沒有 virtual portfolio，我們有，而且 portfolio 贏 pt_dcore。
+
+## 11-27：contribution 收斂提案
+
+- 新增 `docs/contribution-proposal.md`（討論用，尚未成為研究共識）：把論文收斂成「D-core 是接在 GPU 平行 local search
+  後面的一步」，主表用引擎（tabu／PT）× 有無 D-core 的 2×2 加上 virtual portfolio，Echols 當外部參照，
+  CPU port、ablation 當補充，LNS 延後。數據來自本機 `setA_main`。
+- 額外算的檢定（題目層級 exact Wilcoxon）：tabu → tabu+D-core 10/7/11，p ≈ 0.46；portfolio 對 tabu+D-core 8/0/20，
+  p ≈ 0.008；每題挑最好單一 GPU 方法的 oracle 為 119/140。
+
+## 11-27 晚：main 新的兩個 commit（`f838dab`、`f2f734e`）對我們的影響
+
+- 隊友把四個 GPU 方法的實作「對齊」：tabu 用固定大小 near list + bit-sliced scan + 256 threads（M=3731 時快約 6.7×，
+  原本 shared memory 讓 occupancy 只有 8.3 %）；PT 大 M 改 block-per-walk（check.sh 驗證軌跡相同）；
+  D-core 在 GPU pool heuristic 前先做 1e5 節點的精確檢查（`-noquick` 還原）、枚舉變快、pool 排序；
+  LNS 改用 ColorClique；`-time` 到時也設 `gStop`。量測在 `benchmarks/throughput/README.md`。
+- 我們先前的修改（gStop、poolStep race、complete backbone、`-noreseed`）都還在。harness 沒改，合併不衝突。
+- **影響**：`setA_main` 和隊友的 Set A 都是舊版實作，tabu 在大 M 被實作效率拖累，所以 Q1（tabu 加 D-core 不顯著）
+  和 portfolio 的結論都可能改變，要用新版重跑 Set A 才能下結論。`pt_dcore_nopool`（`-dgpu 0`）的意義也變了：
+  quick check 已經讓多數輪次跳過 GPU heuristic。CPU port 沒跟上，`cpu_pt_dcore` 不能和新 GPU 結果當同等實作比較。
+- L+1 ≤ 3750 的限制在新版已經不存在：tabu near list 改成固定容量（`-nearcap 512`，超過的部分放 global memory），
+  上限變成 M ≤ 65535 加上 shared memory 是否夠用。實測：用 main 的 `cwsa.cu` 編到 `scratch/newmain/`（不動 `bin/`），
+  A(64,8,7) 10508 → 10509（117 題裡最大），25 s，2048 walks，seed 1：tabu+D-core 和 PT+D-core 都正常結束並印出 `RESULT`
+  （bestEver 1，沒解出），D-core 枚舉約 1.6 s，GPU 記憶體約 6.5 GB。所以 117 題只排除 pilot，剩 113 題
+  （34 題看過：Set A 25、疑似非 maximal 5、原本因大尺寸排除的 (52..55,8,7) 4；79 題沒看過）。
+  `gpu_tabu` 和 Echols 在大 M 時還沒測。
