@@ -105,25 +105,11 @@ static void parFor(int n, int threads, const std::function<void(int)>& f) {
 
 using Clock = std::chrono::steady_clock;
 
-// Exact maximum clique solvers (copied from cwsa.cu)
-// Exact maximum independent set in the compatibility graph of `pool` (words at distance >= d are
-// adjacent = compatible), i.e. a maximum clique. Simple branch and bound, fine for pools <= ~300.
-static void maxClique(const std::vector<uint64_t>& pool, int d, std::vector<int>& cur, std::vector<int> cand,
-                      std::vector<int>& best, long long& budget) {
-    if (--budget < 0 || stopRequested()) return;
-    if (cur.size() > best.size()) best = cur;
-    while (!cand.empty()) {
-        if (cur.size() + cand.size() <= best.size()) return;
-        int v = cand.back();
-        cand.pop_back();
-        std::vector<int> next;
-        for (int u : cand)
-            if (popc(pool[u] ^ pool[v]) >= d) next.push_back(u);
-        cur.push_back(v);
-        maxClique(pool, d, cur, next, best, budget);
-        cur.pop_back();
-    }
-}
+// -lns repair limits, the same as D-core's exact completion (pool <= 2000, 1e7 nodes). Measured
+// 2026-11-27: LNS pools average 8-47 words and no tested budget (2e5..1e7) was ever exhausted, so
+// the budget does not change time to success; see benchmarks/throughput/README.md.
+static const size_t kLnsPoolCap = 2000;
+static const long long kLnsBudget = 10000000;
 
 // Maximum clique with greedy-colouring bounds and bitsets (Tomita & Seki's MCQ), for the dense
 // compatibility graphs of difference-core pools (hundreds of words, cliques of ~100).
@@ -817,7 +803,7 @@ int main(int argc, char** argv) {
             if (prof.empty()) return 1;
             std::mt19937_64 rng(seed);
             std::vector<int> stamp(prof.size(), -1), gainHist(4, 0);
-            long long iters = 0, skipped = 0;
+            long long iters = 0, skipped = 0, budgetHit = 0;
             while (secs() < limit && !stopRequested()) {
                 iters++;
                 const NearK& u = prof[rng() % prof.size()];
@@ -842,14 +828,13 @@ int main(int argc, char** argv) {
                             inside = std::find(R.begin(), R.end(), (int)prof[i].c[k]) != R.end();
                         if (inside) pool.push_back(prof[i].x);
                     }
-                if (pool.size() > 400) {
+                if (pool.size() > kLnsPoolCap) {
                     skipped++;
                     continue;
                 }
-                std::vector<int> cur, best, cand(pool.size());
-                for (int i = 0; i < (int)pool.size(); i++) cand[i] = i;
-                long long budget = 200000;
-                maxClique(pool, p.d, cur, cand, best, budget);
+                ColorClique cq(pool, p.d, kLnsBudget);  // the D-core completion solver
+                if (cq.budget < 0) budgetHit++;         // best is then only a lower bound, not a proof
+                const std::vector<int>& best = cq.best;
                 gainHist[std::min(3, std::max(0, (int)best.size() - (int)R.size() + 1))]++;
                 if (best.size() > R.size()) {
                     code.clear();
@@ -871,9 +856,9 @@ int main(int argc, char** argv) {
                 }
             }
             printf(
-                "lns: %lld iterations in %.1fs (%lld pools > 400 skipped), clique-|R| histogram: <0:%d "
-                "=0:%d\n",
-                iters, secs(), skipped, gainHist[0], gainHist[1]);
+                "lns: %lld iterations in %.1fs (%lld pools > %zu skipped, %lld hit the node budget), "
+                "clique-|R| histogram: <0:%d =0:%d\n",
+                iters, secs(), skipped, kLnsPoolCap, budgetHit, gainHist[0], gainHist[1]);
             printf("RESULT found=0 best=%d\n", M0);
             return 1;
         }

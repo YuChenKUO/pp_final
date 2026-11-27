@@ -9,6 +9,17 @@
 //   search:  [-tabu] [-restart R] [-weight] [-pt Tmin Tmax] [-time secs]
 //   seeding: [-init code.txt] [-keep K]
 //   D-core:  [-dcore period] [-dtheta 0.9] [-dgpu secs (0 = no GPU pool heuristic)] [-noreseed]
+//   kernel variants (throughput work, same search; see benchmarks/throughput):
+//            [-ptk 0|1|2|3] PT kernel: 0 = annealKernel, 1 = ptWarpKernel, 2 = ptBlockKernel,
+//            3 = ptSmemKernel (words + conflict bitmask in shared memory); default 0 for M < 1024, else 2
+//            [-ptb T] threads per walk for -ptk 2/3 (default 128 for M < 2048, else 256)
+//            [-tb T] threads per walk for -tabu (default 256)   [-check] print CHECK <hash of all walks'
+//            words, conflicts, costs>
+//            [-nearcap K] tabu near-list entries kept in shared memory per list (default 512; the
+//            rest spill to global memory, so any K gives the same search, only speed differs)
+//            [-noslice] tabu: per-entry move scan instead of the (exact, faster) bit-sliced one
+//            [-noquick] D-core: always run the GPU pool heuristic, even when a small exact search
+//            (1e5 nodes) has already settled the pool
 //   no walks: [-scan] [-exchange] [-lns K]
 // Last line: RESULT found=0|1 best=<final cost> bestEver=<lowest cost reached> moves=<per walk> secs=<s>
 // SIGTERM (the benchmark deadline) stops the search early; RESULT is still printed.
@@ -132,8 +143,9 @@ __global__ void initKernel(Params p, int walks, uint64_t* W, int* C, uint64_t* r
     }
 }
 
-// ponytail: words/conf live in global memory (L1/L2-cached). Next steps: shared-memory words,
-// several candidate moves per step, caching the per-j pen deltas instead of recomputing on accept.
+// Words/conf live in global memory (L1/L2-cached). 2026-11-27, RTX 4090: caching the per-j pen
+// deltas (ptWarpKernel) gave nothing, since PT is cache/latency bound; block-per-walk (ptBlockKernel)
+// wins for M >= ~1000. Numbers and scripts: benchmarks/throughput/README.md.
 __global__ void annealKernel(Params p, int walks, uint64_t* W, int* C, uint64_t* rng, int* cost, long long t0,
                              int steps, int* found, const float* Tw, int* bestArr, uint64_t* bestW) {
     // Tw (parallel tempering, -pt): a fixed temperature per walk instead of the annealing schedule,
@@ -207,6 +219,303 @@ __global__ void annealKernel(Params p, int walks, uint64_t* W, int* C, uint64_t*
     }
 }
 
+// Penalty change of word y when x loses bit fa and gains bit fb (d0 = dist(x, y)). A swap moves a
+// distance by -2, 0 or +2, so only y with d0 <= d (d even) can change; the result is -1, 0 or +1.
+__device__ inline int swapDp(uint64_t y, int d0, uint64_t fa, uint64_t fb, int d) {
+    int d1 = d0 + ((y & fa) ? 1 : -1) + ((y & fb) ? -1 : 1);
+    return (d1 < d ? (d - d1) >> 1 : 0) - (d0 < d ? (d - d0) >> 1 : 0);
+}
+
+// -pt, warp per walk (same trajectory as annealKernel with Tw): one fused pass over the words computes
+// the delta and remembers in registers which words' penalty changes (bit `it` of chg for j = it*32 +
+// lane, sign in neg), so an accepted move only touches those c[j]. Needs M <= 4096.
+__global__ void ptWarpKernel(Params p, int walks, uint64_t* W, int* C, uint64_t* rng, int* cost, int steps,
+                             int* found, const float* Tw, int* bestArr, uint64_t* bestW) {
+    int walk = (blockIdx.x * blockDim.x + threadIdx.x) >> 5, lane = threadIdx.x & 31;
+    if (walk >= walks) return;
+    uint64_t* w = W + (size_t)walk * p.M;
+    int* c = C + (size_t)walk * p.M;
+    uint64_t s = rng[walk];
+    int cur = cost[walk];
+    int best = bestArr ? bestArr[walk] : 0;
+    const float T = Tw[walk];
+    for (int step = 0; step < steps && cur > 0; step++) {
+        if ((step & 1023) == 0 && __shfl_sync(~0u, lane == 0 ? *(volatile int*)found : -1, 0) >= 0) break;
+        unsigned r = __shfl_sync(~0u, lane == 0 ? (unsigned)xs(s) : 0u, 0);
+        unsigned long long key = ~0ull;
+        for (int j = lane; j < p.M; j += 32)
+            if (c[j] > 0) {
+                unsigned long long k =
+                    (unsigned long long)((r ^ (unsigned)j * 0x9E3779B9u) * 0x85EBCA6Bu) << 32 | j;
+                key = k < key ? k : key;
+            }
+        for (int o = 16; o; o >>= 1) {
+            unsigned long long other = __shfl_xor_sync(~0u, key, o);
+            key = other < key ? other : key;
+        }
+        int i = 0;
+        uint64_t nw = 0;
+        float u = 0;
+        if (lane == 0) {
+            i = key == ~0ull ? 0 : (int)(key & 0xFFFFFFFFu);
+            nw = propose(w[i], s, p.n, p.w);
+            u = urand(s);
+        }
+        i = __shfl_sync(~0u, i, 0);
+        nw = __shfl_sync(~0u, nw, 0);
+        u = __shfl_sync(~0u, u, 0);
+        uint64_t old = w[i], fa = old & ~nw, fb = nw & ~old;
+        uint64_t chg0 = 0, chg1 = 0, neg0 = 0, neg1 = 0;
+        int delta = 0;
+        // branchless: dp is 0 by itself for d0 > d; only j == i needs masking
+        int it = 0, j = lane;
+        for (; it < 64 && j < p.M; it++, j += 32) {
+            uint64_t y = w[j];
+            int dp = j == i ? 0 : swapDp(y, popc(old ^ y), fa, fb, p.d);
+            delta += dp;
+            chg0 |= (uint64_t)(dp != 0) << it;
+            neg0 |= (uint64_t)(dp < 0) << it;
+        }
+        for (; j < p.M; it++, j += 32) {
+            uint64_t y = w[j];
+            int dp = j == i ? 0 : swapDp(y, popc(old ^ y), fa, fb, p.d);
+            delta += dp;
+            chg1 |= (uint64_t)(dp != 0) << (it - 64);
+            neg1 |= (uint64_t)(dp < 0) << (it - 64);
+        }
+        delta = warpSum(delta);
+        if (delta <= 0 || u < __expf(-delta / T)) {
+            for (uint64_t m = chg0; m; m &= m - 1) {
+                int it = ctz(m);
+                c[it * 32 + lane] += (neg0 >> it & 1) ? -1 : 1;
+            }
+            for (uint64_t m = chg1; m; m &= m - 1) {
+                int it = ctz(m);
+                c[(it + 64) * 32 + lane] += (neg1 >> it & 1) ? -1 : 1;
+            }
+            if (lane == 0) {
+                w[i] = nw;
+                c[i] += delta;
+            }
+            cur += delta;
+            __syncwarp();
+            if (bestArr && cur < best) {
+                best = cur;
+                if (bestW)
+                    for (int j = lane; j < p.M; j += 32) bestW[(size_t)walk * p.M + j] = w[j];
+                __syncwarp();
+            }
+        }
+    }
+    if (lane == 0) {
+        if (bestArr) bestArr[walk] = best;
+        rng[walk] = s;
+        cost[walk] = cur;
+        if (cur == 0) atomicCAS(found, -1, walk);
+    }
+}
+
+// -pt, block per walk (-ptb threads) with the walk's words and a conflict bitmask (bit j <=> c[j] > 0)
+// in shared memory: the pick scans M/32 mask words instead of M conflict counts, the delta pass reads
+// shared instead of L2. Same trajectory as annealKernel. Needs M <= 64 * blockDim.x and
+// 8*M + 4*ceil(M/32) bytes of shared memory; W is written back at the end of every launch.
+__global__ void ptSmemKernel(Params p, int walks, uint64_t* W, int* C, uint64_t* rng, int* cost, int steps,
+                             int* found, const float* Tw, int* bestArr, uint64_t* bestW) {
+    extern __shared__ uint64_t sw[];       // [M]
+    unsigned* cb = (unsigned*)(sw + p.M);  // [NB]
+    int walk = blockIdx.x, tid = threadIdx.x, lane = tid & 31;
+    uint64_t* w = W + (size_t)walk * p.M;
+    int* c = C + (size_t)walk * p.M;
+    const int NB = (p.M + 31) >> 5;
+    __shared__ uint64_t s, snw;
+    __shared__ unsigned long long key;
+    __shared__ int stop, si, dsum[2];
+    __shared__ unsigned r;
+    __shared__ float su;
+    for (int j = tid; j < p.M; j += blockDim.x) sw[j] = w[j];
+    for (int q = tid; q < NB; q += blockDim.x) cb[q] = 0;
+    __syncthreads();
+    for (int j = tid; j < p.M; j += blockDim.x)
+        if (c[j] > 0) atomicOr(&cb[j >> 5], 1u << (j & 31));
+    int cur = cost[walk], best = bestArr ? bestArr[walk] : 0;  // kept identically by every thread
+    const float T = Tw[walk];
+    if (tid == 0) s = rng[walk];
+    __syncthreads();
+    for (int step = 0; step < steps && cur > 0; step++) {
+        int par = step & 1;
+        if (tid == 0) {
+            stop = (step & 1023) == 0 && *(volatile int*)found >= 0;
+            r = (unsigned)xs(s);
+            key = ~0ull;
+            dsum[par] = 0;
+        }
+        __syncthreads();
+        if (stop) break;
+        unsigned long long k = ~0ull;
+        for (int q = tid; q < NB; q += blockDim.x)
+            for (unsigned m = cb[q]; m; m &= m - 1) {
+                int j = q * 32 + __ffs(m) - 1;
+                unsigned long long kk =
+                    (unsigned long long)((r ^ (unsigned)j * 0x9E3779B9u) * 0x85EBCA6Bu) << 32 | j;
+                k = kk < k ? kk : k;
+            }
+        for (int o = 16; o; o >>= 1) {
+            unsigned long long other = __shfl_xor_sync(~0u, k, o);
+            k = other < k ? other : k;
+        }
+        if (lane == 0 && k != ~0ull) atomicMin(&key, k);
+        __syncthreads();
+        if (tid == 0) {
+            si = key == ~0ull ? 0 : (int)(key & 0xFFFFFFFFu);
+            snw = propose(sw[si], s, p.n, p.w);
+            su = urand(s);
+        }
+        __syncthreads();
+        int i = si;
+        uint64_t nw = snw, old = sw[i], fa = old & ~nw, fb = nw & ~old;
+        float u = su;
+        uint64_t chg = 0, neg = 0;
+        int delta = 0;
+        for (int it = 0, j = tid; j < p.M; it++, j += blockDim.x) {
+            uint64_t y = sw[j];
+            int dp = j == i ? 0 : swapDp(y, popc(old ^ y), fa, fb, p.d);
+            delta += dp;
+            chg |= (uint64_t)(dp != 0) << it;
+            neg |= (uint64_t)(dp < 0) << it;
+        }
+        delta = warpSum(delta);
+        if (lane == 0 && delta) atomicAdd(&dsum[par], delta);
+        __syncthreads();
+        delta = dsum[par];
+        if (delta <= 0 || u < __expf(-delta / T)) {
+            for (uint64_t m = chg; m; m &= m - 1) {
+                int it = ctz(m), j = it * blockDim.x + tid, dd = (neg >> it & 1) ? -1 : 1;
+                int v = c[j] + dd;
+                c[j] = v;
+                if ((v > 0) != (v - dd > 0)) {
+                    if (v > 0)
+                        atomicOr(&cb[j >> 5], 1u << (j & 31));
+                    else
+                        atomicAnd(&cb[j >> 5], ~(1u << (j & 31)));
+                }
+            }
+            if (tid == 0) {
+                sw[i] = nw;
+                int v = c[i] + delta;
+                c[i] = v;
+                if ((v > 0) != (v - delta > 0)) {
+                    if (v > 0)
+                        atomicOr(&cb[i >> 5], 1u << (i & 31));
+                    else
+                        atomicAnd(&cb[i >> 5], ~(1u << (i & 31)));
+                }
+            }
+            cur += delta;
+            if (bestArr && cur < best) {
+                best = cur;
+                __syncthreads();
+                if (bestW)
+                    for (int j = tid; j < p.M; j += blockDim.x) bestW[(size_t)walk * p.M + j] = sw[j];
+            }
+        }
+    }
+    __syncthreads();
+    for (int j = tid; j < p.M; j += blockDim.x) w[j] = sw[j];
+    if (tid == 0) {
+        if (bestArr) bestArr[walk] = best;
+        rng[walk] = s;
+        cost[walk] = cur;
+        if (cur == 0) atomicCAS(found, -1, walk);
+    }
+}
+
+// -pt, block of 128 threads per walk, same fused pass and same trajectory (thread 0 owns the RNG).
+// Needs M <= 4096 (32 words per thread, one bit each in chg/neg).
+__global__ void ptBlockKernel(Params p, int walks, uint64_t* W, int* C, uint64_t* rng, int* cost, int steps,
+                              int* found, const float* Tw, int* bestArr, uint64_t* bestW) {
+    int walk = blockIdx.x, tid = threadIdx.x, lane = tid & 31;
+    uint64_t* w = W + (size_t)walk * p.M;
+    int* c = C + (size_t)walk * p.M;
+    __shared__ uint64_t s, snw;
+    __shared__ unsigned long long key;
+    __shared__ int stop, si, dsum[2];
+    __shared__ unsigned r;
+    __shared__ float su;
+    int cur = cost[walk], best = bestArr ? bestArr[walk] : 0;  // kept identically by every thread
+    const float T = Tw[walk];
+    if (tid == 0) s = rng[walk];
+    for (int step = 0; step < steps && cur > 0; step++) {
+        int par = step & 1;
+        if (tid == 0) {
+            stop = (step & 1023) == 0 && *(volatile int*)found >= 0;
+            r = (unsigned)xs(s);
+            key = ~0ull;
+            dsum[par] = 0;
+        }
+        __syncthreads();
+        if (stop) break;
+        unsigned long long k = ~0ull;
+        for (int j = tid; j < p.M; j += blockDim.x)
+            if (c[j] > 0) {
+                unsigned long long kk =
+                    (unsigned long long)((r ^ (unsigned)j * 0x9E3779B9u) * 0x85EBCA6Bu) << 32 | j;
+                k = kk < k ? kk : k;
+            }
+        for (int o = 16; o; o >>= 1) {
+            unsigned long long other = __shfl_xor_sync(~0u, k, o);
+            k = other < k ? other : k;
+        }
+        if (lane == 0 && k != ~0ull) atomicMin(&key, k);
+        __syncthreads();
+        if (tid == 0) {
+            si = key == ~0ull ? 0 : (int)(key & 0xFFFFFFFFu);
+            snw = propose(w[si], s, p.n, p.w);
+            su = urand(s);
+        }
+        __syncthreads();
+        int i = si;
+        uint64_t nw = snw, old = w[i], fa = old & ~nw, fb = nw & ~old;
+        float u = su;
+        uint64_t chg = 0, neg = 0;
+        int delta = 0;
+        for (int it = 0, j = tid; j < p.M; it++, j += blockDim.x) {
+            uint64_t y = w[j];
+            int dp = j == i ? 0 : swapDp(y, popc(old ^ y), fa, fb, p.d);
+            delta += dp;
+            chg |= (uint64_t)(dp != 0) << it;
+            neg |= (uint64_t)(dp < 0) << it;
+        }
+        delta = warpSum(delta);
+        if (lane == 0 && delta) atomicAdd(&dsum[par], delta);
+        __syncthreads();
+        delta = dsum[par];
+        if (delta <= 0 || u < __expf(-delta / T)) {
+            for (uint64_t m = chg; m; m &= m - 1) {
+                int it = ctz(m);
+                c[it * blockDim.x + tid] += (neg >> it & 1) ? -1 : 1;
+            }
+            if (tid == 0) {
+                w[i] = nw;
+                c[i] += delta;
+            }
+            cur += delta;
+            if (bestArr && cur < best) {
+                best = cur;
+                __syncthreads();
+                if (bestW)
+                    for (int j = tid; j < p.M; j += blockDim.x) bestW[(size_t)walk * p.M + j] = w[j];
+            }
+        }
+    }
+    __syncthreads();
+    if (tid == 0) {
+        if (bestArr) bestArr[walk] = best;
+        rng[walk] = s;
+        cost[walk] = cur;
+        if (cur == 0) atomicCAS(found, -1, walk);
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Bit-swap tabu search (Rosin, arXiv 2603.00174): each step pick a conflicting pair (x, y), scan
 // all w*(n-w) swaps of both words, take the best non-tabu one (aspiration if it beats the walk's
@@ -215,7 +524,10 @@ __global__ void annealKernel(Params p, int walks, uint64_t* W, int* C, uint64_t*
 // GPU: one block per walk. Only words at distance <= d from the moved word can change penalty
 // (a swap moves a distance by at most 2), so the block first builds that "near" list in shared
 // memory, then threads split the swaps and argmin is a single 64-bit atomicMin on
-// (delta, random tie-break, move id).
+// (delta, random tie-break, move id). Near lists hold a few hundred words, so shared memory keeps
+// only -nearcap entries per list (the rest spill to global) instead of M, and the swap scan uses bit
+// slices of the list (popcounts over 32 entries at a time). Both are exact: 2026-11-27 they took
+// tabu from 2.7 to 18 M steps/s at M=3731 (benchmarks/throughput/README.md).
 // ponytail: tabu is per (word, bit), slightly stricter than Rosin's exact reverse-move rule.
 struct Walks {
     uint64_t* W;
@@ -229,6 +541,13 @@ struct Walks {
     int seedK;        // optional starting code (e.g. the current record)
     int* omega;       // -weight: per-word conflict weights, else nullptr
     uint64_t* bestW;  // -dcore: each walk's lowest-cost code so far, else nullptr
+    // tabu near lists: the first nearCap entries of each list live in shared memory, the rest (rare)
+    // in these per-walk global arrays [walks][2][M] (nullptr when nearCap == M)
+    int nearCap;
+    int slice;  // tabu: bit-sliced move scan (exact; -noslice turns it off)
+    uint64_t* gNearW;
+    unsigned short* gNearI;
+    unsigned char* gNearD;
 };
 
 // (Re)start a walk. Without a seed code: M random words. With one: its first K words, then each
@@ -238,7 +557,7 @@ __device__ void blockRestart(const Params& p, const Walks& st, uint64_t* w, int*
                              uint64_t& s, int* curOut) {
     __shared__ int sum;
     __shared__ unsigned long long bestKey;
-    __shared__ uint64_t cand[256];
+    __shared__ uint64_t cand[128];  // Echols-style fill uses 128 candidates whatever -tb is
     if (st.seedK == 0) {
         if (threadIdx.x == 0)
             for (int j = 0; j < p.M; j++) w[j] = randWord(s, p.n, p.w);
@@ -249,13 +568,15 @@ __device__ void blockRestart(const Params& p, const Walks& st, uint64_t* w, int*
         for (int j = st.seedK; j < p.M; j++) {
             if (threadIdx.x == 0) bestKey = ~0ull;
             __syncthreads();
-            uint64_t x = randWord(ls, p.n, p.w);
-            cand[threadIdx.x] = x;
-            unsigned long long pj = 0;
-            for (int k = 0; k < j; k++) pj += pen(x, w[k], p.d);
-            atomicMin(&bestKey, pj << 32 | (xs(ls) & 0xFFFFFF00ull) | threadIdx.x);
+            if (threadIdx.x < 128) {
+                uint64_t x = randWord(ls, p.n, p.w);
+                cand[threadIdx.x] = x;
+                unsigned long long pj = 0;
+                for (int k = 0; k < j; k++) pj += pen(x, w[k], p.d);
+                atomicMin(&bestKey, pj << 32 | (xs(ls) & 0xFFFFFF00ull) | threadIdx.x);
+            }
             __syncthreads();
-            if (threadIdx.x == 0) w[j] = cand[bestKey & 255];
+            if (threadIdx.x == 0) w[j] = cand[bestKey & 127];
             __syncthreads();
         }
         __syncthreads();
@@ -320,16 +641,24 @@ __global__ void reseedKernel(Params p, Walks st, const int* mask) {
             st.bestW[(size_t)walk * p.M + j] = st.W[(size_t)walk * p.M + j];
 }
 
-// Collect words at distance <= d from x (excluding index self) into the near list.
+// Collect words at distance <= d from x (excluding index self) into the near list: entry k goes to
+// shared memory (nw, ni, nd) if k < cap, else to the global overflow (gw, gi, gd) at the same index.
 __device__ void buildNear(const Params& p, const uint64_t* w, int self, uint64_t x, uint64_t* nw,
-                          unsigned short* ni, unsigned char* nd, int* cnt) {
+                          unsigned short* ni, unsigned char* nd, int cap, uint64_t* gw, unsigned short* gi,
+                          unsigned char* gd, int* cnt) {
     for (int j = threadIdx.x; j < p.M; j += blockDim.x) {
         int dist = popc(x ^ w[j]);
         if (j != self && dist <= p.d) {
             int k = atomicAdd(cnt, 1);
-            nw[k] = w[j];
-            ni[k] = j;
-            nd[k] = (unsigned char)dist;
+            if (k < cap) {
+                nw[k] = w[j];
+                ni[k] = j;
+                nd[k] = (unsigned char)dist;
+            } else {
+                gw[k] = w[j];
+                gi[k] = j;
+                gd[k] = (unsigned char)dist;
+            }
         }
     }
 }
@@ -352,9 +681,23 @@ __global__ void tabuKernel(Params p, int walks, Walks st, long long t0, int step
     uint64_t* bw = st.bestW ? st.bestW + (size_t)walk * p.M : nullptr;
     __shared__ unsigned long long sumW;
     extern __shared__ unsigned char smem[];
-    uint64_t* nearW = (uint64_t*)smem;                           // [2][M]
-    unsigned short* nearI = (unsigned short*)(nearW + 2 * p.M);  // [2][M]
-    unsigned char* nearD = (unsigned char*)(nearI + 2 * p.M);    // [2][M]
+    const int NC = st.nearCap;
+    uint64_t* nearW = (uint64_t*)smem;                          // [2][NC]
+    unsigned short* nearI = (unsigned short*)(nearW + 2 * NC);  // [2][NC]
+    unsigned char* nearD = (unsigned char*)(nearI + 2 * NC);    // [2][NC]
+    // bit slices of the near lists (st.slice): H[(sel * n + b) * NQ + q] bit l <=> entry 32q + l has
+    // bit b set; LT[sel * NQ + q] bit l <=> that entry is at distance < d
+    const int NQ = (NC + 31) >> 5;
+    unsigned* H = (unsigned*)(smem + ((22 * (size_t)NC + 3) & ~(size_t)3));  // [2][n][NQ]
+    unsigned* LT = H + 2 * p.n * NQ;                                         // [2][NQ]
+    const int lane = tid & 31;
+    // overflow entries k >= NC of list sel: g*[sel * M + k]
+    uint64_t* gW = st.gNearW ? st.gNearW + (size_t)walk * 2 * p.M : nullptr;
+    unsigned short* gI = st.gNearI ? st.gNearI + (size_t)walk * 2 * p.M : nullptr;
+    unsigned char* gD = st.gNearD ? st.gNearD + (size_t)walk * 2 * p.M : nullptr;
+#define NEAR_W(sel, e) ((e) < NC ? nearW[(sel) * NC + (e)] : gW[(sel) * p.M + (e)])
+#define NEAR_I(sel, e) ((e) < NC ? nearI[(sel) * NC + (e)] : gI[(sel) * p.M + (e)])
+#define NEAR_D(sel, e) ((e) < NC ? nearD[(sel) * NC + (e)] : gD[(sel) * p.M + (e)])
     __shared__ uint64_t s, key;
     __shared__ int cur, best, stop, doRestart, who[2], nNear[2], ones[2][64], zeros[2][64];
     __shared__ uint64_t word[2];
@@ -438,18 +781,20 @@ __global__ void tabuKernel(Params p, int walks, Walks st, long long t0, int step
             r = (unsigned)xs(s);
         }
         __syncthreads();
-        buildNear(p, w, who[0], word[0], nearW, nearI, nearD, &nNear[0]);
+        buildNear(p, w, who[0], word[0], nearW, nearI, nearD, NC, gW, gI, gD, &nNear[0]);
         __syncthreads();
         if (tid == 0) {  // partner: a random word in conflict with x, if any
             int k = 0, pick = -1;
             for (int e = 0; e < nNear[0]; e++)
-                if (nearD[e] < p.d && xs(s) % ++k == 0) pick = nearI[e];
+                if (NEAR_D(0, e) < p.d && xs(s) % ++k == 0) pick = NEAR_I(0, e);
             who[1] = pick;
             if (pick >= 0) word[1] = w[pick];
         }
         __syncthreads();
         int nsel = who[1] >= 0 ? 2 : 1;
-        if (nsel == 2) buildNear(p, w, who[1], word[1], nearW + p.M, nearI + p.M, nearD + p.M, &nNear[1]);
+        if (nsel == 2)
+            buildNear(p, w, who[1], word[1], nearW + NC, nearI + NC, nearD + NC, NC, gW ? gW + p.M : nullptr,
+                      gI ? gI + p.M : nullptr, gD ? gD + p.M : nullptr, &nNear[1]);
         if (tid < nsel) {
             int a = 0, b = 0;
             for (int bit = 0; bit < p.n; bit++)
@@ -460,19 +805,59 @@ __global__ void tabuKernel(Params p, int walks, Walks st, long long t0, int step
             if (om) ox[tid] = om[who[tid]];
         }
         __syncthreads();
+        // Bit-sliced scan. Every near entry has d0 <= d (d even), so swapping bits p (1 -> 0) and
+        // q (0 -> 1) of x changes its penalty by +1 iff y_p = 0, y_q = 1, by -1 iff y_p = 1, y_q = 0
+        // and d0 < d, else 0: delta = popc(~H_p & H_q) - popc(H_p & ~H_q & LT), the same value as the
+        // per-entry loop below, in ceil(near/32) words. Lists that spilled past NC keep the loop.
+        const bool sl = st.slice && !om;
+        if (sl) {
+            for (int sel = 0; sel < nsel; sel++) {
+                const int ns = nNear[sel];
+                if (ns > NC) continue;
+                for (int q = tid >> 5; q < (ns + 31) >> 5; q += blockDim.x >> 5) {
+                    int e = q * 32 + lane;
+                    uint64_t y = e < ns ? nearW[sel * NC + e] : 0;
+                    unsigned lt = __ballot_sync(~0u, e < ns && nearD[sel * NC + e] < p.d);
+                    if (lane == 0) LT[sel * NQ + q] = lt;
+                    for (int b = 0; b < p.n; b++) {
+                        unsigned hb = __ballot_sync(~0u, (y >> b) & 1);
+                        if (lane == (b & 31)) H[(sel * p.n + b) * NQ + q] = hb;
+                    }
+                }
+            }
+            __syncthreads();
+        }
         for (int m = tid; m < nsel * S; m += blockDim.x) {
             int sel = m / S, k = m % S;
             int pb = ones[sel][k / (p.n - p.w)], qb = zeros[sel][k % (p.n - p.w)];
             int delta = 0, wdelta = 0;
-            const uint64_t* nw = nearW + sel * p.M;
-            const unsigned char* nd = nearD + sel * p.M;
-            const unsigned short* ni = nearI + sel * p.M;
-            for (int e = 0; e < nNear[sel]; e++) {
-                int d0 = nd[e];
-                int d1 = d0 + ((nw[e] >> pb & 1) ? 1 : -1) + ((nw[e] >> qb & 1) ? -1 : 1);
-                int dp = penD(d1, p.d) - penD(d0, p.d);
-                delta += dp;
-                if (om && dp) wdelta += dp * (ox[sel] + om[ni[e]]);
+            if (sl && nNear[sel] <= NC) {
+                const unsigned* Hp = H + (sel * p.n + pb) * NQ;
+                const unsigned* Hq = H + (sel * p.n + qb) * NQ;
+                const unsigned* L = LT + sel * NQ;
+                for (int q = 0, nq = (nNear[sel] + 31) >> 5; q < nq; q++)
+                    delta += __popc(~Hp[q] & Hq[q]) - __popc(Hp[q] & ~Hq[q] & L[q]);
+            } else {
+                // shared part, then the (rare) global spill: two loops keep the hot one branch-free
+                const uint64_t* nw = nearW + sel * NC;
+                const unsigned char* nd = nearD + sel * NC;
+                const unsigned short* ni = nearI + sel * NC;
+                const int ne = nNear[sel], ns = min(ne, NC);
+                for (int e = 0; e < ns; e++) {
+                    int d0 = nd[e];
+                    int d1 = d0 + ((nw[e] >> pb & 1) ? 1 : -1) + ((nw[e] >> qb & 1) ? -1 : 1);
+                    int dp = penD(d1, p.d) - penD(d0, p.d);
+                    delta += dp;
+                    if (om && dp) wdelta += dp * (ox[sel] + om[ni[e]]);
+                }
+                for (int e = NC; e < ne; e++) {
+                    uint64_t y = gW[sel * p.M + e];
+                    int d0 = gD[sel * p.M + e];
+                    int d1 = d0 + ((y >> pb & 1) ? 1 : -1) + ((y >> qb & 1) ? -1 : 1);
+                    int dp = penD(d1, p.d) - penD(d0, p.d);
+                    delta += dp;
+                    if (om && dp) wdelta += dp * (ox[sel] + om[gI[sel * p.M + e]]);
+                }
             }
             const int* tw = tb + (size_t)who[sel] * p.n;
             bool tabu = tw[pb] > t || tw[qb] > t;
@@ -487,12 +872,12 @@ __global__ void tabuKernel(Params p, int walks, Walks st, long long t0, int step
         int m = key & 0xFFFFFF, rank = (int)(key >> 40) - (1 << 20);
         int sel = m / S, k = m % S;
         int pb = ones[sel][k / (p.n - p.w)], qb = zeros[sel][k % (p.n - p.w)];
-        const uint64_t* nw = nearW + sel * p.M;
         for (int e = tid; e < nNear[sel]; e += blockDim.x) {
-            int d0 = nearD[sel * p.M + e];
-            int d1 = d0 + ((nw[e] >> pb & 1) ? 1 : -1) + ((nw[e] >> qb & 1) ? -1 : 1);
+            uint64_t y = NEAR_W(sel, e);
+            int d0 = NEAR_D(sel, e);
+            int d1 = d0 + ((y >> pb & 1) ? 1 : -1) + ((y >> qb & 1) ? -1 : 1);
             int dp = penD(d1, p.d) - penD(d0, p.d);
-            c[nearI[sel * p.M + e]] += dp;
+            c[NEAR_I(sel, e)] += dp;
             if (dp) atomicAdd(&dsum, dp);
         }
         __syncthreads();
@@ -522,6 +907,9 @@ __global__ void tabuKernel(Params p, int walks, Walks st, long long t0, int step
         if (cur == 0) atomicCAS(found, -1, walk);
     }
 }
+#undef NEAR_W
+#undef NEAR_I
+#undef NEAR_D
 
 // ---------------------------------------------------------------------------------------------
 // Maximality scan (-scan): enumerate all C(n,w) weight-w words and collect the ones at distance
@@ -548,9 +936,15 @@ __global__ void scanKernel(int n, int w, int d, const uint64_t* code, int M, uns
     unsigned long long start = (blockIdx.x * (unsigned long long)blockDim.x + threadIdx.x) * chunk;
     if (start >= total) return;
     uint64_t x = unrank(start, n, w, C);
+    int last = 0;  // code word that rejected the previous x: consecutive x differ in a few bits, so
+                   // it usually rejects this one too (only reorders the test, same accepted set)
     for (unsigned long long k = 0; k < chunk && start + k < total; k++) {
-        bool ok = true;
-        for (int j = 0; j < M && ok; j++) ok = popc(x ^ sc[j]) >= d;
+        bool ok = M == 0 || popc(x ^ sc[last]) >= d;
+        for (int j = 0; j < M && ok; j++)
+            if (popc(x ^ sc[j]) < d) {
+                ok = false;
+                last = j;
+            }
         if (ok) {
             unsigned slot = atomicAdd(nOut, 1);
             if (slot < cap) out[slot] = x;
@@ -630,24 +1024,11 @@ __global__ void profileKKernel(int n, int w, int d, const uint64_t* code, int M,
     }
 }
 
-// Exact maximum independent set in the compatibility graph of `pool` (words at distance >= d are
-// adjacent = compatible), i.e. a maximum clique. Simple branch and bound, fine for pools <= ~300.
-static void maxClique(const std::vector<uint64_t>& pool, int d, std::vector<int>& cur, std::vector<int> cand,
-                      std::vector<int>& best, long long& budget) {
-    if (--budget < 0 || gStop) return;
-    if (cur.size() > best.size()) best = cur;
-    while (!cand.empty()) {
-        if (cur.size() + cand.size() <= best.size()) return;
-        int v = cand.back();
-        cand.pop_back();
-        std::vector<int> next;
-        for (int u : cand)
-            if (popc(pool[u] ^ pool[v]) >= d) next.push_back(u);
-        cur.push_back(v);
-        maxClique(pool, d, cur, next, best, budget);
-        cur.pop_back();
-    }
-}
+// -lns repair limits, the same as D-core's exact completion (pool <= 2000, 1e7 nodes). Measured
+// 2026-11-27: LNS pools average 8-47 words and no tested budget (2e5..1e7) was ever exhausted, so
+// the budget does not change time to success; see benchmarks/throughput/README.md.
+static const size_t kLnsPoolCap = 2000;
+static const long long kLnsBudget = 10000000;
 
 // Maximum clique with greedy-colouring bounds and bitsets (Tomita & Seki's MCQ), for the dense
 // compatibility graphs of difference-core pools (hundreds of words, cliques of ~100).
@@ -1050,6 +1431,7 @@ static bool gpuFreeWords(const Params& p, const std::vector<uint64_t>& code, uns
     bool ok = n <= cap;
     freeW.resize(std::min(n, cap));
     CK(cudaMemcpy(freeW.data(), dOut, 8 * freeW.size(), cudaMemcpyDeviceToHost));
+    std::sort(freeW.begin(), freeW.end());  // the D-core pool in a fixed order, not the atomics' order
     cudaFree(dCode);
     cudaFree(dOut);
     cudaFree(dC);
@@ -1070,7 +1452,8 @@ int main(int argc, char** argv) {
     int walks = 4096, restart = 1000000;
     uint64_t seed = 1;
     bool cpu = false, tabu = false, scan = false, exchange = false, weight = false;
-    int lnsK = 0;
+    int lnsK = 0, ptk = -1, ptb = -1, tb = 256, nearCap = 512;  // ptk/ptb -1: chosen from M below
+    bool check = false, slice = true, dquick = true;
     double dperiod = 0, dtheta = 0.9, dgpu = 3;
     bool pt = false, noreseed = false;  // -noreseed: D-core never restarts walks (ablation)
     float ptMin = 0.1f, ptMax = 1.5f;
@@ -1100,6 +1483,20 @@ int main(int argc, char** argv) {
             dtheta = atof(argv[++a]);
         else if (!strcmp(argv[a], "-dgpu"))
             dgpu = atof(argv[++a]);
+        else if (!strcmp(argv[a], "-ptk"))
+            ptk = atoi(argv[++a]);
+        else if (!strcmp(argv[a], "-ptb"))
+            ptb = atoi(argv[++a]);
+        else if (!strcmp(argv[a], "-tb"))
+            tb = atoi(argv[++a]);
+        else if (!strcmp(argv[a], "-noquick"))
+            dquick = false;
+        else if (!strcmp(argv[a], "-noslice"))
+            slice = false;
+        else if (!strcmp(argv[a], "-nearcap"))
+            nearCap = atoi(argv[++a]);
+        else if (!strcmp(argv[a], "-check"))
+            check = true;
         else if (!strcmp(argv[a], "-noreseed"))
             noreseed = true;
         else if (!strcmp(argv[a], "-pt")) {
@@ -1131,6 +1528,18 @@ int main(int argc, char** argv) {
         }
     }
     if (pt) tabu = false;  // -pt -dcore: PT walks with the difference core on top
+    // PT kernel by M (RTX 4090, 2048 walks, benchmarks/throughput/README.md): warp per walk while the
+    // resident walks' words fit in L2, else a block per walk; all variants follow the same search.
+    if (ptk < 0) ptk = pt && p.M >= 1024 ? 2 : 0;
+    if (ptb < 0) ptb = p.M < 2048 ? 128 : 256;
+    if (ptk < 0 || ptk > 3 || (ptk && !pt) || (ptk == 1 && p.M > 4096) ||
+        (ptk >= 2 && (ptb < 32 || ptb > 1024 || ptb % 32 || p.M > 64 * ptb)) || tb < 128 || tb > 1024 ||
+        tb % 32 || nearCap < 1) {
+        fprintf(stderr,
+                "need -ptk 0..3 with -pt; -ptk 1: M<=4096; -ptk 2/3: -ptb multiple of 32 in 32..1024, "
+                "M<=64*ptb; -tb multiple of 32 in 128..1024; -nearcap >= 1\n");
+        return 2;
+    }
     if (p.n < 2 || p.n > 64 || p.w < 1 || p.w >= p.n || p.d < 2 || (p.d & 1) || p.M < 2) {
         fprintf(stderr, "need 2<=n<=64, 1<=w<n, even d>=2, M>=2\n");
         return 2;
@@ -1199,6 +1608,9 @@ int main(int argc, char** argv) {
             CK(cudaMemcpy(all.data(), dK, sizeof(NearK) * nK, cudaMemcpyDeviceToHost));
             for (auto& e : all)
                 if (!(e.cnt == 1 && e.x == base[e.c[0]])) prof.push_back(e);  // drop code words
+            // The GPU writes the profile in atomic order; sort so a seed gives the same run every time
+            // (as the CPU port does).
+            std::sort(prof.begin(), prof.end(), [](const NearK& a, const NearK& b) { return a.x < b.x; });
             std::vector<std::vector<int>> byCode(M0);
             std::vector<int> hist(lnsK + 1, 0);
             for (int i = 0; i < (int)prof.size(); i++) {
@@ -1212,7 +1624,7 @@ int main(int argc, char** argv) {
             if (prof.empty()) return 1;
             std::mt19937_64 rng(seed);
             std::vector<int> stamp(prof.size(), -1), gainHist(4, 0);
-            long long iters = 0, skipped = 0;
+            long long iters = 0, skipped = 0, budgetHit = 0;
             while (secs() < limit && !gStop) {
                 iters++;
                 const NearK& u = prof[rng() % prof.size()];
@@ -1237,14 +1649,13 @@ int main(int argc, char** argv) {
                             inside = std::find(R.begin(), R.end(), (int)prof[i].c[k]) != R.end();
                         if (inside) pool.push_back(prof[i].x);
                     }
-                if (pool.size() > 400) {
+                if (pool.size() > kLnsPoolCap) {
                     skipped++;
                     continue;
                 }
-                std::vector<int> cur, best, cand(pool.size());
-                for (int i = 0; i < (int)pool.size(); i++) cand[i] = i;
-                long long budget = 200000;
-                maxClique(pool, p.d, cur, cand, best, budget);
+                ColorClique cq(pool, p.d, kLnsBudget);  // the D-core completion solver
+                if (cq.budget < 0) budgetHit++;         // best is then only a lower bound, not a proof
+                const std::vector<int>& best = cq.best;
                 gainHist[std::min(3, std::max(0, (int)best.size() - (int)R.size() + 1))]++;
                 if (best.size() > R.size()) {
                     code.clear();
@@ -1266,9 +1677,9 @@ int main(int argc, char** argv) {
                 }
             }
             printf(
-                "lns: %lld iterations in %.1fs (%lld pools > 400 skipped), clique-|R| histogram: <0:%d "
-                "=0:%d\n",
-                iters, secs(), skipped, gainHist[0], gainHist[1]);
+                "lns: %lld iterations in %.1fs (%lld pools > %zu skipped, %lld hit the node budget), "
+                "clique-|R| histogram: <0:%d =0:%d\n",
+                iters, secs(), skipped, kLnsPoolCap, budgetHit, gainHist[0], gainHist[1]);
             printf("RESULT found=0 best=%d\n", M0);
             return 1;
         }
@@ -1359,7 +1770,8 @@ int main(int argc, char** argv) {
         CK(cudaMemcpy(&nFree, dN, 4, cudaMemcpyDeviceToHost));
         std::vector<uint64_t> freeW(std::min(nFree, cap));
         CK(cudaMemcpy(freeW.data(), dOut, 8 * freeW.size(), cudaMemcpyDeviceToHost));
-        // ponytail: greedy in found order; a max independent set over the free words could add more
+        std::sort(freeW.begin(), freeW.end());  // atomics give a scheduling-dependent order
+        // ponytail: greedy in numeric order; a max independent set over the free words could add more
         code = base;
         for (uint64_t x : freeW) {
             bool ok = true;
@@ -1412,15 +1824,25 @@ int main(int argc, char** argv) {
             printf("seed: %zu words from %s, keeping %d, adding %d\n", sw.size(), init, st.seedK,
                    p.M - st.seedK);
         }
-        size_t smem = (size_t)2 * p.M * (8 + 2 + 1);
+        st.nearCap = std::min(p.M, nearCap);
+        const size_t ptSmem = (size_t)8 * p.M + 4 * ((p.M + 31) / 32);  // -ptk 3
+        st.slice = slice;
+        size_t smem = ((size_t)2 * st.nearCap * (8 + 2 + 1) + 3) / 4 * 4 +
+                      (slice ? (size_t)4 * (2 * p.n + 2) * ((st.nearCap + 31) / 32) : 0);
         if (tabu || pt) {  // -pt reuses the tabu walks' (seeded) initialisation
             int maxSmem;
             CK(cudaDeviceGetAttribute(&maxSmem, cudaDevAttrMaxSharedMemoryPerBlockOptin, 0));
             if (tabu && (p.M > 65535 ||
                          smem + 4096 > (size_t)maxSmem)) {  // only tabu keeps near lists in shared memory
-                fprintf(stderr, "M=%d too large for the shared-memory near lists (%zu of %d bytes)\n", p.M,
-                        smem, maxSmem);
+                fprintf(stderr,
+                        "M=%d / -nearcap %d too large for the shared-memory near lists (%zu of %d bytes)\n",
+                        p.M, st.nearCap, smem, maxSmem);
                 return 2;
+            }
+            if (tabu && st.nearCap < p.M) {
+                CK(cudaMalloc(&st.gNearW, sizeof(uint64_t) * walks * 2 * p.M));
+                CK(cudaMalloc(&st.gNearI, sizeof(unsigned short) * walks * 2 * p.M));
+                CK(cudaMalloc(&st.gNearD, walks * 2 * p.M));
             }
             CK(cudaMalloc(&st.tabu, sizeof(int) * walks * p.M * p.n));
             CK(cudaMalloc(&st.best, sizeof(int) * walks));
@@ -1429,9 +1851,18 @@ int main(int argc, char** argv) {
             if (dperiod > 0) CK(cudaMalloc(&st.bestW, sizeof(uint64_t) * walks * p.M));
             if (tabu)
                 CK(cudaFuncSetAttribute(tabuKernel, cudaFuncAttributeMaxDynamicSharedMemorySize, (int)smem));
+            if (pt && ptk == 3) {
+                if (ptSmem + 1024 > (size_t)maxSmem) {
+                    fprintf(stderr, "M=%d too large for -ptk 3 (%zu of %d bytes of shared memory)\n", p.M,
+                            ptSmem, maxSmem);
+                    return 2;
+                }
+                CK(cudaFuncSetAttribute(ptSmemKernel, cudaFuncAttributeMaxDynamicSharedMemorySize,
+                                        (int)ptSmem));
+            }
             tabuInit<<<walks, 128>>>(p, st, seed);
             if (tabu) {
-                threads = 128;
+                threads = tb;
                 blocks = walks;
             }
         } else {
@@ -1468,6 +1899,15 @@ int main(int argc, char** argv) {
         for (; t < p.iters && f < 0 && coreCode.empty() && secs() < limit && !gStop; t += chunk) {
             if (tabu)
                 tabuKernel<<<blocks, threads, smem>>>(p, walks, st, t, chunk, restart, found);
+            else if (pt && ptk == 1)
+                ptWarpKernel<<<blocks, threads>>>(p, walks, W, C, rng, cost, chunk, found, dTw, st.best,
+                                                  st.bestW);
+            else if (pt && ptk == 2)
+                ptBlockKernel<<<walks, ptb>>>(p, walks, W, C, rng, cost, chunk, found, dTw, st.best,
+                                              st.bestW);
+            else if (pt && ptk == 3)
+                ptSmemKernel<<<walks, ptb, ptSmem>>>(p, walks, W, C, rng, cost, chunk, found, dTw, st.best,
+                                                     st.bestW);
             else
                 annealKernel<<<blocks, threads>>>(p, walks, W, C, rng, cost, t, chunk, found, dTw,
                                                   pt ? st.best : nullptr, pt ? st.bestW : nullptr);
@@ -1565,8 +2005,10 @@ int main(int argc, char** argv) {
                 }
                 if (!coreJob.valid() && coreCode.empty() && !gStop && secs() - lastCore > dperiod) {
                     lastCore = secs();
+                    double tc0 = secs();  // stage timing, printed as "dcore stages"
                     std::vector<uint64_t> allW((size_t)walks * p.M);  // each walk's best code so far
                     CK(cudaMemcpy(allW.data(), st.bestW, 8 * allW.size(), cudaMemcpyDeviceToHost));
+                    double tc1 = secs();
                     CK(cudaMemcpy(hc.data(), st.best, sizeof(int) * walks, cudaMemcpyDeviceToHost));
                     for (int i = 0; i < walks; i++) hostBestEver = std::min(hostBestEver, hc[i]);
                     std::vector<int> order(walks);
@@ -1581,6 +2023,7 @@ int main(int argc, char** argv) {
                     for (auto& [x, c] : freq)
                         if (c >= dtheta * ne) fw.push_back({c, x});
                     std::sort(fw.rbegin(), fw.rend());
+                    double tc2 = secs();
                     CoreResult R;
                     R.t = secs();
                     R.theta = dtheta;
@@ -1596,14 +2039,29 @@ int main(int argc, char** argv) {
                             }
                         if (ok) R.B.push_back(x);
                     }
+                    double tc3 = secs();
                     bool small = gpuFreeWords(p, R.B, 1u << 20, R.pool) && R.pool.size() <= 2000;
+                    double tc4 = secs();
+                    printf("  dcore stages: copy %.3fs, elite+freq %.3fs, backbone %.3fs, pool enum %.3fs\n",
+                           tc1 - tc0, tc2 - tc1, tc3 - tc2, tc4 - tc3);
                     std::vector<int> sel;
                     int gbest = -1, needN = p.M - (int)R.B.size();
+                    // A small pool is often settled by the exact search in well under a millisecond;
+                    // then the GPU heuristic (which blocks the walks for -dgpu seconds) cannot change
+                    // the outcome, so skip it. The host job below still decides, as before.
+                    bool quick = false;
+                    if (small && needN > 0 && dgpu > 0 && dquick) {
+                        double tq = secs();
+                        ColorClique q(R.pool, p.d, 100000);
+                        quick = q.budget >= 0;
+                        printf("  dcore stages: quick exact check %.4fs, %s\n", secs() - tq,
+                               quick ? "settled, GPU pool search skipped" : "budget hit");
+                    }
                     if (needN <= 0) {  // the backbone (pairwise compatible, weight w) is itself a code
                         coreCode.assign(R.B.begin(), R.B.begin() + p.M);
                         printf("  dcore %.1fs: backbone of %zu words is already a code  -> CODE COMPLETED\n",
                                secs(), R.B.size());
-                    } else if (small && dgpu > 0 &&
+                    } else if (small && dgpu > 0 && !quick &&
                                gpuPoolClique(R.pool, p.d, needN, dgpu, 512, seed + (uint64_t)(secs() * 1000),
                                              sel, gbest)) {
                         coreCode = R.B;
@@ -1613,7 +2071,7 @@ int main(int argc, char** argv) {
                             "found it  -> CODE COMPLETED\n",
                             secs(), dtheta, R.B.size(), needN, R.pool.size());
                     } else if (small) {
-                        if (dgpu > 0)
+                        if (dgpu > 0 && !quick)
                             printf(
                                 "  dcore %.1fs: GPU pool search (%gs) best cost %d for need %d of pool %zu; "
                                 "MCQ on host\n",
@@ -1653,6 +2111,38 @@ int main(int argc, char** argv) {
             CK(cudaMemcpy(hb.data(), st.best, sizeof(int) * walks, cudaMemcpyDeviceToHost));
             for (int x : hb) bestEver = x < bestEver ? x : bestEver;
             bestEver = std::min(bestEver, hostBestEver);
+        }
+        if (check) {  // -check: equal hashes <=> two kernel variants left every walk in the same state
+            std::vector<uint64_t> aw((size_t)walks * p.M);
+            std::vector<int> ac((size_t)walks * p.M);
+            CK(cudaMemcpy(aw.data(), W, 8 * aw.size(), cudaMemcpyDeviceToHost));
+            CK(cudaMemcpy(ac.data(), C, 4 * ac.size(), cudaMemcpyDeviceToHost));
+            uint64_t h = 1469598103934665603ull;
+            for (auto x : aw) h = (h ^ x) * 1099511628211ull;
+            for (auto x : ac) h = (h ^ (uint32_t)x) * 1099511628211ull;
+            for (auto x : hc) h = (h ^ (uint32_t)x) * 1099511628211ull;
+            printf("CHECK %016llx\n", (unsigned long long)h);
+            // incremental state of the first walks must match a recomputation (catches kernel bugs
+            // even where runs are not repeatable, e.g. tabu)
+            for (int k = 0; k < std::min(walks, 16); k++) {
+                const uint64_t* wk = aw.data() + (size_t)k * p.M;
+                long long sum = 0;
+                for (int i = 0; i < p.M; i++) {
+                    int ci = 0;
+                    for (int j = 0; j < p.M; j++)
+                        if (j != i) ci += pen(wk[i], wk[j], p.d);
+                    sum += ci;
+                    if (ci != ac[(size_t)k * p.M + i] || popc(wk[i]) != p.w) {
+                        printf("BUG: walk %d word %d conflicts %d but recomputed %d\n", k, i,
+                               ac[(size_t)k * p.M + i], ci);
+                        return 3;
+                    }
+                }
+                if (sum / 2 != hc[k]) {
+                    printf("BUG: walk %d cost %d but recomputed %lld\n", k, hc[k], sum / 2);
+                    return 3;
+                }
+            }
         }
         printf("RESULT found=%d best=%d bestEver=%d moves=%lld secs=%.2f%s\n", f >= 0 || !coreCode.empty(),
                best, bestEver, t, el, coreCode.empty() ? "" : " (completed by difference core)");
