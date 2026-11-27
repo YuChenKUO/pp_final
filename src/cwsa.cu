@@ -22,6 +22,8 @@
 //            (1e5 nodes) has already settled the pool
 //            [-mwis secs] D-core: give pools above 2000 words (up to -mwiscap N, default 60000) to an
 //            MIS iterated local search on a host thread for up to secs, instead of only reseeding
+//   hand-off: [-elite FILE] on failure, write the largest legal subcode (>= M-1 words) of the best
+//            walk snapshots, e.g. as a new starting code for -lns
 //   no walks: [-scan] [-exchange] [-lns K]
 // Last line: RESULT found=0|1 best=<final cost> bestEver=<lowest cost reached> moves=<per walk> secs=<s>
 // SIGTERM (the benchmark deadline) stops the search early; RESULT is still printed.
@@ -1557,10 +1559,12 @@ int main(int argc, char** argv) {
     const char* init = nullptr;
     double limit = 1e30;
     int keep = 1 << 30;
+    const char* eliteOut = nullptr;  // -elite FILE: see the end of the GPU search
     for (int a = 5; a < argc; a++) {
-        const char* valued[] = {"-walks", "-iters",   "-T0",  "-T1",   "-seed", "-dcore",   "-dtheta",
-                                "-dgpu",  "-ptk",     "-ptb", "-tb",   "-mwis", "-mwiscap", "-nearcap",
-                                "-lns",   "-restart", "-o",   "-init", "-time", "-keep",    "-threads"};
+        const char* valued[] = {"-walks",   "-iters",   "-T0",      "-T1",      "-seed", "-dcore",
+                                "-dtheta",  "-dgpu",    "-ptk",     "-ptb",     "-tb",   "-mwis",
+                                "-mwiscap", "-nearcap", "-lns",     "-restart", "-o",    "-init",
+                                "-time",    "-keep",    "-threads", "-elite"};
         int needed = !strcmp(argv[a], "-pt") ? 2 : 0;
         for (const char* option : valued)
             if (!strcmp(argv[a], option)) needed = 1;
@@ -1630,6 +1634,8 @@ int main(int argc, char** argv) {
             init = argv[++a];
         else if (!strcmp(argv[a], "-time"))
             limit = atof(argv[++a]);
+        else if (!strcmp(argv[a], "-elite"))
+            eliteOut = argv[++a];
         else if (!strcmp(argv[a], "-keep"))
             keep = atoi(argv[++a]);
         else {
@@ -2304,6 +2310,52 @@ int main(int argc, char** argv) {
                     printf("BUG: walk %d cost %d but recomputed %lld\n", k, hc[k], sum / 2);
                     return 3;
                 }
+            }
+        }
+        if (eliteOut && f < 0 && coreCode.empty()) {
+            // -elite FILE: the search failed, but its best walks hold near-codes of M words with few
+            // conflicts. Delete the most conflicting word until the rest is legal and write the
+            // largest result (usually M-1 words: as large as the record, but a different code), so a
+            // following repair step (LNS) can start from new structure instead of the same record.
+            bool snap = st.bestW != nullptr;
+            std::vector<uint64_t> aw((size_t)walks * p.M);
+            std::vector<int> ec(walks);
+            CK(cudaMemcpy(aw.data(), snap ? st.bestW : W, 8 * aw.size(), cudaMemcpyDeviceToHost));
+            CK(cudaMemcpy(ec.data(), snap ? st.best : cost, 4 * walks, cudaMemcpyDeviceToHost));
+            std::vector<int> ord(walks);
+            for (int i = 0; i < walks; i++) ord[i] = i;
+            std::sort(ord.begin(), ord.end(), [&](int a, int b) { return ec[a] < ec[b]; });
+            int tries = (int)std::max(1.0, std::min(64.0, 4e8 / ((double)p.M * p.M)));
+            std::vector<uint64_t> bestCode;
+            for (int e = 0; e < tries && e < walks; e++) {
+                std::vector<uint64_t> c(aw.begin() + (size_t)ord[e] * p.M,
+                                        aw.begin() + (size_t)(ord[e] + 1) * p.M);
+                std::vector<int> cc(c.size(), 0);
+                for (size_t i = 0; i < c.size(); i++)
+                    for (size_t j = i + 1; j < c.size(); j++)
+                        if (popc(c[i] ^ c[j]) < p.d) cc[i]++, cc[j]++;
+                while (true) {
+                    size_t bi = 0;
+                    for (size_t i = 1; i < c.size(); i++)
+                        if (cc[i] > cc[bi]) bi = i;
+                    if (cc[bi] == 0) break;
+                    for (size_t j = 0; j < c.size(); j++)
+                        if (j != bi && popc(c[bi] ^ c[j]) < p.d) cc[j]--;
+                    c[bi] = c.back();
+                    cc[bi] = cc.back();
+                    c.pop_back();
+                    cc.pop_back();
+                }
+                if (c.size() > bestCode.size()) bestCode = c;
+            }
+            Params q = p;
+            q.M = (int)bestCode.size();
+            if (q.M >= p.M - 1 && verify(q, bestCode)) {
+                writeCode(eliteOut, q, bestCode);
+                printf("elite: legal code of %d words (from walk cost %d) written to %s\n", q.M, ec[ord[0]],
+                       eliteOut);
+            } else {
+                printf("elite: largest legal subcode has %d words, not written\n", q.M);
             }
         }
         printf("RESULT found=%d best=%d bestEver=%d moves=%lld secs=%.2f%s\n", f >= 0 || !coreCode.empty(),
