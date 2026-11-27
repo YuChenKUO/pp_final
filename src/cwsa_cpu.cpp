@@ -26,6 +26,8 @@
 #include <unordered_map>
 #include <vector>
 
+#include "code_io.h"
+
 // The benchmark sends SIGTERM at its wall-clock deadline. A lock-free atomic is safe to set
 // from a signal handler and to read from the worker threads.
 static_assert(std::atomic<bool>::is_always_lock_free, "stop flag must be signal-safe");
@@ -189,57 +191,12 @@ static void writeCode(const char* path, const Params& p, const std::vector<uint6
 // Read a code. Brouwer's files are 0/1 strings (char k = bit k) or "$BASE=16" + hex words;
 // cwsa's own output is a "#" header + lines of 1-positions. Returns empty if not a valid code.
 static std::vector<uint64_t> readCode(const char* path, const Params& p) {
-    std::vector<uint64_t> w;
-    FILE* f = fopen(path, "r");
-    if (!f) {
-        fprintf(stderr, "cannot open %s\n", path);
-        return w;
+    try {
+        return readCodeFile(path, p.n, p.d, p.w);
+    } catch (const std::exception& error) {
+        fprintf(stderr, "%s: %s\n", path, error.what());
+        return {};
     }
-    char line[4096];
-    bool hex = false, positions = false;
-    int packed = 0;  // "$N=<n>" after $BASE=16: all words concatenated, ceil(n/4) hex digits each
-    std::string stream;
-    while (fgets(line, sizeof line, f)) {
-        if (!strncmp(line, "$BASE=16", 8)) {
-            hex = true;
-            continue;
-        }
-        if (!strncmp(line, "$N=", 3)) {
-            packed = (atoi(line + 3) + 3) / 4;
-            continue;
-        }
-        if (packed) {
-            for (char* q = line; *q; q++)
-                if (isxdigit((unsigned char)*q)) stream += *q;
-            continue;
-        }
-        if (line[0] == '#') {
-            if (strstr(line, "n=")) positions = true;
-            continue;
-        }  // other '#' lines are comments
-        if (strspn(line, " \t\r\n") == strlen(line)) continue;
-        uint64_t x = 0;
-        if (hex)
-            x = strtoull(line, 0, 16);
-        else if (positions)
-            for (char *q = line, *e;; q = e) {
-                long b = strtol(q, &e, 10);
-                if (e == q) break;
-                x |= 1ull << b;
-            }
-        else
-            for (int k = 0; line[k] == '0' || line[k] == '1'; k++)
-                if (line[k] == '1') x |= 1ull << k;
-        w.push_back(x);
-    }
-    fclose(f);
-    for (size_t k = 0; packed && k + packed <= stream.size(); k += packed)
-        w.push_back(strtoull(stream.substr(k, packed).c_str(), 0, 16));
-    if (!verify(p, w)) {
-        fprintf(stderr, "%s is not a valid (%d,%d,%d) code\n", path, p.n, p.d, p.w);
-        w.clear();
-    }
-    return w;
 }
 
 struct CoreResult {  // one difference-core round, solved on a host thread
@@ -678,6 +635,16 @@ int main(int argc, char** argv) {
     double limit = 1e30;
     int keep = 1 << 30;
     for (int a = 5; a < argc; a++) {
+        const char* valued[] = {"-walks", "-iters",   "-T0",  "-T1",   "-seed", "-dcore",   "-dtheta",
+                                "-dgpu",  "-ptk",     "-ptb", "-tb",   "-mwis", "-mwiscap", "-nearcap",
+                                "-lns",   "-restart", "-o",   "-init", "-time", "-keep",    "-threads"};
+        int needed = !strcmp(argv[a], "-pt") ? 2 : 0;
+        for (const char* option : valued)
+            if (!strcmp(argv[a], option)) needed = 1;
+        if (a + needed >= argc) {
+            fprintf(stderr, "missing value for %s\n", argv[a]);
+            return 2;
+        }
         if (!strcmp(argv[a], "-walks"))
             walks = atoi(argv[++a]);
         else if (!strcmp(argv[a], "-threads"))

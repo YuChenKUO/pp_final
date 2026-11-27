@@ -26,7 +26,7 @@ import statistics
 import sys
 from pathlib import Path
 
-from benchmark import VALID_RESULTS, format_tts, pairing, status_of, virtual_portfolios
+from benchmark import VALID_RESULTS, format_tts, pairing, status_of, virtual_plan, virtual_portfolios
 
 FRACTIONS = (0.1, 0.25, 0.5, 1.0)  # success-curve checkpoints, as fractions of the budget
 
@@ -62,7 +62,39 @@ def merge(runs):
                 f"source {run} is incomplete ({len(pending)} pending, {len(unpaired)} unpaired "
                 f"target(s), non-valid statuses {bad or 'none'})"
             )
+        finished = {(r["case"], r.get("seed"), r["method"]) for r in records}
+        pending_records = [
+            dict(
+                job,
+                status="PENDING",
+                success_seconds=None,
+                walks=(
+                    None
+                    if job["method"] == "echols"
+                    else (
+                        provenance.get("arguments", {}).get("cpu_walks")
+                        if job["method"].startswith("cpu_")
+                        else None
+                    )
+                    or provenance.get("arguments", {}).get("walks")
+                ),
+            )
+            for job in provenance.get("plan", [])
+            if (job["case"], job.get("seed"), job["method"]) not in finished
+        ]
+        records = records + pending_records
         records = records + virtual_portfolios(records)  # derived from pt and dcore of this run
+        finished = {(r["case"], r.get("seed"), r["method"]) for r in records}
+        records += [
+            dict(
+                job,
+                status="PENDING",
+                success_seconds=None,
+                walks=provenance.get("arguments", {}).get("walks"),
+            )
+            for job in virtual_plan(provenance.get("plan", []))
+            if (job["case"], job["seed"], job["method"]) not in finished
+        ]
         hashes = provenance.get("hashes", {})
         sources.append(
             dict(
@@ -114,8 +146,7 @@ def merge(runs):
 def summarise(trials):
     groups = collections.defaultdict(list)
     for t in trials:
-        if t["tts_seconds"] is not None:
-            groups[(t["case"], t["config"])].append(t)
+        groups[(t["case"], t["config"])].append(t)
     rows = []
     for (case, config), group in sorted(groups.items()):
         solved = [t for t in group if t["status"] == "SUCCESS"]
@@ -123,10 +154,16 @@ def summarise(trials):
             dict(
                 case=case,
                 config=config,
-                valid_runs=len(group),
+                planned_runs=len(group),
+                valid_runs=sum(t["tts_seconds"] is not None for t in group),
+                incomplete_runs=sum(t["tts_seconds"] is None for t in group),
                 successes=len(solved),
                 success_rate=len(solved) / len(group),
-                median_tts_seconds=statistics.median(t["tts_seconds"] for t in group),
+                median_tts_seconds=(
+                    statistics.median(t["tts_seconds"] for t in group)
+                    if all(t["tts_seconds"] is not None for t in group)
+                    else None
+                ),
                 not_clean=sum(t["monitor"] != "clean" for t in group),
             )
         )
@@ -154,7 +191,8 @@ def write(out, trials, problems, sources, budget):
         "so comparisons across runs are system-level, not equal-hardware. CPU core(s) versus GPU +",
         "host core(s) is never an equal-hardware speedup. No statistical significance claim.",
         "Median TTS counts unsolved trials as infinite. not clean = interference or unknown trials,",
-        "still counted; see each source REPORT.md.",
+        "still counted; see each source REPORT.md. Success denominators include all planned trials.",
+        "TTS is withheld for groups with infrastructure failures, invalid results or pending trials.",
         "",
         "## Sources",
         "",
@@ -167,25 +205,24 @@ def write(out, trials, problems, sources, budget):
         "",
         "## Per target",
         "",
-        "| target | configuration | solved / valid | median TTS (s) | not clean |",
+        "| target | configuration | solved / planned | median TTS (s) | not clean |",
         "|---|---|---:|---:|---:|",
         *(
-            f"| {r['case']} | {r['config']} | {r['successes']}/{r['valid_runs']} | "
+            f"| {r['case']} | {r['config']} | {r['successes']}/{r['planned_runs']} | "
             f"{format_tts(r['median_tts_seconds'], budget)} | {r['not_clean']} |"
             for r in rows
         ),
         "",
-        "## Share of valid trials solved within t (all targets pooled)",
+        "## Share of planned trials solved within t (all targets pooled)",
         "",
         "Pooled over the targets each configuration ran; only comparable when the table is complete.",
         "",
-        "| configuration | valid | " + " | ".join(f"t = {f * budget:g} s" for f in FRACTIONS) + " |",
+        "| configuration | planned | " + " | ".join(f"t = {f * budget:g} s" for f in FRACTIONS) + " |",
         "|---|---:|" + "---:|" * len(FRACTIONS),
     ]
     by_config = collections.defaultdict(list)
     for t in trials:
-        if t["tts_seconds"] is not None:
-            by_config[t["config"]].append(t["tts_seconds"])
+        by_config[t["config"]].append(t["tts_seconds"] if t["tts_seconds"] is not None else float("inf"))
     for config, times in sorted(by_config.items()):
         shares = [sum(x <= f * budget for x in times) / len(times) for f in FRACTIONS]
         lines.append(f"| {config} | {len(times)} | " + " | ".join(f"{s:.0%}" for s in shares) + " |")

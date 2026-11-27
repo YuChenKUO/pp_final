@@ -192,7 +192,7 @@ def build(out):
             try:
                 minimum, binary = future.result()
                 r.update(status="verified", actual_min_distance=minimum, input="codes/" + r["filename"] + ".txt",
-                         sha256=sha(binary), echols_distance_compatible=minimum == r["d"])
+                         sha256=sha(binary), echols_distance_compatible=minimum >= r["d"])
                 (out / r["input"]).write_bytes(binary)
                 bound = re.search(r"upper bound\s*=\s*(\d+)", (out / r["raw"]).read_text())
                 if bound:
@@ -213,7 +213,7 @@ def repair_records(out, records):
         except ValueError:
             continue
         r.update(status="verified", actual_min_distance=minimum, input="codes/" + r["filename"] + ".txt",
-                 sha256=sha(binary), echols_distance_compatible=minimum == r["d"])
+                 sha256=sha(binary), echols_distance_compatible=minimum >= r["d"])
         r.pop("error", None)
         (out / r["input"]).write_bytes(binary)
     upstream = json.loads((out / "metadata/upstream.json").read_text())
@@ -234,7 +234,7 @@ def repair_records(out, records):
                       url=upstream["url"].removesuffix(".git") + f"/blob/{upstream['commit']}/{source}",
                       raw="raw/" + filename, source_sha256=sha(result.stdout), status="verified",
                       input="codes/" + filename, sha256=sha(binary), actual_min_distance=minimum,
-                      echols_distance_compatible=minimum == d)
+                      echols_distance_compatible=minimum >= d)
         (out / record["raw"]).write_bytes(result.stdout)
         (out / record["input"]).write_bytes(binary)
         records.append(record)

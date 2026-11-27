@@ -182,7 +182,7 @@ def run_trial(
             work = directory / f"worker{worker}" / f"attempt{attempt}"
             work.mkdir(parents=True)
             (work / "codes").mkdir()
-            command = [str(echols), "--seed", case["path"], "--rng-seed", str(rng_seed)]
+            command = [str(echols), "--seed", case["path"], "--distance", str(d), "--rng-seed", str(rng_seed)]
             output = work / "codes" / f"{n}_{d}_{w}_{target}.txt"
             affinity = [cpus[worker]]
         else:
@@ -374,6 +374,18 @@ PORTFOLIOS = {"portfolio_pt_dcore": ("pt", "dcore"), "portfolio_dcore_pt": ("dco
 STATUS_ORDER = {"clean": 0, "unknown": 1, "interference": 2}
 
 
+def virtual_plan(plan):
+    parents = collections.defaultdict(set)
+    for job in plan:
+        parents[(job["case"], job["seed"])].add(job["method"])
+    return [
+        dict(case=case, seed=seed, method=name)
+        for (case, seed), methods in parents.items()
+        for name, pair in PORTFOLIOS.items()
+        if set(pair) <= methods
+    ]
+
+
 def virtual_portfolios(records):
     """Virtual sequential portfolios (proposal: half the budget for PT, half for D-core), derived
     from the pt and dcore trials of the same (case, seed) instead of being run. The second method
@@ -498,7 +510,7 @@ def report(out, slow_fraction=None):
                 )
     if provenance:
         suites = {case["id"]: case["suite"] for case in provenance["cases"]}
-        for job in provenance["plan"]:
+        for job in provenance["plan"] + virtual_plan(provenance["plan"]):
             key = (suites[job["case"]], job["case"], job["method"])
             planned[key] += 1
             grouped[key]  # Retain groups with no finished trials after interruption.
@@ -513,6 +525,7 @@ def report(out, slow_fraction=None):
             else None
         )
         count = planned[(suite, case, method)] or len(rows)
+        complete = len(valid) == count
         table.append(
             dict(
                 suite=suite,
@@ -524,9 +537,11 @@ def report(out, slow_fraction=None):
                 successes=len(solved),
                 unavailable=sum(r["status"] == "UNAVAILABLE" for r in rows),
                 errors=sum(r["status"] in ("ERROR", "INVALID") for r in rows),
-                success_rate=len(solved) / len(valid) if valid else None,
-                median_tts_seconds=median_tts(valid),
-                par2_seconds=par2,
+                success_rate=len(solved) / count if count else None,
+                valid_success_rate=len(solved) / len(valid) if valid else None,
+                complete=complete,
+                median_tts_seconds=median_tts(valid) if complete else None,
+                par2_seconds=par2 if complete else None,
                 mean_success_seconds=sum(r["success_seconds"] for r in solved) / len(solved)
                 if solved
                 else None,
@@ -551,7 +566,7 @@ def report(out, slow_fraction=None):
     unavailable = sorted({r["method"] for r in table if r["unavailable"]})
     unpaired, pending = pairing(records, provenance.get("plan"))
     stuck = [r for r in records if r.get("stuck_pids")]
-    if unavailable or unpaired or pending or stuck:
+    if unavailable or unpaired or pending or stuck or any(not r["complete"] for r in table):
         lines += ["**INCOMPLETE COMPARISON — do not rank methods from this report.**", ""]
         if unavailable:
             lines.append(f"- Unavailable method(s): {', '.join(unavailable)}.")
@@ -573,7 +588,9 @@ def report(out, slow_fraction=None):
         "",
         "Median TTS = median time-to-solution, unsolved trials counted as infinite (> budget when",
         "half or fewer are solved). PAR-2 = success time, or 2 × budget for TIMEOUT / NOT_FOUND.",
-        "ERROR, INVALID and UNAVAILABLE are excluded from rates and PAR-2 and shown separately.",
+        "Success rate uses all planned trials, including pending / ERROR / INVALID / UNAVAILABLE;",
+        "these are shown separately and are not algorithmic timeouts. Median TTS and PAR-2 are",
+        "withheld for incomplete groups. valid_success_rate is diagnostic only, not a ranking metric.",
         "portfolio_pt_dcore / portfolio_dcore_pt are virtual: derived from the pt and dcore trials of",
         "the same seed (first method for half the budget, then the second from the seed code); not run,",
         "restart overhead not counted.",
@@ -585,14 +602,14 @@ def report(out, slow_fraction=None):
         "compare before reporting. Throughput outliers (moves/s below the group median) are listed",
         "for information only: early success and D-core pauses lower a run's average too.",
         "",
-        "| suite | target | method | solved / valid | median TTS (s) | interference | unknown | unavailable | errors | pending | PAR-2 (s) |",
+        "| suite | target | method | solved / planned | median TTS (s) | interference | unknown | unavailable | errors | pending | PAR-2 (s) |",
         "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for row in table:
         par2 = "—" if row["par2_seconds"] is None else f"{row['par2_seconds']:.3f}"
         tts = format_tts(row["median_tts_seconds"], budget)
         lines.append(
-            f"| {row['suite']} | {row['case']} | {row['method']} | {row['successes']}/{row['valid_runs']} | {tts} | {row['interference']} | {row['unknown']} | {row['unavailable']} | {row['errors']} | {row['pending']} | {par2} |"
+            f"| {row['suite']} | {row['case']} | {row['method']} | {row['successes']}/{row['planned']} | {tts} | {row['interference']} | {row['unknown']} | {row['unavailable']} | {row['errors']} | {row['pending']} | {par2} |"
         )
     flagged = [
         r
@@ -626,8 +643,13 @@ def report(out, slow_fraction=None):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--manifest", type=Path, default=HERE / "manifest.json")
-    p.add_argument("--suite", default="known", help="comma-separated suites, or all (excluding smoke)")
+    p.add_argument(
+        "--manifest", type=Path, help="default: 117 smaller codes; --suite alone selects legacy manifest"
+    )
+    p.add_argument(
+        "--suite",
+        help="comma-separated suites, or all (excluding smoke); default: all selected manifest cases",
+    )
     p.add_argument("--cases", help="comma-separated case IDs (overrides --suite)")
     p.add_argument("--methods", default="echols,pt_dcore")
     p.add_argument("--seeds", default="1,2,3,4,5")
@@ -646,7 +668,7 @@ def main():
     p.add_argument("--walks", type=int, default=2048)
     p.add_argument("--cpu-walks", type=int, help="walks for CPU methods (default: --walks)")
     p.add_argument("--gpu", default="0", help="physical GPU index/UUID assigned through CUDA_VISIBLE_DEVICES")
-    p.add_argument("--echols-bin", type=Path, default=ROOT / "third_party/cwc-seeded-tabu-search/bin/sbst")
+    p.add_argument("--echols-bin", type=Path, default=ROOT / "bin/echols_seed")
     p.add_argument("--ours-bin", type=Path, default=ROOT / "bin/cwsa")
     p.add_argument(
         "--ours-cpu-bin", type=Path, default=ROOT / "bin/cwsa_cpu", help="CPU port of cwsa (src/cwsa_cpu.cpp)"
@@ -690,6 +712,11 @@ def main():
     if a.report:
         report(a.report.resolve())
         return
+    if a.manifest is None:
+        a.manifest = (
+            HERE / "manifest.json" if a.suite else ROOT / "data/datasets/old_codes/smaller_codes.json"
+        )
+    a.suite = a.suite or "all"
     methods = a.methods.split(",")
     seeds = list(map(int, a.seeds.split(",")))
     allowed_cpus = sorted(os.sched_getaffinity(0))
@@ -749,9 +776,9 @@ def main():
         if sha256(path) != case["sha256"]:
             p.error(f"input hash mismatch: {path}")
         words = read_binary(path, case["n"])
-        minimum = check(words, case["n"], case["d"], case["w"], case["initial"])
-        if minimum != case["d"] or case["target"] != case["initial"] + 1:
-            p.error("unchanged upstream direct mode needs actual min distance=d and target=initial+1")
+        case["actual_min_distance"] = check(words, case["n"], case["d"], case["w"], case["initial"])
+        if case["target"] != case["initial"] + 1:
+            p.error("direct seed comparison needs target=initial+1")
         case["path"] = str(path)
     # Check every method before creating any output: a comparison with a missing method would
     # rank methods over different denominators.
@@ -759,6 +786,25 @@ def main():
     a.echols_bin, a.ours_bin, a.ours_cpu_bin = (
         x.resolve() for x in (a.echols_bin, a.ours_bin, a.ours_cpu_bin)
     )
+    # Update only repository-owned defaults; custom binaries remain caller-managed.
+    targets = []
+    for method in methods:
+        binary = (
+            a.echols_bin if method == "echols" else a.ours_cpu_bin if device(method) == "cpu" else a.ours_bin
+        )
+        default = ROOT / (
+            "bin/echols_seed"
+            if method == "echols"
+            else "bin/cwsa_cpu"
+            if device(method) == "cpu"
+            else "bin/cwsa"
+        )
+        if binary == default and str(default.relative_to(ROOT)) not in targets:
+            targets.append(str(default.relative_to(ROOT)))
+    if targets:
+        build = subprocess.run(["make", *targets], cwd=ROOT, capture_output=True, text=True)
+        if build.returncode:
+            p.error("default binary build failed:\n" + build.stdout + build.stderr)
     gpu_info = gpu_details = None
     if any(device(m) == "gpu" for m in methods):
         gpu_info = query(
@@ -785,6 +831,21 @@ def main():
             if device(method) == "gpu" and not gpu_info
             else None
         )
+    if "echols" in methods and not availability["echols"]:
+        try:
+            capability = subprocess.run(
+                [str(a.echols_bin), "--capabilities"], capture_output=True, text=True, timeout=5
+            )
+            if (
+                capability.returncode
+                or "echols-seed explicit-distance-v1" not in capability.stdout.splitlines()
+            ):
+                availability["echols"] = "unsupported explicit-distance interface; use bin/echols_seed"
+        except (OSError, subprocess.TimeoutExpired):
+            availability["echols"] = "explicit-distance capability probe failed"
+        if availability["echols"]:
+            # Wrong distance semantics must never be silently allowed, including dry runs.
+            p.error(availability["echols"])
     missing = {m: r for m, r in availability.items() if r}
     if missing and not (a.allow_unavailable or a.dry_run):
         p.error(
@@ -865,14 +926,18 @@ def main():
                 a.ours_bin,
                 a.ours_cpu_bin,
                 ROOT / "src/cwsa.cu",
+                ROOT / "src/cwsa_cpu.cpp",
+                ROOT / "src/code_io.h",
+                ROOT / "Makefile",
                 Path(__file__),
                 HERE / "common.py",
+                HERE / "seed_driver.c",
                 HERE / "monitor.py",
             ]
             if path.exists()
         },
     )
-    default_upstream_binary = upstream_path / "bin/sbst"
+    default_upstream_binary = ROOT / "bin/echols_seed"
     if (
         "echols" in methods
         and a.echols_bin == default_upstream_binary

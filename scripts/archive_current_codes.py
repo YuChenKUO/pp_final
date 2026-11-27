@@ -235,7 +235,7 @@ def build(out):
                     actual_min_distance=minimum,
                     input="codes/" + r["filename"] + ".txt",
                     sha256=sha(binary),
-                    echols_distance_compatible=minimum == r["d"],
+                    echols_distance_compatible=minimum >= r["d"],
                 )
                 (out / r["input"]).write_bytes(binary)
                 bound = re.search(r"upper bound\s*=\s*(\d+)", (out / r["raw"]).read_text())
@@ -264,7 +264,7 @@ def repair_records(out, records):
             actual_min_distance=minimum,
             input="codes/" + r["filename"] + ".txt",
             sha256=sha(binary),
-            echols_distance_compatible=minimum == r["d"],
+            echols_distance_compatible=minimum >= r["d"],
         )
         r.pop("error", None)
         (out / r["input"]).write_bytes(binary)
@@ -300,7 +300,7 @@ def repair_records(out, records):
             input="codes/" + filename,
             sha256=sha(binary),
             actual_min_distance=minimum,
-            echols_distance_compatible=minimum == d,
+            echols_distance_compatible=minimum >= d,
         )
         (out / record["raw"]).write_bytes(result.stdout)
         (out / record["input"]).write_bytes(binary)

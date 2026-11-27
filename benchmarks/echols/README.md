@@ -1,10 +1,10 @@
 # Echols 與我們的 CW 搜尋比較
 
-目前研究主題與方法定位見 [研究共識](../../docs/research-scope.md)。本工具負責固定輸入、計時與驗證；不會因為存在某個 suite 就把它自動視為正式或未見測試集。`dcore` 在本文統一稱 **GPU tabu+D-core**，LNS 是主比較方法之一，CPU port 則屬硬體補充。
+目前研究主題與方法定位見 [專案說明](../../README.md)。本工具負責固定輸入、計時與驗證；不會因為存在某個 suite 就把它自動視為正式或未見測試集。`dcore` 在本文統一稱 **GPU tabu+D-core**，LNS 是主比較方法之一，CPU port 則屬硬體補充。
 
 這套腳本比較 [Echols 的論文程式](https://github.com/williamechols/cwc-seeded-tabu-search)
 與 `src/cwsa.cu`。雙方使用相同 seed code、相同目標 M+1、相同每次 wall-clock 上限。
-作者的程式保持原樣，固定在 commit `4f0bf18b094fb15c3634001ea8aed847e8353d1c`。
+作者的搜尋函式保持原樣，輸入介面由 `seed_driver.c` 明確設定題目 d；上游固定在 commit `4f0bf18b094fb15c3634001ea8aed847e8353d1c`。
 
 ## 檔案在哪裡
 
@@ -16,13 +16,17 @@
 | `benchmarks/echols/manifest.json` | 55 個既有 suite 項目的參數、目標、來源及 SHA-256 |
 | `benchmarks/echols/data/` | 雙方共用的 0/1 格式輸入，已保存於 repo |
 | `third_party/cwc-seeded-tabu-search/src/` | 作者原始 C 程式；setup 下載，未修改 |
-| `third_party/cwc-seeded-tabu-search/bin/sbst` | 作者編譯出的執行檔 |
+| `benchmarks/echols/seed_driver.c` / `bin/echols_seed` | 明確傳入 d，呼叫作者原版 direct-seed 搜尋函式 |
 | `src/cwsa.cu` / `bin/cwsa` | 我們的 CUDA 原始碼 / 執行檔 |
 | `bin/cwsa_cpu` | 我們的方法的 CPU 版（`src/cwsa_cpu.cpp`；`make bin/cwsa_cpu`；`cpu_*` 方法使用） |
 | `benchmarks/echols/monitor.py` | 每次 trial 的干擾監測（CPU 時間、外來負載、GPU 取樣） |
 | `benchmarks/echols/merge.py` | 合併不同 job／機器的結果成一張 time-to-solution 比較表 |
 
 以下指令都從 repository 根目錄執行。
+
+未指定 `--manifest` 或 `--suite` 時，預設使用 `data/datasets/old_codes/smaller_codes.json` 的完整 117 組（包含歷史 pilot）。只指定 `--suite smoke`、`--suite known` 等舊 suite 時會使用舊的 `manifest.json`；自訂 manifest 未指定 suite 時則選全部非 smoke 題目。
+
+harness 啟動前會對所選的預設執行檔執行 `make`，包含共用 seed parser 的相依檢查；編譯不計入搜尋預算。自訂執行檔不會被重編。Echols 執行檔必須以 `--capabilities` 回傳 `echols-seed explicit-distance-v1`，不支援時在建立輸出目錄前拒絕執行。
 
 需求為 Linux、Python 3.10+、git、gcc/make；跑我們的 GPU 方法還需要 nvcc、可用的 NVIDIA driver、
 以及相符架構的 GPU。目前 Makefile 編譯 sm_86 / sm_89（3090 / 4090）。Python 不需要額外套件。
@@ -106,7 +110,7 @@ D-core 每 10 秒觸發，2 秒 smoke 僅驗證啟動、搜尋與輸出流程，
 | `known` | 8 | 作者 repo 的**完整**證書，目標多一字；本地有合法證書證明可解 | 主要成功率比較 |
 | `frontier` | 8 | 本地最佳證書，目標再多一字 | 繼續找解；不保證存在 |
 | `recovery` | 6 | 作者證書固定刪掉一字，要求補回 | 校準，可能只要直接補回，不能當主要優勢證據 |
-| `setA` | 28 | 歷史 proposal 的 Set A：我們改進過的 41 格，排除 pilot 4 格、表上 code 非 maximal 的 5 格、M > 3750 的 4 格；從**改進前**的表上紀錄 code 出發，目標 L+1 | 已完成的回溯比較（已知可解、選題偏差） |
+| `setA` | 28 | 歷史 proposal 的 Set A：我們改進過的 41 格，排除 pilot 4 格、表上 code 非 maximal 的 5 格、當時依 M > 3750 門檻排除的 4 格；從**改進前**的表上紀錄 code 出發，目標 L+1 | 已完成的回溯比較（已知可解、選題偏差） |
 | `pilot` | 4 | proposal pilot 的 4 個目標，同樣從改進前的紀錄 code 出發 | 調 `-walks` 用，不與 setA 重疊 |
 
 `known` 的目標為 A(27,8,8)≥776、A(29,8,7)≥352、A(30,8,7)≥405、A(31,8,7)≥476、
@@ -140,7 +144,7 @@ A(33,8,7)≥558、A(31,8,8)≥1353、A(38,8,6)≥304、A(40,8,7)≥1231。
   因此是 **N CPU cores 與 1 GPU + N host CPU cores 的系統比較**，不能把時間比直接稱為同硬體的演算法加速比。
 * 雙方保留各自的初始化演算法：作者完整找 minimal-deficit library，我們使用 GPU minimal-deficit sampling。
   這是在比較完整方法，不是只比較相同初始狀態下的 bit-swap kernel。
-* 原版會從 0/1 seed 自行推算 d；腳本強制 seed 的實際最小距離等於題目 d，避免悄悄解成不同問題。
+* seed 的實際最小距離只需大於等於題目 d。harness 透過 `--distance d` 傳入門檻，由 `seed_driver.c` 設定後呼叫上游原版 `direct_seed_improve`，避免從 seed 推算出更大的 d。自訂 `--echols-bin` 也須支援 `--capabilities`、`--seed`、`--distance`、`--rng-seed`；舊版 `sbst` 不支援此介面。
 * 每個成功結果都檢查大小、長度、重量、互異與所有成對距離，並另外呼叫 `src/verify.py`。
   找到比 target 更多字也算成功。原始結果、統一格式結果與驗證 log 都會保留。
 * 證書驗證在**停止所有 solver、結束監測之後**才做，不會讓其他 worker 多跑或拉長監測時間窗。
@@ -162,11 +166,11 @@ A(33,8,7)≥558、A(31,8,8)≥1353、A(38,8,6)≥304、A(40,8,7)≥1231。
 
 ## 新資料集與現有成績
 
-新的 [old_codes](../../data/datasets/old_codes/README.md) 有 233 組 d=8、10 參數，`dataset.json` 為完整來源清單，`smaller_codes.json` 有 117 組嚴格較小、已知 L+1 可解的起始 code，`same_size_codes.json` 有 116 組未找到較小版的 code。資料庫不等於正式 benchmark；最終範圍需先處理容量、pilot、先前探索及可行性，再凍結選題規則。97 題是目前容量與 pilot 初篩後的候選數，不是已選定的清單。
+新的 [old_codes](../../data/datasets/old_codes/README.md) 有 233 組 d=8、10 參數，`dataset.json` 為完整來源清單，`smaller_codes.json` 有 117 組嚴格較小、已知 L+1 可解的起始 code，`same_size_codes.json` 有 116 組未找到較小版的 code。117 組候選全數保留，包含 4 組歷史 pilot，不再套用舊有的 3750 目標大小門檻。資料庫不等於正式 benchmark；實際容量與先前探索狀態仍需記錄，最終 benchmark 尚未凍結。
 
 本輪預計比較 `gpu_tabu,dcore,pt,pt_dcore,lns`，以 `echols` 作外部參照；CPU port 為補充。LNS 與 D-core 的 profile／enumeration 均計入時限，不能只計 pool 搜尋。LNS 若因資料或容量無法執行，依共同資格規則處理，不把 ERROR 當成方法失敗。
 
-既有 Set A 六個 run 各完成 140 次，詳見 [完整報告](../../docs/benchmark-report-2026-11-26.md)：PT+D-core 98、tabu+D-core 85、GPU tabu 73、PT 69、Echols 42、CPU PT+D-core 51 次成功。這批不包含對應的 LNS 成績，也不包含新 233／117 題資料集的正式比較。
+既有 Set A 六個 run 各完成 140 次：PT+D-core 98、tabu+D-core 85、GPU tabu 73、PT 69、Echols 42、CPU PT+D-core 51 次成功。這批不包含對應的 LNS 成績，也不包含新 233／117 題資料集的正式比較。
 
 保留的舊 suite、raw run 與自動產生的 REPORT.md 是歷史實驗證據，不回寫成新題組；論文中的方法名稱使用上面的映射，CLI 和 trial ID 保持相容。
 
@@ -214,7 +218,7 @@ A(33,8,7)≥558、A(31,8,8)≥1353、A(38,8,6)≥304、A(40,8,7)≥1231。
 
 | 輸出 | 內容 |
 |---|---|
-| `REPORT.md` | 每題、每方法成功數／有效次數、中位數 time-to-solution、interference／unknown 數、缺測、錯誤、PAR-2，需複查 trial 的原因，以及比較是否完整 |
+| `REPORT.md` | 每題、每方法成功數／規劃次數、中位數 time-to-solution、interference／unknown 數、缺測、錯誤、PAR-2，需複查 trial 的原因，以及比較是否完整 |
 | `summary.csv` | 相同彙總，可匯入試算表 |
 | `results.jsonl` | 每次實驗與 CPU attempts 的完整資料 |
 | `provenance.json` | 方法執行順序、參數、CPU affinity、GPU、程式 hash、上游 commit |
@@ -225,7 +229,7 @@ A(33,8,7)≥558、A(31,8,8)≥1353、A(38,8,6)≥304、A(40,8,7)≥1231。
 主要指標是固定時限內的成功率與**中位數 time-to-solution**（TTS；沒解出的 trial 視為無限大，
 解出的不超過一半時顯示為「> 時限」），不比 moves/s。
 PAR-2 使用成功時間；`TIMEOUT` 或 `NOT_FOUND` 計為兩倍時限。
-`ERROR`、`INVALID`、`UNAVAILABLE` 分開列出並排除計分，不能把缺測方法當成輸家。
+成功率以全部規劃 trial 為分母，包含 pending、`ERROR`、`INVALID`、`UNAVAILABLE`；這些狀態分開列出且不視為演算法超時。不完整組別不提供 TTS／PAR-2，也不能據此排名。`valid_success_rate` 僅作診斷；合併報表採相同規則。
 統計推論應以 target 為單位處理多個 seeds；這套報表不自動宣稱顯著勝出。
 
 重新產生報表：

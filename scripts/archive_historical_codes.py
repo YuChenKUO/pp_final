@@ -218,7 +218,7 @@ def build(out):
             known_feasible=True if name in pinned else None,
             historical_selection=entry.get("set"),
             raw=None,
-            echols_distance_compatible=minimum == d,
+            echols_distance_compatible=minimum >= d,
         )
         bound = re.search(r"upper bound\s*=\s*(\d+)", raw.decode() if raw is not None else "")
         if bound:
