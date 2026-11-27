@@ -1,0 +1,116 @@
+# cwcode 實驗紀錄（branch `algo-opt-bounds`）
+
+這個 branch 的目標是改進演算法並找新的下界，不限方法。每次嘗試的完整輸出存在 `logs/attempts/`，
+摘要存在 `logs/attempts.tsv`（欄位見 `scripts/attempt_parse.py`）。這兩個目錄都不進 git。
+
+## binary 版本
+
+每改一次方法就複製一份 binary，每次嘗試的 `#META` 都記有 binary 名稱、sha1 和 commit。
+
+| binary | sha1 | 原始碼 | 內容 |
+|---|---|---|---|
+| `bin/cwsa_base` | 9c48a684e3 | 2ae8644 | branch 起點 |
+| `bin/cwsa_v2` | 9808d2a0c7 | 877b3f4 前的工作目錄 | 加 `-elite`（還帶著後來刪掉的 `-drop`） |
+| `bin/cwsa_v3` | 840f16d7ff | 877b3f4 | `-elite`，不含 `-drop` |
+| `bin/cwsa_v4` | eba91a6090 | 92efbd6 | PT 不配置 tabu 陣列 |
+| `bin/cwsa_v5` | 1452f89b62 | def1e99 | LNS 在 repair 中途時間到也印出計數 |
+| `bin/cwsa_v6` | 5338cc264d | 1e16083 | `-complete`（跨路線 D-core 的補完） |
+
+## 11-27 18:45：最新的 Brouwer 表
+
+- 抓了 11-27 的表（`data/table/andw_20261127.html`，解析成 `data/seeds/live/table.tsv`），
+  以及 d=6、8、10、12、14、16 所有的紀錄 code（`data/seeds/live/`，不進 git）。
+- 我們先前的紀錄幾乎都已經被收錄（來源標 Hu）；也有人超過我們，例如 A(57,10,8) 2864（Wu）、
+  A(62,10,8) 3741（Wu）、A(34,8,7) 607。
+- 試跑：從 Wu 的 A(57,10,8)=2864 出發，PT+D-core 5.4 秒就找到 2865。最近投稿的紀錄很「軟」。
+
+## 自適應推進 driver（`scripts/auto_push.py`）
+
+- 所有格子放進優先佇列：最近投稿者的紀錄、上下界差距大的格子優先。成功就立刻再推 M+2；失敗就換方法，
+  每失敗 len(方法數) 次，時間片加倍（60 秒起跳，最多 960 秒）。
+- 方法：PT+D-core、LNS（K=6，profile 太大時改 K=4）、tabu+D-core、xline（見下）。
+- 每個 code 都先用 `verify.py` 驗證，並檢查 header 的 M 等於檔名的 M，通過才算成功。
+- 18:58 起在 GPU 3、0 上跑，19:13 起加入 GPU 1。第一小時的成功多半來自「軟」紀錄：
+  A(27,8,12) 3374 → 3385（Di，11-26 才投稿）、A(52,10,8) 1579 → 1583、A(42,8,8) 5350 → 5390。
+
+## 負面結果
+
+- **`-drop R`**（每條 walk 從紀錄裡拿掉某個隨機字附近的 R 個字再 greedy 補回）：A/B 測試，每格 90 秒，
+  PT+D-core。A(28,8,9)：bestEver 1（不 drop）、20（R=8）、65（R=24）；A(40,8,7)：1 對 12（R=8）。
+  補洞後起點太差，已從原始碼刪除。
+- **循環／準循環不變 code**（`src/orbit_search.cpp`，規定自同構群，搜尋軌道代表元）：每組 40～60 秒。
+  A(40,8,7)：Z40 800、Z39+1 819、Z20×2 800（紀錄 1231）。A(29,12,13)：Z29 116、Z28+1 98、
+  Z14×2 98、Z7×4 91（紀錄 153）。A(29,12,14)：Z29 116（紀錄 174）。差距太大，停止。
+- **shortening 推鄰格**（`scripts/neighbors.py`）：用我們的 code 和表上所有 code，對每個座標取 0／1
+  並取補碼，都沒有超過表上的值。
+
+## elite hand-off（`cwsa -elite FILE`）
+
+- PT／tabu 失敗時，最好的 walk 通常只差一對衝突。拿掉衝突最多的字直到合法，得到一份和紀錄一樣大、
+  但結構不同的 code，下一次 LNS 就從它出發。
+- 推進 driver 前段（19:13～19:40）：LNS 從 elite 3/7 成功，從紀錄 4/13。之後（19:42～20:30）
+  elite 1/18，紀錄 5/59，看不出差異。成對的受控比較（`benchmarks/elite_pair`）排在排程實驗之後跑。
+
+## Thompson sampling 選方法（19:42 起）
+
+- 每一類 (d, w) 記錄各方法的勝場和嘗試次數，失敗後從 Beta(1+勝, 1+敗) 抽樣選下一個方法，剛失敗的方法
+  抽樣值乘 0.5，讓卡住的格子仍會輪替。19:42 時的 log：d=8、w=8 的 tabu 31/33、PT 29/43，
+  所以這一類幾乎都改選 tabu；d=10、w=8 以 PT 為主。
+
+## 記憶體：PT 不再配置 tabu 陣列（v4）
+
+- d=6 加進 driver 後，大 M 的格子沒有任何輸出。重跑 A(28,6,9) M=11389 得到
+  `CUDA out of memory at src/cwsa.cu:1982`：tabu 陣列是 walks×M×n 個 int（這裡 2.6 GB），
+  但 PT 的 kernel 從不讀它，只有 `blockRestart` 會清 0。改成只有 `-tabu` 才配置。
+  A(29,8,7) 512 walks、40000 步的 `-check` hash 前後相同（5bc7fe78d2df99ea）。
+- driver 在大 M 時減少 tabu 的 walk 數，讓 tabu 陣列維持在 3 GB 左右，並記錄 CUDA 錯誤。
+- d=6 的 21:25～22:37：GPU 0 上 65 次嘗試，0 次成功。
+
+## 記錄格式（21:33 起）
+
+- 每次嘗試存一個檔 `logs/attempts/<時間>_<格子>_<M>_<方法>.txt`：第一行 `#META {json}`，內容有格子、
+  起點和目標 M、方法、起點來源（table／ours／elite／xline）、時間片、實際耗時、cwsa 的 seed、binary
+  sha1、commit、GPU 編號，以及開始和結束時 GPU 的使用率和別人的程序數、Thompson 的各方法機率
+  （2000 次抽樣）、這一類的勝場和嘗試次數；之後是完整的 cwsa 輸出。
+- `scripts/attempt_parse.py` 解析出成功的元件（walk、dcore-gpu、dcore-host、dcore-mwis、
+  dcore-backbone、lns-k-for-k+1、xline-*）、D-core 每一輪的 backbone/need/pool/clique/exact 或 budget、
+  LNS 的計數、bestEver 和 CUDA 錯誤。`tests/test_attempt_parse.py` 用 cwsa 的實際字串格式測試。
+- 21:30 起 GPU 3 上有另一位使用者的 vLLM（20:17 起），GPU 0、1 上也常有別人的程序，`gpu_others0/1` 欄位有記。
+
+## 受控實驗（只跑這兩個，結果先存著）
+
+- `benchmarks/push_policy`：Thompson 和固定輪替，同樣 40 格（規則選出：d=8、10，M ≤ 4000，紀錄來自
+  Di/Wu/Hu/Sma/Ol/Bo，用固定種子抽 40 格）、同一個 binary（v4）、同樣從表上紀錄出發、同時跑 1.5 小時，
+  rep2 交換 GPU。
+  - rep1（Thompson GPU 1，輪替 GPU 3）：Thompson 114 次 31 勝、增加 31；輪替 104 次 21 勝、增加 21。
+    但被別人占用的比例不同：Thompson 0.22，輪替 0.56。
+  - rep2（交換 GPU）進行到 0.49 GPU 小時時：Thompson 26 勝、輪替 20 勝，兩邊都沒被占用。
+- `benchmarks/elite_pair`：同一格、同 seed、同時間，LNS 從 elite 和從紀錄出發的成對比較（3 個 seed）。
+  排在 rep2 之後，在 GPU 1、3 上跑。
+
+## 獨立路線（lineage）
+
+- 受控實驗從表上紀錄重新出發，有 6 格比主線推得更遠，例如 A(52,10,8) 1583 → 1585、
+  A(51,10,8) 1377 → 1379。主線一直從自己最新的 code 往上推，容易卡在同一條路線上。
+- `scripts/merge_found.py` 把其他目錄裡更大的 code 驗證後合併進 `results/found`。
+- 22:40～00:20 GPU 0 跑了一條從表上紀錄出發的獨立路線 L2（`results/lineages/L2`，不進 git）。
+
+## 跨路線 D-core（xline，`cwsa -complete`，v6）
+
+- 想法來自 CMSA：多條路線各自最好的 code，取至少 90% 的路線都有的字當 backbone，把路線之間有爭議的
+  區域整個釋放，再直接補完。
+- 門檻：用過半數時，A(52,10,8) 的 backbone 是 1579 字，等於共同祖先（表上紀錄）；取 0.9（4 條路線即交集）
+  只剩 1501 字。
+- 原本的 greedy 補法（cwsa `-init` 用 128 個候選字補）補 87 個字，30 秒後 cost 還停在 131。
+- `-complete`：GPU 列出所有和 backbone 相容的字（pool），pool ≤ 2000 用 GPU pool heuristic 再加 host 的
+  精確 clique，更大的 pool 用 MIS 局部搜尋。A(52,10,8)：backbone 1501、need 87、pool 8749，
+  MIS 31.6 秒補完，**1588**（主線原本 1587）。
+- driver 的 `xline` 方法：路線少於 3 條就退回 PT。同時發現 driver 原本都沒傳 `-seed`，
+  所以每次都用 cwsa 預設的 seed 1，重複的嘗試會重播同一條軌跡；現在每次都抽新的 seed，記在 `rseed`。
+- 00:24 起主 driver 在 GPU 0 用 v6 跑，方法包含 xline。
+
+## 目前的紀錄（對照 11-27 的表，`python3 -I src/status.py data/table/andw_20261127.html`）
+
+00:25 時有 27 格超過表上的值，例如：A(42,8,8) 5350 → 5390、A(28,10,14) 817 → 828、
+A(27,8,12) 3374 → 3385、A(43,8,8) 6421 → 6432、A(44,8,8) 7738 → 7749、A(52,10,8) 1579 → 1588、
+A(51,10,8) 1376 → 1382、A(47,8,8) 10672 → 10680、A(57,10,8) 2864 → 2871、A(55,10,8) 2424 → 2430。
