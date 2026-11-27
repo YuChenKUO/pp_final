@@ -22,6 +22,7 @@ import argparse
 import heapq
 import json
 import os
+import random
 import re
 import subprocess
 import sys
@@ -93,9 +94,37 @@ class Scheduler:
         self.state = state
         self.base, self.max_slice, self.deadline = base, max_slice, deadline
         self.busy = set()
+        # per (d, w) class: method -> [wins, tries], from earlier attempts in the log
+        self.cls = {}
+        if LOG.exists():
+            for line in LOG.read_text().splitlines():
+                f = line.split("\t")
+                m = re.match(r"A\(\d+,(\d+),(\d+)\)", f[2]) if len(f) > 7 else None
+                if m:
+                    self.record((int(m[1]), int(m[2])), f[4].split("(")[0], f[7] == "WIN")
         for e in entries.values():
             s = state.setdefault(e["id"], {"fails": 0, "method": 0, "wins": 0})
+            if s["fails"] == 0 and s["wins"] == 0:
+                s["method"] = self.pick(e, None)
             heapq.heappush(self.heap, (self.score(e, s), e["id"]))
+
+    def record(self, c, m, won):
+        st = self.cls.setdefault(c, {x: [0, 0] for x in METHODS})
+        if m in st:
+            st[m][0] += won
+            st[m][1] += 1
+
+    def pick(self, e, failed):
+        """Thompson sampling over methods with the entry's (d, w) class statistics (DABS-style
+        adaptive selection). The method that just failed is damped, so stuck entries still alternate."""
+        st = self.cls.get((e["key"][1], e["key"][2]), {})
+        best, bm = -1.0, 0
+        for i, m in enumerate(METHODS):
+            wn, tr = st.get(m, [0, 0])
+            x = random.betavariate(1 + wn, 1 + tr - wn) * (0.5 if m == failed else 1.0)
+            if x > best:
+                best, bm = x, i
+        return bm
 
     @staticmethod
     def score(e, s):
@@ -111,15 +140,18 @@ class Scheduler:
                     return eid
             return None
 
-    def done(self, eid, won):
+    def done(self, eid, won, m=None):
         with self.lock:
             s = self.state[eid]
+            e = self.entries[eid]
+            if m:
+                self.record((e["key"][1], e["key"][2]), m, won)
             if won:
                 s["wins"] += 1
                 s["fails"] = max(0, s["fails"] - 1)
             else:
                 s["fails"] += 1
-                s["method"] = (s["method"] + 1) % len(METHODS)
+                s["method"] = self.pick(e, m) if m else (s["method"] + 1) % len(METHODS)
             self.busy.discard(eid)
             if self.slice(s) <= self.max_slice:
                 heapq.heappush(self.heap, (self.score(self.entries[eid], s), eid))
@@ -201,7 +233,7 @@ def worker(gpu, sched, entries):
                 f"{time.strftime('%m-%d %H:%M:%S')}\tgpu{gpu}\tA({n},{d},{w})\t{M}->{M + 1}\t{tag}\t{secs}s"
                 f"\t{el:.0f}s\t{'WIN' if won else 'fail'}\t{info}\n"
             )
-        sched.done(eid, won)
+        sched.done(eid, won, m)
 
 
 RECENT = {"Hu": 0, "Wu": 0, "Di": 0, "Sma": 1, "Ol": 1, "Pl": 1, "Bo": 2}
