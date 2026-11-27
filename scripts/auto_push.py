@@ -55,7 +55,7 @@ def method_args(m, n, d, w, M, seed, secs, out, K=6, elite=None):
             "-init",
             seed,
             "-walks",
-            "2048",
+            str(walks_for(m, n, M)),
             "-iters",
             "1e9",
             "-restart",
@@ -67,6 +67,13 @@ def method_args(m, n, d, w, M, seed, secs, out, K=6, elite=None):
         ]
         + (["-elite", elite] if elite else [])
     )
+
+
+def walks_for(m, n, M):
+    """2048 walks, fewer for tabu at large M: its tabu memory is walks*M*n ints (keep it near 3 GB)."""
+    if m != "tabu":
+        return 2048
+    return max(256, min(2048, int(3e9 / (4 * M * n)) // 32 * 32))
 
 
 def best_found(key):
@@ -226,7 +233,9 @@ def worker(gpu, sched, entries):
         if out.exists() and not won:
             out.rename(out.with_name(out.name + ".bad"))
         info = " ".join(
-            ln.strip() for ln in txt.splitlines() if re.search(r"RESULT|lns:|overflow|BUG|elite:", ln)
+            ln.strip()
+            for ln in txt.splitlines()
+            if re.search(r"RESULT|lns:|overflow|BUG|elite:|CUDA|too large", ln)
         )[:300]
         with sched.lock, open(LOG, "a") as f:
             f.write(

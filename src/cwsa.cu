@@ -598,7 +598,8 @@ __device__ void blockRestart(const Params& p, const Walks& st, uint64_t* w, int*
         c[j] = cj;
         local += cj;
     }
-    for (int j = threadIdx.x; j < p.M * p.n; j += blockDim.x) tb[j] = 0;
+    if (tb)  // nullptr for -pt, which has no tabu memory
+        for (int j = threadIdx.x; j < p.M * p.n; j += blockDim.x) tb[j] = 0;
     if (om)
         for (int j = threadIdx.x; j < p.M; j += blockDim.x) om[j] = 1;
     atomicAdd(&sum, local);
@@ -614,8 +615,8 @@ __global__ void tabuInit(Params p, Walks st, uint64_t seed) {
     if (threadIdx.x == 0) s = seedFor(seed, walk);
     __syncthreads();
     blockRestart(p, st, st.W + (size_t)walk * p.M, st.C + (size_t)walk * p.M,
-                 st.tabu + (size_t)walk * p.M * p.n, st.omega ? st.omega + (size_t)walk * p.M : nullptr, s,
-                 &cur);
+                 st.tabu ? st.tabu + (size_t)walk * p.M * p.n : nullptr,
+                 st.omega ? st.omega + (size_t)walk * p.M : nullptr, s, &cur);
     if (threadIdx.x == 0) {
         st.rng[walk] = s;
         st.cost[walk] = st.best[walk] = cur;
@@ -636,8 +637,8 @@ __global__ void reseedKernel(Params p, Walks st, const int* mask) {
     if (threadIdx.x == 0) s = st.rng[walk];
     __syncthreads();
     blockRestart(p, st, st.W + (size_t)walk * p.M, st.C + (size_t)walk * p.M,
-                 st.tabu + (size_t)walk * p.M * p.n, st.omega ? st.omega + (size_t)walk * p.M : nullptr, s,
-                 &cur);
+                 st.tabu ? st.tabu + (size_t)walk * p.M * p.n : nullptr,
+                 st.omega ? st.omega + (size_t)walk * p.M : nullptr, s, &cur);
     if (threadIdx.x == 0) {
         st.rng[walk] = s;
         st.cost[walk] = st.best[walk] = cur;
@@ -1980,7 +1981,8 @@ int main(int argc, char** argv) {
                 CK(cudaMalloc(&st.gNearI, sizeof(unsigned short) * walks * 2 * p.M));
                 CK(cudaMalloc(&st.gNearD, walks * 2 * p.M));
             }
-            CK(cudaMalloc(&st.tabu, sizeof(int) * walks * p.M * p.n));
+            // tabu memory is walks*M*n ints (GBs at large M); PT never reads it
+            if (tabu) CK(cudaMalloc(&st.tabu, sizeof(int) * walks * p.M * p.n));
             CK(cudaMalloc(&st.best, sizeof(int) * walks));
             CK(cudaMalloc(&st.lastImp, sizeof(long long) * walks));
             if (weight) CK(cudaMalloc(&st.omega, sizeof(int) * walks * p.M));
