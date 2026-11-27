@@ -389,6 +389,9 @@ def worker(gpu, sched, entries):
         }
         with sched.lock:
             new = not TSV.exists()
+            if not new and TSV.open().readline().rstrip("\n").split("\t") != list(TSV_COLS):
+                TSV.rename(TSV.with_suffix(f".{time.strftime('%m%d-%H%M%S')}.tsv"))  # columns changed
+                new = True
             with open(TSV, "a") as fp:
                 if new:
                     fp.write("\t".join(TSV_COLS) + "\n")
