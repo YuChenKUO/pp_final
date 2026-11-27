@@ -1790,7 +1790,7 @@ int main(int argc, char** argv) {
                 auto deadline = t0 + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
                                          std::chrono::duration<double>(std::min(limit, 1e9)));
                 ColorClique cq(pool, p.d, kLnsBudget, deadline);  // the D-core completion solver
-                if (expired()) return timeout();
+                if (expired()) break;            // deadline inside a repair: still report the counters below
                 if (cq.budget < 0) budgetHit++;  // best is then only a lower bound, not a proof
                 const std::vector<int>& best = cq.best;
                 gainHist[std::min(3, std::max(0, (int)best.size() - (int)R.size() + 1))]++;
