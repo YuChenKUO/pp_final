@@ -63,3 +63,13 @@ def test_failure_and_cuda():
         "histogram: <0:1 =0:2\nRESULT found=0 best=1231\n"
     )
     assert (r["lns_iters"], r["lns_skipped"], r["lns_budget_hit"]) == ("100", "3", "2")
+
+
+def test_complete():
+    r = parse(
+        "complete: backbone 1501, need 87, pool 8749, 0.65s\n"
+        "complete: mwis 87 of 87 after 441400 ILS iterations (graph build 0.34s)\n"
+        "complete: backbone 1501 + 87 pool words  -> CODE COMPLETED by mwis\n"
+        "RESULT found=1 best=0 secs=31.59\n"
+    )
+    assert (r["result"], r["component"], r["complete"]) == ("WIN", "xline-mwis", "1501/87/8749")

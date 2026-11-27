@@ -24,7 +24,8 @@
 //            MIS iterated local search on a host thread for up to secs, instead of only reseeding
 //   hand-off: [-elite FILE] on failure, write the largest legal subcode (>= M-1 words) of the best
 //            walk snapshots, e.g. as a new starting code for -lns
-//   no walks: [-scan] [-exchange] [-lns K]
+//   no walks: [-complete (with -init backbone: pool enumeration + clique/MIS completion to M)] [-scan]
+//   [-exchange] [-lns K]
 // Last line: RESULT found=0|1 best=<final cost> bestEver=<lowest cost reached> moves=<per walk> secs=<s>
 // SIGTERM (the benchmark deadline) stops the search early; RESULT is still printed.
 #include <algorithm>
@@ -1561,6 +1562,7 @@ int main(int argc, char** argv) {
     double limit = 1e30;
     int keep = 1 << 30;
     const char* eliteOut = nullptr;  // -elite FILE: see the end of the GPU search
+    bool complete = false;           // -complete: see "if (complete)" below
     for (int a = 5; a < argc; a++) {
         const char* valued[] = {"-walks",   "-iters",   "-T0",      "-T1",      "-seed", "-dcore",
                                 "-dtheta",  "-dgpu",    "-ptk",     "-ptb",     "-tb",   "-mwis",
@@ -1635,6 +1637,8 @@ int main(int argc, char** argv) {
             init = argv[++a];
         else if (!strcmp(argv[a], "-time"))
             limit = atof(argv[++a]);
+        else if (!strcmp(argv[a], "-complete"))
+            complete = true;
         else if (!strcmp(argv[a], "-elite"))
             eliteOut = argv[++a];
         else if (!strcmp(argv[a], "-keep"))
@@ -1667,6 +1671,80 @@ int main(int argc, char** argv) {
     auto secs = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); };
     std::vector<uint64_t> code;
 
+    if (complete) {
+        // -complete: complete the -init code (a backbone, e.g. the words most lineages agree on) to M
+        // words directly: enumerate the pool of words compatible with all of it on the GPU, then pick
+        // M - |B| pairwise compatible pool words (GPU pool heuristic, then exact clique on the host for
+        // pools <= 2000; MIS local search for larger pools). Prints which part completed the code.
+        if (!init) {
+            fprintf(stderr, "-complete needs -init backbone\n");
+            return 2;
+        }
+        std::vector<uint64_t> B = readCode(init, p);
+        if (B.empty() || !verify(Params{p.n, p.d, p.w, (int)B.size(), 0, 0, 0}, B)) {
+            fprintf(stderr, "-complete: backbone missing or not a legal code\n");
+            return 2;
+        }
+        int need = p.M - (int)B.size();
+        std::vector<uint64_t> pool;
+        bool enumOk = need <= 0 || gpuFreeWords(p, B, 1u << 22, pool);
+        printf("complete: backbone %zu, need %d, pool %zu%s, %.2fs\n", B.size(), need, pool.size(),
+               enumOk ? "" : " (overflow)", secs());
+        fflush(stdout);
+        std::vector<int> sel;
+        const char* how = nullptr;
+        int got = 0;
+        auto deadline = t0 + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                                 std::chrono::duration<double>(std::min(limit, 1e9)));
+        if (need <= 0) {
+            how = "backbone";
+        } else if (enumOk && pool.size() <= 2000) {
+            int gbest = -1;
+            if (gpuPoolClique(pool, p.d, need, std::max(1.0, std::min(limit / 2, limit - secs())), 512, seed,
+                              sel, gbest)) {
+                how = "gpu";
+                got = need;
+            } else {
+                ColorClique cq(pool, p.d, 100000000, deadline);
+                got = (int)cq.best.size();
+                printf("complete: GPU pool search best cost %d; exact clique %d of %d (%s)\n", gbest, got,
+                       need, cq.budget >= 0 && !cq.expired() ? "exact" : "budget hit, lower bound");
+                if (got >= need) {
+                    sel.assign(cq.best.begin(), cq.best.begin() + need);
+                    how = "clique";
+                }
+            }
+        } else if (enumOk && (int)pool.size() <= mwisCap) {
+            MisResult m = misILS(pool, p.d, need, std::max(0.0, limit - secs()), seed, 200000000);
+            got = (int)m.best.size();
+            printf("complete: mwis %d of %d after %lld ILS iterations (graph build %.2fs)\n", got, need,
+                   m.iters, m.buildSecs);
+            if (got >= need) {
+                sel.assign(m.best.begin(), m.best.begin() + need);
+                how = "mwis";
+            }
+        } else {
+            printf("complete: pool too large (cap %d)\n", mwisCap);
+        }
+        if (!how) {
+            printf("RESULT found=0 best=%d secs=%.2f\n", need - got, secs());
+            return 1;
+        }
+        code = B;
+        for (int i : sel) code.push_back(pool[i]);
+        code.resize(std::min(code.size(), (size_t)p.M));
+        if (!verify(p, code)) {
+            printf("BUG: completed code fails verification\n");
+            return 3;
+        }
+        writeCode(out, p, code);
+        printf(
+            "complete: backbone %zu + %d pool words  -> CODE COMPLETED by %s\nRESULT found=1 best=0 "
+            "secs=%.2f\n",
+            B.size(), (int)sel.size(), how, secs());
+        printf("verified, written to %s\n", out);
+        return 0;
+    }
     if (scan) {  // extend the -init code with every word it can take for free (M argument is ignored)
         if (!init) {
             fprintf(stderr, "-scan needs -init file\n");

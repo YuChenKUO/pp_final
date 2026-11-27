@@ -17,6 +17,8 @@ Fields:
     dcore-host     D-core exact clique (MCQ) on the host completed it
     dcore-mwis     D-core MIS local search on the host completed it
     lns-K-for-K+1  LNS exact exchange
+    xline-gpu / xline-clique / xline-mwis / xline-backbone  cwsa -complete on a cross-lineage backbone
+- complete: "backbone/need/pool" of a -complete run
 - best, best_ever: final / lowest cost (search methods)
 - dcore_rounds, dcore_dead, dcore_completed and per-round "backbone/need/pool/clique/kind" (kind = exact,
   budget, mwis, gpu, too-large), last 8 rounds
@@ -45,6 +47,8 @@ LNS_WIN = re.compile(r"lns: (\d+)-for-(\d+) exchange after (\d+) iterations")
 LNS_END = re.compile(
     r"lns: (\d+) iterations in [\d.]+s \((\d+) pools > \d+ skipped, (\d+) hit the node budget\)"
 )
+COMPLETE_POOL = re.compile(r"complete: backbone (\d+), need (-?\d+), pool (\d+)")
+COMPLETE_WIN = re.compile(r"-> CODE COMPLETED by (\w+)")
 PROFILE = re.compile(r"profile: \d+ words in [\d.]+s, by #conflicts:(.*)")
 
 
@@ -63,6 +67,7 @@ def parse(text):
         "lns_skipped": "",
         "lns_budget_hit": "",
         "profile": "",
+        "complete": "",
         "cuda_error": int("CUDA " in text and " at " in text),
         "timeout": int("TIMEOUT" in text),
         "too_large": int("too large for the shared-memory" in text),
@@ -106,6 +111,14 @@ def parse(text):
         if m:
             r["lns_iters"], r["lns_skipped"], r["lns_budget_hit"] = m[1], m[2], m[3]
             continue
+        m = COMPLETE_POOL.search(ln)
+        if m:
+            r["complete"] = f"{m[1]}/{m[2]}/{m[3]}"
+            continue
+        m = COMPLETE_WIN.search(ln)
+        if m:
+            r["component"] = f"xline-{m[1]}"
+            continue
         m = PROFILE.search(ln)
         if m:
             r["profile"] = m[1].strip()
@@ -134,6 +147,7 @@ FIELDS = [
     "lns_skipped",
     "lns_budget_hit",
     "profile",
+    "complete",
     "cuda_error",
     "timeout",
     "too_large",

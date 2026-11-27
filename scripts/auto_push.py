@@ -42,25 +42,67 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from attempt_parse import FIELDS, parse  # noqa: E402
+from codes import read_code, write_code  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-METHODS = ["pt", "lns", "tabu"]
+METHODS = ["pt", "lns", "tabu", "xline"]
 BIN = os.environ.get("BIN", str(ROOT / "bin/cwsa"))
 LEGACY_LOG = ROOT / "logs/auto_push.tsv"  # first runs (2026-11-27 18:58-21:25), class statistics only
 # set in main()
 FOUND = LOGDIR = ELITE = ATTEMPTS = TSV = STATE = CLASSES = None
 USE_ELITE = True
 RUN_INFO = {}
+# found dirs of independent lineages, for the cross-lineage backbone (method "xline")
+LINEAGE_GLOBS = ["results/found", "results/lineages/*", "benchmarks/push_policy/results/rep*/*/found"]
 
 
-def method_args(m, n, d, w, M, seed, secs, out, K=6, elite=None):
+def xline_backbone(key, M, out):
+    """Cross-lineage D-core (CMSA-style merge): take the best code of each lineage for this entry
+    (size >= M - slack, cwsa files only, duplicates dropped); words in at least 90% of them (>= 2) form
+    the backbone, ordered by frequency and kept pairwise at distance >= d. Returns (path, info) or None
+    when fewer than 3 distinct codes exist."""
+    n, d, w = key
+    slack = max(2, M // 100)
+    codes, srcs = [], []
+    for g in LINEAGE_GLOBS:
+        for dirp in sorted(ROOT.glob(g)):
+            best = None
+            for f in dirp.glob(f"a{n}.{d}.{w}.*"):
+                m = re.fullmatch(rf"a{n}\.{d}\.{w}\.(\d+)", f.name)
+                if m and int(m[1]) >= M - slack and (best is None or int(m[1]) > best[0]):
+                    best = (int(m[1]), f)
+            if best and best[1].read_text().startswith("# n="):
+                c = frozenset(read_code(best[1], n, w))
+                if c not in codes:
+                    codes.append(c)
+                    srcs.append(f"{best[1].parent.relative_to(ROOT)}:{best[0]}")
+    if len(codes) < 3:
+        return None
+    freq = {}
+    for c in codes:
+        for x in c:
+            freq[x] = freq.get(x, 0) + 1
+    theta = max(2, -(-9 * len(codes) // 10))  # ceil(0.9 k), as cwsa -dtheta: free the contested region
+    cand = sorted((x for x, c in freq.items() if c >= theta), key=lambda x: (-freq[x], x))
+    B = []
+    for x in cand:  # words of one legal code never conflict; words of different codes may
+        if len(cand) > 4000 or all(bin(x ^ y).count("1") >= d for y in B):
+            B.append(x)
+    write_code(out, n, d, w, B)
+    return out, {"codes": len(codes), "theta": theta, "backbone": len(B), "sources": srcs}
+
+
+def method_args(m, n, d, w, M, seed, secs, out, K=6, elite=None, rseed=1):
     base = [BIN, str(n), str(d), str(w)]
+    tail = ["-seed", str(rseed)]  # a fresh seed per attempt: repeated attempts must not replay
     if m == "lns":
-        return base + ["2", "-lns", str(K), "-time", str(secs), "-init", seed, "-o", out]
-    eng = ["-pt", "0.3", "3.0"] if m == "pt" else ["-tabu"]
+        return base + ["2", "-lns", str(K), "-time", str(secs), "-init", seed, "-o", out] + tail
+    if m == "xline":  # complete the cross-lineage backbone directly (pool + clique/MIS)
+        return base + [str(M), "-complete", "-init", seed, "-time", str(secs), "-o", out] + tail
+    eng = ["-tabu"] if m == "tabu" else ["-pt", "0.3", "3.0"]  # xline: PT+D-core from a backbone
     args = [str(M), *eng, "-dcore", "10", "-init", seed, "-walks", str(walks_for(m, n, M))]
     args += ["-iters", "1e9", "-restart", "20000", "-time", str(secs), "-o", out]
-    return base + args + (["-elite", elite] if elite else [])
+    return base + args + (["-elite", elite] if elite else []) + tail
 
 
 def walks_for(m, n, M):
@@ -228,7 +270,11 @@ class Scheduler:
 
 
 TSV_META = ["time", "gpu", "bin", "n", "d", "w", "from", "to", "method", "seed_src", "slice", "elapsed"]
-TSV_COLS = TSV_META + ["gpu_util0", "gpu_others0", "gpu_others1", "probs", "file"] + FIELDS
+TSV_COLS = (
+    TSV_META
+    + ["gpu_util0", "gpu_others0", "gpu_others1", "probs", "xline_codes", "xline_backbone", "file"]
+    + FIELDS
+)
 
 
 def worker(gpu, sched, entries):
@@ -254,7 +300,17 @@ def worker(gpu, sched, entries):
         elite = ELITE / f"a{n}.{d}.{w}.{M}"
         if m == "lns" and USE_ELITE and elite.exists() and verify(elite) and header_size(elite) == M:
             seed, src = str(elite), "elite"  # repair the near-code a failed walk left behind
+        xinfo = None
+        if m == "xline":
+            (LOGDIR / "xline").mkdir(exist_ok=True)
+            got = xline_backbone(e["key"], M, LOGDIR / "xline" / f"a{n}.{d}.{w}.{M}.bb")
+            if got:
+                seed, xinfo = str(got[0]), got[1]
+                src = "xline"
+            else:
+                m = "pt"  # fewer than 3 lineages: plain PT+D-core, counted as pt
         stamp = time.strftime("%m%d-%H%M%S")
+        rseed = random.randrange(1, 2**31)
         meta = {
             "time": time.strftime("%Y-%m-%d %H:%M:%S"),
             "gpu": gpu,
@@ -270,18 +326,30 @@ def worker(gpu, sched, entries):
             "seed_src": src,
             "seed": seed,
             "slice": secs,
+            "rseed": rseed,
             "walks": walks_for(m, n, M + 1) if m != "lns" else "",
             "entry_fails": s["fails"],
             "entry_wins": s["wins"],
             "probs": s.get("probs", {}),
             "class_stats": sched.cls.get((d, w), {}),
             "gpu_load_start": gpu_load(gpu),
+            "xline": xinfo or {},
         }
         t0 = time.time()
         txt = ""
         for K in (6, 4) if m == "lns" else (0,):
             args = method_args(
-                m, n, d, w, M + 1, seed, secs, str(out), K, str(elite) if USE_ELITE and m != "lns" else None
+                m,
+                n,
+                d,
+                w,
+                M + 1,
+                seed,
+                secs,
+                str(out),
+                K,
+                str(elite) if USE_ELITE and m not in ("lns", "xline") else None,
+                rseed,
             )
             txt += "$ " + " ".join(args) + "\n"
             try:
@@ -301,7 +369,7 @@ def worker(gpu, sched, entries):
             out.rename(out.with_name(out.name + ".bad"))
         r = parse(txt)
         r["result"] = "WIN" if won else "fail"  # the driver's own verification decides
-        f = ATTEMPTS / f"{stamp}_{n}.{d}.{w}_{M + 1}_{m}{'-elite' if src == 'elite' else ''}.txt"
+        f = ATTEMPTS / f"{stamp}_{n}.{d}.{w}_{M + 1}_{m}{'-' + src if src in ('elite', 'xline') else ''}.txt"
         f.write_text("#META " + json.dumps(meta) + "\n" + txt)
         row = {
             **meta,
@@ -310,6 +378,8 @@ def worker(gpu, sched, entries):
             "gpu_others0": meta["gpu_load_start"].get("others", ""),
             "gpu_others1": meta["gpu_load_end"].get("others", ""),
             "probs": ",".join(f"{k}:{v}" for k, v in meta["probs"].items()),
+            "xline_codes": meta["xline"].get("codes", ""),
+            "xline_backbone": meta["xline"].get("backbone", ""),
             "file": f.name,
         }
         with sched.lock:
