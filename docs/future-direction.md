@@ -1,5 +1,8 @@
 # Future Direction: Painless-Style Sharing
 
+> Deferred research branch. The current [scope](research-scope.md) evaluates consensus completion with tabu/PT and the LNS comparator. The ideas below are not requirements for this paper, are not implemented by this documentation update, and should be versioned and evaluated separately.
+
+
 Do this only after the formal evaluation in [the proposal](proposal.md) has run on the current method. Add it as a new version with its own ablations, so the existing results stay valid.
 
 ## Idea
@@ -12,9 +15,9 @@ Our search already has the first two parts:
 |---|---|
 | Sequential engines | GPU walks (tabu / PT), plus MCQ on the host |
 | Portfolio | Many walks with different temperatures and seeds |
-| Clause sharing | Partial: the D-core consensus every 10 s [3], and PT temperature swaps |
+| Information exchange | D-core consensus every 10 s and PT temperature-label exchanges; neither is learned-clause sharing |
 
-What is missing is a real sharing layer. This would change the paper's story from "CHILS on a GPU" to a sharing framework for heuristic plus exact search.
+A future extension could add an explicit sharing layer. It would be a separate study; the current paper remains about cross-walk consensus and local completion on an implicit compatibility graph.
 
 ## Steps, most valuable first
 
@@ -30,7 +33,7 @@ Each ablation turns off one piece (no nogoods, no groups, no flow cap) and runs 
 
 ## Exact subproblems
 
-SAT cannot encode the whole problem ($\binom{n}{w}$ variables, $10^8$ to $4 \times 10^9$), but it can encode the D-core completion and the LNS repair (`src/sat_repair.py`, `src/pool_sat.py`; results not yet logged). Before changing solvers, count from the logs how often MCQ hits its budget versus proving infeasibility: only the first case benefits from a stronger solver. If it does, try in order: a newer exact clique solver (MCS, dOmega, LMC), CP-SAT (OR-Tools, a multi-threaded portfolio with sharing built in), and building on PaInleSS itself last.
+An explicit full SAT encoding is impractically large for the problem sizes considered here ($\binom{n}{w}$ variables, $10^8$ to $4 \times 10^9$), but it can encode the D-core completion and the LNS repair (`src/sat_repair.py`, `src/pool_sat.py`; results not yet logged). Before changing solvers, count from the logs how often MCQ hits its budget versus proving infeasibility: budget-hit cases are the first candidates for evaluating a stronger solver. If it does, try in order: a newer exact clique solver (MCS, dOmega, LMC), CP-SAT (OR-Tools, a multi-threaded portfolio with sharing built in), and building on PaInleSS itself last.
 
 ## References
 

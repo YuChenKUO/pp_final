@@ -1,5 +1,7 @@
 # Echols 與我們的 CW 搜尋比較
 
+目前研究主題與方法定位見 [研究共識](../../docs/research-scope.md)。本工具負責固定輸入、計時與驗證；不會因為存在某個 suite 就把它自動視為正式或未見測試集。`dcore` 在本文統一稱 **GPU tabu+D-core**，LNS 是主比較方法之一，CPU port 則屬硬體補充。
+
 這套腳本比較 [Echols 的論文程式](https://github.com/williamechols/cwc-seeded-tabu-search)
 與 `src/cwsa.cu`。雙方使用相同 seed code、相同目標 M+1、相同每次 wall-clock 上限。
 作者的程式保持原樣，固定在 commit `4f0bf18b094fb15c3634001ea8aed847e8353d1c`。
@@ -11,12 +13,12 @@
 | `benchmarks/echols/run.sh` | 一次準備、編譯並執行比較 |
 | `benchmarks/echols/benchmark.py` | 統一計時、執行、驗證與產生報表 |
 | `benchmarks/echols/prepare.py` | 下載固定版本作者程式、編譯、產生固定輸入 |
-| `benchmarks/echols/manifest.json` | 23 題的參數、目標、來源及 SHA-256 |
+| `benchmarks/echols/manifest.json` | 55 個既有 suite 項目的參數、目標、來源及 SHA-256 |
 | `benchmarks/echols/data/` | 雙方共用的 0/1 格式輸入，已保存於 repo |
 | `third_party/cwc-seeded-tabu-search/src/` | 作者原始 C 程式；setup 下載，未修改 |
 | `third_party/cwc-seeded-tabu-search/bin/sbst` | 作者編譯出的執行檔 |
 | `src/cwsa.cu` / `bin/cwsa` | 我們的 CUDA 原始碼 / 執行檔 |
-| `bin/cwsa_cpu` | 我們的方法的 CPU 版（`src/cwsa_cpu.cpp`，`cpu-port` branch；`make bin/cwsa_cpu`；`cpu_*` 方法使用） |
+| `bin/cwsa_cpu` | 我們的方法的 CPU 版（`src/cwsa_cpu.cpp`；`make bin/cwsa_cpu`；`cpu_*` 方法使用） |
 | `benchmarks/echols/monitor.py` | 每次 trial 的干擾監測（CPU 時間、外來負載、GPU 取樣） |
 | `benchmarks/echols/merge.py` | 合併不同 job／機器的結果成一張 time-to-solution 比較表 |
 
@@ -72,9 +74,9 @@ python3 benchmarks/echols/benchmark.py \
 | `echols` | 作者原版 seeded bit-swap tabu；使用 N 個獨立 CPU worker |
 | `gpu_tabu` | 我們的 `-tabu` |
 | `pt` | 我們的 `-pt 0.3 3.0` |
-| `dcore` | 我們的 `-dcore 10` |
+| `dcore` | 我們的 GPU tabu+D-core，`-dcore 10` 會啟用 tabu |
 | `pt_dcore` | 我們的 `-pt 0.3 3.0 -dcore 10` |
-| `lns` | 我們的 `-lns 6` |
+| `lns` | 單一 code 的衝突引導 LNS，`-lns 6`；clique 修復有節點預算 |
 | `pt_dcore_noreseed` | 消融：`pt_dcore` 加 `-noreseed`（D-core 不從骨幹重啟 walk） |
 | `pt_dcore_nopool` | 消融：`pt_dcore` 加 `-dgpu 0`（不用 GPU pool heuristic，只靠精確 clique 補完） |
 | `portfolio_pt_dcore`、`portfolio_dcore_pt` | **推算、不實際執行**：同一 seed 的 `pt` 與 `dcore` 各取前一半時限（先 PT 後 D-core，或相反；第二個從 seed code 重新開始），由 `REPORT.md` 與 `merge.py` 自動算出；不含第二次啟動的開銷 |
@@ -104,7 +106,7 @@ D-core 每 10 秒觸發，2 秒 smoke 僅驗證啟動、搜尋與輸出流程，
 | `known` | 8 | 作者 repo 的**完整**證書，目標多一字；本地有合法證書證明可解 | 主要成功率比較 |
 | `frontier` | 8 | 本地最佳證書，目標再多一字 | 繼續找解；不保證存在 |
 | `recovery` | 6 | 作者證書固定刪掉一字，要求補回 | 校準，可能只要直接補回，不能當主要優勢證據 |
-| `setA` | 28 | proposal 的 Set A：我們改進過的 41 格，排除 pilot 4 格、表上 code 非 maximal 的 5 格、M > 3750 的 4 格；從**改進前**的表上紀錄 code 出發，目標 L+1 | 主實驗（已知可解） |
+| `setA` | 28 | 歷史 proposal 的 Set A：我們改進過的 41 格，排除 pilot 4 格、表上 code 非 maximal 的 5 格、M > 3750 的 4 格；從**改進前**的表上紀錄 code 出發，目標 L+1 | 已完成的回溯比較（已知可解、選題偏差） |
 | `pilot` | 4 | proposal pilot 的 4 個目標，同樣從改進前的紀錄 code 出發 | 調 `-walks` 用，不與 setA 重疊 |
 
 `known` 的目標為 A(27,8,8)≥776、A(29,8,7)≥352、A(30,8,7)≥405、A(31,8,7)≥476、
@@ -158,6 +160,16 @@ A(33,8,7)≥558、A(31,8,8)≥1353、A(38,8,6)≥304、A(40,8,7)≥1231。
 （`stuck_pids`、`infrastructure_error`；沒找到解時狀態為 `ERROR`），harness **停止後續所有 trial**
 並以 exit code 3 結束，剩下的 trial 列為 pending。先檢查 GPU／driver，再重跑到新的 `--out`。
 
+## 新資料集與現有成績
+
+新的 [old_codes](../../data/datasets/old_codes/README.md) 有 233 組 d=8、10 參數，`dataset.json` 為完整來源清單，`smaller_codes.json` 有 117 組嚴格較小、已知 L+1 可解的起始 code，`same_size_codes.json` 有 116 組未找到較小版的 code。資料庫不等於正式 benchmark；最終範圍需先處理容量、pilot、先前探索及可行性，再凍結選題規則。97 題是目前容量與 pilot 初篩後的候選數，不是已選定的清單。
+
+本輪預計比較 `gpu_tabu,dcore,pt,pt_dcore,lns`，以 `echols` 作外部參照；CPU port 為補充。LNS 與 D-core 的 profile／enumeration 均計入時限，不能只計 pool 搜尋。LNS 若因資料或容量無法執行，依共同資格規則處理，不把 ERROR 當成方法失敗。
+
+既有 Set A 六個 run 各完成 140 次，詳見 [完整報告](../../docs/benchmark-report-2026-11-26.md)：PT+D-core 98、tabu+D-core 85、GPU tabu 73、PT 69、Echols 42、CPU PT+D-core 51 次成功。這批不包含對應的 LNS 成績，也不包含新 233／117 題資料集的正式比較。
+
+保留的舊 suite、raw run 與自動產生的 REPORT.md 是歷史實驗證據，不回寫成新題組；論文中的方法名稱使用上面的映射，CLI 和 trial ID 保持相容。
+
 ## 共用機器上的干擾監測
 
 機器不是獨佔時，每次 trial 都會記錄干擾程度（`result.json` 的 `monitor`、`interference_status`、
@@ -188,8 +200,8 @@ A(33,8,7)≥558、A(31,8,8)≥1353、A(38,8,6)≥304、A(40,8,7)≥1231。
 * 有空餘核心時，harness 本身與 `nvidia-smi` 取樣程序會被綁到 solver 核心**及其 SMT sibling** 以外的核心。
 * interference 與 unknown 的 trial 仍計入成績，`REPORT.md` 另列「Trials to review」與原因。
   請把它們重跑到新的 `--out`，比較後再決定是否採用，並在論文中說明處理方式。
-* `cwsa` 的 `bestEver` 只有純 tabu（`gpu_tabu`）是真正的歷史最佳；其他方法的 `best_ever` 記為空值，
-  另有 `final_best_cost`（結束時各 walk 的最佳 cost）。
+* `best_ever` 是否有值依該次方法與版本的輸出及 provenance 而定；目前 GPU 方法會保留跨 reseed 的歷史最佳，CPU／LNS 不保證提供同義欄位。
+  `final_best_cost` 是結束時解析出的 cost，不應混當所有方法都同義的歷史最佳。
 * 方法順序在每個 (題目, seed) 內隨機打散，所有要互相比較的方法應放在**同一次**執行裡交錯跑，
   讓背景負載的起伏平均分攤；不要把同一個比較拆到不同機器或不同時段。
 * `provenance.json` 也記錄 CPU 型號、核心數、GPU 功耗上限與 clock、本 repo 的 commit 與未提交變更。

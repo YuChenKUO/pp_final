@@ -1,5 +1,8 @@
 # cwcode 實驗紀錄
 
+> 歷史實驗日誌：以下保留當時的名稱、進度、環境與計畫，不作為現行執行指示。現在的研究範圍見 [研究共識](research-scope.md)，完整 Set A 成績見 [報告](benchmark-report-2026-11-26.md)。舊稱 D-core 對應目前的 tabu+D-core；CPU port 使用 std::thread，原先 SIGTERM 問題已修正，140 次 Set A 結果已完成。
+
+
 目標：在 Brouwer 的 constant-weight code 表（https://aeb.win.tue.nl/codes/Andw.html）找到比目前紀錄更大的 code，
 也就是證明新的下界 A(n,d,w) ≥ L+1。每次修改記下：改了什麼、為什麼、測出來的結果。
 
@@ -402,20 +405,65 @@ GPU 5 跑 seed 1、2，GPU 1 跑 seed 3、4。23:17 時因為同時用了 3 張�
   放寬之後 PT + D-core 可以跑大 M。7 格，每格 10 分鐘：**A(52,8,7) 3800、A(53,8,7) 3988、A(54,8,7) 4194、
   A(55,8,7) 4427** 成功（表上這 4 格是 Pliny 10-13/16 才投的紀錄），A(56,8,7)、A(63,10,8)、A(64,10,8) 失敗。
 
-**10-21 13:33 的總計**：刷新過 41 格（32 格已收錄 + 9 格全新），其中 28 格比表上目前的值更好、尚未寄出。
-
-## 投稿
-
-- **第一封**（10-20 上午，32 格，`mail/1/`（私人資料，不在 repo））：Brouwer 當天就收錄了。
-  表上的參考文獻寫著「Er: Ernestii26, email 2026-10-20 with 32 new codes.」，32 格都標上 Er。
-  之後改成真名：「Hu: Guan-Ying Huang, email 2026-10-20 with 32 new codes.」，32 格標記改為 Hu。
-- 寄出後繼續往上推（`push_rounds.sh` 8 輪，加上 `push_more.sh`），又有 19 格超過自己寄出的值，
-  最多的是 A(58,10,8) 2927 → 2936、A(60,10,8) 3079 → 3088（+9）、A(40,8,6) 338 → 346（+8）。
-- **第二封**草稿和附件在 `mail/2/`（私人資料，不在 repo）（`email_2.txt`、`cw_codes_2.zip`，19 個檔案，
-  `verify_submit.py` 解壓後重驗 19/19 OK）。
+**10-21 13:33 的總計**：刷新過 41 格（32 格已收錄 + 9 格全新），其中 28 格比表上目前的值更好。
 
 ## 進行中
 
 - **比較難的目標**：d=6（81 個）和 d=10（99 個）的紀錄 code 已經下載，
   準備挑出紀錄最舊、上下界差距最大的格子。
 - 背景 hunt：D-core L+1 和 near-miss tabu 都跑完了（各 24 格）。
+
+## 11-26：Set A 五方法比較、CPU 版 SIGTERM 修正（Murphy）
+
+- Set A 主實驗：28 題 × seed 1–5 × `echols,gpu_tabu,pt,dcore,pt_dcore`，每次 300 秒，`--cpu-workers 8`、
+  2048 walks，共 **700/700** 個有效 trial；五種方法分成不同 job 同時跑，GPU 方法分別用 0/1/2/3，
+  Echols 用 8 個 CPU worker。合併結果在 `benchmarks/echols/results/setA_merged_20261126/MERGED.md`。
+  這批是 commit `c9d60b7` 的程式和固定輸入；原先中斷、只完成 1/560 的四方法 job 已刪除。
+
+  | 方法 | 解出 / 140 | 整體中位 TTS | clean / interference / unknown |
+  |---|---:|---:|---:|
+  | PT + D-core | 98 | 50.4 秒 | 25 / 107 / 8 |
+  | D-core | 85 | 75.3 秒 | 26 / 98 / 16 |
+  | GPU tabu | 73 | 291.0 秒 | 0 / 134 / 6 |
+  | PT | 69 | >300 秒 | 0 / 130 / 10 |
+  | Echols | 42 | >300 秒 | 124 / 16 / 0 |
+
+- 中位 TTS 把未解出視為無限大。GPU 0、1、2 和其他人的程序共用，GPU trial 大量被標成 interference；
+  五方法也沒有在同一個 job 裡交錯。這張表是觀察結果，不能當成乾淨環境的演算法加速比或顯著性結論。
+- `src/cwsa_cpu.cpp` 原本收到 benchmark 的 SIGTERM 會直接退出，沒有最後的 `RESULT`。現在用 lock-free atomic
+  停止旗標，在 walk、D-core 枚舉／pool／exact clique、LNS 與初始化階段檢查；到時停止後會印出 `RESULT`。
+  初始化尚未完成時以 `best=-1` 表示未知，不把部分初始化的 walk 當成有效搜尋結果。
+- 驗證：`make bin/cwsa_cpu` 成功；真實 harness 在 `known_29_8_7_351` 跑 2 秒後得到 TIMEOUT、`RESULT found=0`
+  與 `best=1`，cleanup 0.004 秒；`setA_62_10_8_3730` 用 2048 walks、0.5 秒刻意在初始化時停止，
+  得到 `RESULT found=0 best=-1`，cleanup 0.064 秒；另以 0.1 秒 D-core 週期送 SIGTERM，pool／MCQ 路徑也
+  正常印出 `RESULT`；smoke 題找到答案並通過獨立驗證。這些是功能測試，不計入上面的 700 個 trial。
+- 正式 CPU 實驗前比較 walk 數能否執行：`setA_62_10_8_3730`、seed 1、8 threads、10 秒，64 和 2048
+  walks 都正常到時並印出 `RESULT`。2048 walks 的第一次進度在 8.5 秒，表示初始化較慢；兩次都 TIMEOUT，
+  不能從這個短測判斷哪個設定求解能力較好。為了和前面的 GPU 設定直接對照，主實驗採 **2048 walks**。
+- `cpu_pt_dcore` 的完整 Set A 實驗已用 `tmux` + `nohup` 背景啟動：28 題 × seed 1–5 × 300 秒、
+  `--cpu-workers 8 --cpus 24-31 --walks 2048 --cpu-walks 2048`，與 Echols CPU baseline 用同一組實體核心；
+  140 trials，上限 11.67 小時。結果在 `benchmarks/echols/results/setA_cpu_pt_dcore_2048_1795663985908/`，
+  同名 `.log` 是即時日誌；修好的 `cwsa_cpu.cpp` 與 `cwsa_cpu` 執行檔已複製到結果目錄，因為啟動時修改
+  尚未 commit。CPU 成績尚未完成，之後要與上面的五方法結果合併。
+
+## 11-26 晚：CPU Set A 完成、新增 dataset、文件依研究共識整理
+
+- **CPU PT+D-core Set A 跑完**：`setA_cpu_pt_dcore_2048_1795663985908` 140/140 完成，51 次成功、89 次逾時，
+  沒有 ERROR、INVALID 或缺測。和前面五方法合併在 `benchmarks/echols/results/setA_merged_with_cpu_20261126/`。
+  六方法完整結果與限制寫在 `docs/benchmark-report-2026-11-26.md`：PT+D-core 98、tabu+D-core 85、
+  GPU tabu 73、PT 69、CPU PT+D-core 51、Echols 42（各 140 次）。`benchmarks/echols/results/` 仍照 .gitignore 不進 git。
+- **新增 `data/datasets/`**（索引見 `data/datasets/README.md`）：
+  - `old_codes`：和現行 d=8、10 表相同的 233 組 `(n,d,w)`，每組從已收集的合法 code 選最小的一份；
+    117 組嚴格小於現行大小（`smaller_codes.json`，新 benchmark 主候選），116 組沒找到較小版本（`same_size_codes.json`）。
+    混合來源，不是某一天整張表的重建。
+  - `current_codes`：同 233 組參數的 2026-11-26 現行快照（238 份合法版本），做大小對照與來源追溯。
+  - `old_codes_archive`：原本 147 份舊 code、146 組參數的封存，含 d=14，保留供追溯。
+  - 建立與驗證腳本：`scripts/build_old_codes.py`、`archive_current_codes.py`、`archive_historical_codes.py`。
+  - 117 組先用 `L+1 ≤ 3750` 並排除 4 題 pilot，剩 97 題候選；正式 benchmark 規則尚未凍結，97 題不是選定的測試集。
+  - 三個 `.tar.gz` 和目錄內容重複，沒有進 git。
+- **文件**：新增 `docs/research-scope.md`（研究共識，其他文件以它為準）、`docs/README.md`（導覽）、`docs/paper.tex`、
+  `docs/references.bib`、`docs/cleanup-candidates.md`；`proposal.md` 改寫成現行計畫，原版移到 `docs/archive/`。
+  README、`benchmarks/echols/README.md`、`future-direction.md` 對齊同樣的名稱：`dcore` = tabu+D-core，LNS 是主比較方法。
+- **本地封存**：SAT／CPU clique 支線（`src/sat_repair.py`、`pool_sat.py`、`cpu_clique.cpp`、`tests/test_sat_repair.py`、
+  `experiments/sat_clique/`）與 `data/lists/cw_scan2_*.txt` 移到本地 `local_archive/`（從未進 git，由 `.git/info/exclude` 忽略）。
+- `results/found/` 補 commit 4 份 11-22 產生的 code：a30.10.13.942、a40.14.14.494、a53.10.6.84、a62.12.7.81。
