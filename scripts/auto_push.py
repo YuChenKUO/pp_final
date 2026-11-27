@@ -228,11 +228,16 @@ class Scheduler:
             i = 0 if failed is None else (METHODS.index(failed) + 1) % len(METHODS)
             return i, {m: float(j == i) for j, m in enumerate(METHODS)}
         st = self.cls.get((e["key"][1], e["key"][2]), {})
+        # the entry's own record counts on top of its class (A(46,8,8): tabu 125 wins there, but after one
+        # tabu failure the class-level draw sent it to PT/xline)
+        own = self.state.get(e["id"], {}).get("mstats", {})
 
         def draw():
             best, bm = -1.0, 0
             for i, m in enumerate(METHODS):
                 wn, tr = st.get(m, [0, 0])
+                ow, ot = own.get(m, [0, 0])
+                wn, tr = wn + ow, tr + ot
                 x = random.betavariate(1 + wn, 1 + tr - wn) * (0.5 if m == failed else 1.0)
                 x *= METHOD_WEIGHT.get(m, 1.0)
                 if x > best:
@@ -263,6 +268,10 @@ class Scheduler:
             s = self.state[eid]
             if m and m not in s.setdefault("tried", []):
                 s["tried"].append(m)
+            if m:
+                ms = s.setdefault("mstats", {}).setdefault(m, [0, 0])
+                ms[0] += won
+                ms[1] += 1
             if best_ever not in (None, ""):
                 s["be"] = int(best_ever)
             e = self.entries[eid]
