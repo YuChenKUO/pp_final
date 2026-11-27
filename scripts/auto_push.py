@@ -92,7 +92,7 @@ def xline_backbone(key, M, out):
     return out, {"codes": len(codes), "theta": theta, "backbone": len(B), "sources": srcs}
 
 
-def method_args(m, n, d, w, M, seed, secs, out, K=6, elite=None, rseed=1):
+def method_args(m, n, d, w, M, seed, secs, out, K=6, elite=None, rseed=1, walks=None):
     base = [BIN, str(n), str(d), str(w)]
     tail = ["-seed", str(rseed)]  # a fresh seed per attempt: repeated attempts must not replay
     if m == "lns":
@@ -100,16 +100,18 @@ def method_args(m, n, d, w, M, seed, secs, out, K=6, elite=None, rseed=1):
     if m == "xline":  # complete the cross-lineage backbone directly (pool + clique/MIS)
         return base + [str(M), "-complete", "-init", seed, "-time", str(secs), "-o", out] + tail
     eng = ["-tabu"] if m == "tabu" else ["-pt", "0.3", "3.0"]  # xline: PT+D-core from a backbone
-    args = [str(M), *eng, "-dcore", "10", "-init", seed, "-walks", str(walks_for(m, n, M))]
+    args = [str(M), *eng, "-dcore", "10", "-init", seed, "-walks", str(walks or walks_for(m, n, M))]
     args += ["-iters", "1e9", "-restart", "20000", "-time", str(secs), "-o", out]
     return base + args + (["-elite", elite] if elite else []) + tail
 
 
-def walks_for(m, n, M):
-    """2048 walks, fewer for tabu at large M: its tabu memory is walks*M*n ints (keep it near 3 GB)."""
+def walks_for(m, n, M, free_mib=None):
+    """2048 walks, fewer for tabu at large M: its tabu memory is walks*M*n ints. Keep it near 3 GB, and
+    under half of the GPU's free memory (other users' jobs share the GPUs; v6 tabu hit OOM at 2.7 GB free)."""
     if m != "tabu":
         return 2048
-    return max(256, min(2048, int(3e9 / (4 * M * n)) // 32 * 32))
+    budget = 3e9 if free_mib is None else min(3e9, free_mib * 2**20 / 2)
+    return max(128, min(2048, int(budget / (4 * M * n)) // 32 * 32))
 
 
 def best_found(key):
@@ -142,14 +144,14 @@ def gpu_load(gpu):
                 "nvidia-smi",
                 "-i",
                 str(gpu),
-                "--query-gpu=utilization.gpu,memory.used",
+                "--query-gpu=utilization.gpu,memory.used,memory.free",
                 "--format=csv,noheader,nounits",
             ],
             capture_output=True,
             text=True,
             timeout=20,
         ).stdout.strip()
-        util, mem = (int(x) for x in q.split(","))
+        util, mem, free = (int(x) for x in q.split(","))
         pids = subprocess.run(
             ["nvidia-smi", "-i", str(gpu), "--query-compute-apps=pid", "--format=csv,noheader"],
             capture_output=True,
@@ -162,7 +164,7 @@ def gpu_load(gpu):
                 others += os.stat(f"/proc/{p}").st_uid != os.getuid()
             except OSError:
                 others += 1  # not visible to us: another user's
-        return {"util": util, "mem_mib": mem, "others": others}
+        return {"util": util, "mem_mib": mem, "free_mib": free, "others": others}
     except Exception as ex:  # nvidia-smi missing or busy: record that, never stop the search
         return {"error": str(ex)[:80]}
 
@@ -327,7 +329,7 @@ def worker(gpu, sched, entries):
             "seed": seed,
             "slice": secs,
             "rseed": rseed,
-            "walks": walks_for(m, n, M + 1) if m != "lns" else "",
+            "walks": "",
             "entry_fails": s["fails"],
             "entry_wins": s["wins"],
             "probs": s.get("probs", {}),
@@ -335,6 +337,8 @@ def worker(gpu, sched, entries):
             "gpu_load_start": gpu_load(gpu),
             "xline": xinfo or {},
         }
+        if m not in ("lns", "xline"):
+            meta["walks"] = walks_for(m, n, M + 1, meta["gpu_load_start"].get("free_mib"))
         t0 = time.time()
         txt = ""
         for K in (6, 4) if m == "lns" else (0,):
@@ -350,6 +354,7 @@ def worker(gpu, sched, entries):
                 K,
                 str(elite) if USE_ELITE and m not in ("lns", "xline") else None,
                 rseed,
+                meta["walks"] or None,
             )
             txt += "$ " + " ".join(args) + "\n"
             try:
