@@ -211,3 +211,34 @@ GPU 實測（4090，GPU 空閒，所有 trial 都 clean；**每組只有 1 個 s
 - 實驗 #2（Set A 主實驗）背景開跑：`scratch/run_setA.sh`，28 題 × echols,gpu_tabu,pt,dcore,pt_dcore × seeds 1–5，
   300 s，`--cpu-workers 8`，walks 2048，GPU 0，commit `f064f75`。700 trials，上限 58.3 小時。
   輸出 `results/setA_main`，log `results/setA_main.log`。跑完之前不要在 `~/pp_final` 合併、切 branch 或重 build。
+
+## 11-27 15:30：實驗 #2（Set A 主實驗）結果
+
+- 11-23 06:17 跑完，700/700 trials（加上 virtual portfolio 共 980 列），commit `f064f75`，輸出 `results/setA_main`。
+  635 clean、65 unknown、0 interference。unknown 全部是 1 s 內就解出的 trial（nvidia-smi 每秒取樣，
+  來不及看到 process），不是干擾；這些秒解的 trial 不適合拿來比速度。
+- 每個方法 28 題 × 5 seeds = 140 trials 的成功數：
+
+  | 方法 | 成功 trials | 至少解出 1 次的題數 | 5/5 的題數 |
+  |---|---:|---:|---:|
+  | portfolio_pt_dcore（virtual） | 110 | 26 | 19 |
+  | portfolio_dcore_pt（virtual） | 110 | 26 | 19 |
+  | pt_dcore | 96 | 24 | 15 |
+  | dcore | 89 | 22 | 13 |
+  | gpu_tabu | 81 | 20 | 12 |
+  | pt | 70 | 18 | 12 |
+  | echols | 44 | 12 | 5 |
+
+- 題目層級 paired Wilcoxon（每題成功次數，exact，zero-difference 丟掉；自己寫的，機器上沒有 scipy）：
+  pt_dcore vs portfolio：好 1／差 10／平 17，p ≈ 0.0098（兩種順序一樣）；vs pt：11/0/17，p ≈ 0.001；
+  vs echols：18/4/6，p ≈ 0.0009；vs dcore：8/10/10，p ≈ 0.74；vs gpu_tabu：12/6/10，p ≈ 0.18。沒有做多重比較校正。
+- **主假設不成立**：proposal 的主檢定是 PT + D-core 對 portfolio，結果是 portfolio 顯著比較好。
+  原因看起來是 pt 和 dcore 互補（例如 (35,14,14)、(45,8,6)、(49,8,6)：pt 0/5、dcore 5/5；(30,8,7)、(31,8,7)：pt 5/5、dcore 0/5），
+  而 pt_dcore 在 dcore 擅長的題目上常常輸給單獨的 dcore（(35,14,14) 0/5 vs 5/5）。
+  注意 portfolio 是 virtual（沒算重啟成本，約 1 s 以內），結果偏樂觀，要寫進論文。
+- 隊友在 GitHub 上也跑了 Set A（因為前幾天這台連不到），之後可以和這份互相對照。
+- 和隊友 Set A（`docs/benchmark-report-2026-11-26.md`，在 Murphy 跑，方法分開 run、GPU 方法大多標 interference）對照，
+  總成功數很接近：echols 44 vs 42、gpu_tabu 81 vs 73、pt 70 vs 69、dcore 89 vs 85、pt_dcore 96 vs 98；
+  逐題完全相同的題數 26、21、27、16、26 / 28。dcore 差最多：(29,8,8) 我們 0/5、他 5/5；(63,8,6) 我們 5/5、他 0/5；
+  (58,8,6) 我們 0/5、他 3/5。兩邊 `cwsa.cu` 的 hash 相同，原因未知（GPU 非決定性或題目對應），要跟隊友確認。
+  我們這份是同機交錯、幾乎全 clean；他的報告還沒有 virtual portfolio，我們有，而且 portfolio 贏 pt_dcore。
