@@ -2,7 +2,7 @@
 
 Parallel Programming final project: a GPU-parallel search for lower bounds on binary constant-weight codes $A(n,d,w)$. The research question is whether consensus across GPU search trajectories can select useful local completion problems and improve fixed-budget code extension.
 
-Start with the [current research scope](docs/research-scope.md), [proposal](docs/proposal.md), [dataset index](data/datasets/README.md) and [file priorities and cleanup candidates](docs/cleanup-candidates.md). Historical logs preserve earlier plans and terminology; they do not override the current scope.
+This README describes the current research scope. See the [paper draft](docs/paper.tex), [dataset index](data/datasets/README.md) and [benchmark guide](benchmarks/echols/README.md) for evaluation details, data provenance and reproducible commands.
 
 $A(n,d,w)$ is the maximum number of codewords of length $n$, each with exactly $w$ ones, such that any two codewords are at Hamming distance at least $d$. Finding a valid code of size $M$ proves $A(n,d,w) \ge M$.
 
@@ -10,7 +10,7 @@ $A(n,d,w)$ is the maximum number of codewords of length $n$, each with exactly $
 
 Start from a fixed legal code of size L and seek a legal code of size at least L+1 with the same parameters. GPU seeded tabu supplies the baseline. Adding cross-walk difference-core completion allows search paths to contribute common structure. PT is an alternative search engine whose interaction with D-core is evaluated rather than assumed to be better.
 
-- **GPU tabu** evaluates bit-swaps around selected conflicting words and uses short-term tabu memory with aspiration. It can accept worsening moves. It is our implementation, distinct from the unchanged external Echols CPU program.
+- **GPU tabu** evaluates bit-swaps around selected conflicting words and uses short-term tabu memory with aspiration. It can accept worsening moves. It is our implementation, distinct from the external Echols CPU search functions, which remain unchanged behind an explicit-distance input driver.
 - **GPU PT** runs Metropolis walks at different temperatures and exchanges temperature labels. Multiple temperatures may help exploration, but do not guarantee better consensus backbones.
 - **D-core** extracts a compatible backbone from elite historical snapshots, enumerates compatible candidate words and attempts completion using a GPU heuristic and a budgeted host clique solver. The host search is asynchronous. Budget exhaustion is not a proof of infeasibility. The backbone is fixed in the completion problem; reseeded walks may modify it.
 - **LNS** chooses a removal region from candidate-word conflict sets around a single legal code, then searches a pool for a larger compatible replacement. Removed words may be selected again. It is an important comparator for repair-region selection, not a component already integrated into PT+D-core.
@@ -19,11 +19,11 @@ The CLI method `dcore` means **tabu+D-core**, not a standalone or pure D-core so
 
 ## Data and evidence
 
-The [old-code dataset](data/datasets/old_codes/README.md) contains the same 233 parameter groups as the [current-code dataset](data/datasets/current_codes/README.md), choosing the smallest validated code among collected sources. There are 117 strictly smaller versions and 116 groups with no smaller version found. The 117 are the main known-feasible L+1 candidate pool; after a target-size cap of 3750 and removal of the four pilot groups, 97 provisional candidates remain. Final benchmark eligibility and prior-exposure rules are not yet frozen, and no new formal run is implied by this count.
+The [old-code dataset](data/datasets/old_codes/README.md) contains the same 233 parameter groups as the [current-code dataset](data/datasets/current_codes/README.md), choosing the smallest validated code among collected sources. There are 117 strictly smaller versions and 116 groups with no smaller version found. All 117 are retained in the main known-feasible L+1 candidate pool, including the four historical pilot groups. The former 3750 target-size cutoff is obsolete: GPU tabu supports global-memory overflow for near lists. Actual capacity depends on the method, settings and GPU memory. Final benchmark eligibility and prior-exposure rules are not yet frozen, and no new formal run is implied by this count.
 
 The original [147-file archive](data/datasets/old_codes_archive/README.md) remains available for provenance. These archives are mixed-source collections, not independent held-out tests or a complete reconstruction of one historical table date.
 
-The existing [Set A report](docs/benchmark-report-2026-11-26.md) covers 28 previously improved targets with five seeds and a 300-second budget: GPU tabu 73/140, tabu+D-core 85/140, PT 69/140, PT+D-core 98/140, Echols 42/140 and CPU PT+D-core 51/140. All six runs are complete. Matched LNS results are not available in those runs. Selected targets, cross-run timing and interference prevent a general-superiority or synergy claim.
+The retrospective Set A results summarized in the [benchmark guide](benchmarks/echols/README.md) cover 28 previously improved targets with five seeds and a 300-second budget: GPU tabu 73/140, tabu+D-core 85/140, PT 69/140, PT+D-core 98/140, Echols 42/140 and CPU PT+D-core 51/140. All six runs are complete. Matched LNS results are not available in those runs. Selected targets, cross-run timing and interference prevent a general-superiority or synergy claim.
 
 Historical logs document 41 improved parameter entries obtained with several methods. The archived certificates establish legal code sizes, not a live claim about acceptance or current world records. Formal claims about consensus will use the fixed benchmark and analysis specified before new measurements.
 
@@ -77,8 +77,9 @@ scripts/export_submit.sh
 python3 -I src/verify_submit.py results/submit/*
 ```
 
-`scripts/export_submit.sh` rewrites `results/submit/` to the current best of every entry in
-`results/found/`, so run it only when you mean to update the submission set.
+`scripts/export_submit.sh` validates each best code in `results/found/` before atomically replacing
+its submission in `results/submit/`. Older versions for those parameters are removed only after
+the replacement succeeds; a validation failure preserves existing submissions.
 
 ## Programs and scripts
 
@@ -97,7 +98,7 @@ The comment at the top of each file gives its full usage.
 | | `scripts/export_submit.sh` | Write the best code of each entry to `results/submit/` in 0/1 format |
 | Pushing further | `scripts/push.sh`, `push_rounds.sh`, `push_more.sh` | Keep trying M+1, M+2, … from our own records |
 | | `scripts/lns_rounds.sh`, `alternate.sh` | Repeated LNS; alternate PT + D-core with LNS |
-| Experiments | `scripts/compare.sh`, `combo.sh`, `scaling.sh`, `temp_cmp.sh` | Method comparison, walk-count scaling, temperature comparison (results in `docs/LOG.md`) |
+| Experiments | `scripts/compare.sh`, `combo.sh`, `scaling.sh`, `temp_cmp.sh` | Method comparison, walk-count scaling, temperature comparison |
 | Scheduling (original environment only) | `scripts/after.sh`, `after_reset.sh`, `at_midnight.sh`, `night_hi.sh`, `quota_guard.sh` | Run after a process exits / after the quota resets, keep a GPU quota reserve; depend on `ws-status` and UTC+8 time |
 
 For a reproducible comparison with Echols' original seeded tabu program, see

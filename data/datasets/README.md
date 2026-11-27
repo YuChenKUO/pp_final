@@ -1,6 +1,6 @@
 # Constant weight code 資料集索引
 
-研究目的與方法名稱以 [研究共識](../../docs/research-scope.md) 為準。117 組較小 code 是主要候選來源，容量與 pilot 初篩後有 97 組；最終 benchmark 尚未凍結。LNS 是重要比較方法，Echols 是外部參照，CPU port 為補充分析。
+研究目的與方法名稱以 [專案說明](../../README.md) 為準。117 組較小 code 全數保留為主要候選來源，包含 4 組歷史 pilot；不再套用舊有的 3750 目標大小門檻，實際容量依方法、設定與 GPU 記憶體確認；最終 benchmark 尚未凍結。LNS 是重要比較方法，Echols 是外部參照，CPU port 為補充分析。
 
 
 | 資料集 | 規模 | 主要用途 |

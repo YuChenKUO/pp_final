@@ -175,7 +175,7 @@ def build(out):
                     input=f"codes/{name}.txt", sha256=digest(normalized_bytes), actual_min_distance=minimum,
                     provenance=entry["url"], groups=entry["groups"], known_feasible=True if name in pinned else None,
                     historical_selection=entry.get("set"), raw=None,
-                    echols_distance_compatible=minimum == d)
+                    echols_distance_compatible=minimum >= d)
         bound = re.search(r"upper bound\s*=\s*(\d+)", raw.decode() if raw is not None else "")
         if bound:
             case["source_claimed_upper_bound"] = int(bound[1])

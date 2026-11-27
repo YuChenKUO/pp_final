@@ -20,6 +20,8 @@
 //            [-noslice] tabu: per-entry move scan instead of the (exact, faster) bit-sliced one
 //            [-noquick] D-core: always run the GPU pool heuristic, even when a small exact search
 //            (1e5 nodes) has already settled the pool
+//            [-mwis secs] D-core: give pools above 2000 words (up to -mwiscap N, default 60000) to an
+//            MIS iterated local search on a host thread for up to secs, instead of only reseeding
 //   no walks: [-scan] [-exchange] [-lns K]
 // Last line: RESULT found=0|1 best=<final cost> bestEver=<lowest cost reached> moves=<per walk> secs=<s>
 // SIGTERM (the benchmark deadline) stops the search early; RESULT is still printed.
@@ -38,6 +40,8 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+#include "code_io.h"
 
 // Set by SIGTERM (the benchmark deadline): stop searching, including D-core pool and clique
 // searches, then print RESULT and exit normally.
@@ -999,11 +1003,12 @@ struct NearK {
 
 __global__ void profileKKernel(int n, int w, int d, const uint64_t* code, int M, int K,
                                unsigned long long total, unsigned long long chunk,
-                               const unsigned long long* C, NearK* out, unsigned* nOut, unsigned cap) {
+                               const unsigned long long* C, NearK* out, unsigned* nOut, unsigned cap,
+                               unsigned long long offset) {
     extern __shared__ uint64_t sc[];
     for (int j = threadIdx.x; j < M; j += blockDim.x) sc[j] = code[j];
     __syncthreads();
-    unsigned long long start = (blockIdx.x * (unsigned long long)blockDim.x + threadIdx.x) * chunk;
+    unsigned long long start = offset + (blockIdx.x * (unsigned long long)blockDim.x + threadIdx.x) * chunk;
     if (start >= total) return;
     uint64_t x = unrank(start, n, w, C);
     for (unsigned long long k = 0; k < chunk && start + k < total; k++) {
@@ -1037,21 +1042,27 @@ struct ColorClique {
     std::vector<uint64_t> adj;  // n rows of W words
     std::vector<int> best, cur;
     long long budget;
-    ColorClique(const std::vector<uint64_t>& pool, int d, long long b)
-        : n((int)pool.size()), W((n + 63) / 64), budget(b) {
+    std::chrono::steady_clock::time_point deadline;
+    bool expired() const { return gStop || std::chrono::steady_clock::now() >= deadline; }
+    ColorClique(const std::vector<uint64_t>& pool, int d, long long b,
+                std::chrono::steady_clock::time_point end = std::chrono::steady_clock::time_point::max())
+        : n((int)pool.size()), W((n + 63) / 64), budget(b), deadline(end) {
         adj.assign((size_t)n * W, 0);
-        for (int i = 0; i < n; i++)
+        for (int i = 0; i < n; i++) {
+            if (expired()) return;
             for (int j = 0; j < n; j++)
                 if (i != j && popc(pool[i] ^ pool[j]) >= d) adj[(size_t)i * W + j / 64] |= 1ull << (j % 64);
+        }
         std::vector<uint64_t> P(W, 0);
         for (int i = 0; i < n; i++) P[i / 64] |= 1ull << (i % 64);
         expand(P);
     }
     void expand(std::vector<uint64_t> P) {
-        if (--budget < 0 || gStop) return;
+        if (--budget < 0 || expired()) return;
         std::vector<int> order, color;  // greedy colouring of P: color[i] bounds cliques among order[0..i]
         std::vector<uint64_t> Q = P;
         for (int k = 1;; k++) {
+            if (expired()) return;
             std::vector<uint64_t> Qk = Q;
             bool any = false;
             for (int b = 0; b < W; b++)
@@ -1067,7 +1078,7 @@ struct ColorClique {
             if (!any) break;
         }
         for (int i = (int)order.size() - 1; i >= 0; i--) {
-            if ((int)cur.size() + color[i] <= (int)best.size() || budget < 0) return;
+            if ((int)cur.size() + color[i] <= (int)best.size() || budget < 0 || expired()) return;
             int v = order[i];
             cur.push_back(v);
             std::vector<uint64_t> NP(W);
@@ -1085,6 +1096,131 @@ struct ColorClique {
         }
     }
 };
+
+// -mwis: maximum independent set of the pool's conflict graph (= maximum clique of its compatibility
+// graph) by iterated local search with (1,2)-swaps, after Andrade, Resende & Werneck (J. Heuristics
+// 2012), the local search inside KaMIS and CHILS. Unlike ColorClique it proves nothing, but it scales
+// to pools of tens of thousands of words. Stops at `target` words, after `secs`, or on gStop.
+struct MisResult {
+    std::vector<int> best;
+    long long iters = 0;
+    double buildSecs = 0;
+    bool built = false;
+};
+static MisResult misILS(const std::vector<uint64_t>& pool, int d, int target, double secs, uint64_t seed,
+                        size_t edgeCap) {
+    using clk = std::chrono::steady_clock;
+    auto t0 = clk::now();
+    auto el = [&] { return std::chrono::duration<double>(clk::now() - t0).count(); };
+    MisResult R;
+    int N = (int)pool.size();
+    std::vector<std::vector<int>> adj(N);  // conflict lists: dist < d
+    size_t edges = 0;
+    for (int i = 0; i < N && !gStop; i++) {
+        for (int j = i + 1; j < N; j++)
+            if (popc(pool[i] ^ pool[j]) < d) {
+                adj[i].push_back(j);
+                adj[j].push_back(i);
+            }
+        edges += adj[i].size();
+        if (edges > edgeCap) return R;
+    }
+    if (gStop) return R;
+    R.built = true;
+    R.buildSecs = el();
+    auto ok = [&](int u, int v) { return popc(pool[u] ^ pool[v]) >= d; };
+    std::vector<char> inS(N, 0), locked(N, 0);
+    std::vector<int> tight(N, 0), sol, sPos(N, -1), fre, fPos(N, -1);
+    uint64_t s = seed | 1;
+    auto rnd = [&](int m) { return (int)(xs(s) % (uint64_t)m); };
+    auto fAdd = [&](int v) { fPos[v] = (int)fre.size(), fre.push_back(v); };
+    auto fDel = [&](int v) {
+        int b = fre.back();
+        fre[fPos[v]] = b, fPos[b] = fPos[v], fre.pop_back(), fPos[v] = -1;
+    };
+    std::vector<int> log;  // +v+1 inserted, -(v+1) removed, since the last perturbation
+    auto ins = [&](int v) {
+        if (fPos[v] >= 0) fDel(v);
+        inS[v] = 1, sPos[v] = (int)sol.size(), sol.push_back(v);
+        for (int u : adj[v]) {
+            if (tight[u]++ == 0 && fPos[u] >= 0) fDel(u);
+        }
+        log.push_back(v + 1);
+    };
+    auto del = [&](int v) {
+        int b = sol.back();
+        sol[sPos[v]] = b, sPos[b] = sPos[v], sol.pop_back(), sPos[v] = -1, inS[v] = 0;
+        for (int u : adj[v])
+            if (--tight[u] == 0 && !inS[u]) fAdd(u);
+        if (tight[v] == 0) fAdd(v);
+        log.push_back(-(v + 1));
+    };
+    for (int v = 0; v < N; v++) fAdd(v);
+    // greedy start: low conflict degree first
+    std::vector<int> ord(N);
+    for (int i = 0; i < N; i++) ord[i] = i;
+    std::sort(ord.begin(), ord.end(), [&](int a, int b) { return adj[a].size() < adj[b].size(); });
+    for (int v : ord)
+        if (!inS[v] && tight[v] == 0) ins(v);
+    std::vector<int> L;
+    // local search to a (1,2)-swap optimum; locked (just forced-in) words are not swapped out
+    auto localSearch = [&]() {
+        for (bool imp = true; imp && !gStop;) {
+            imp = false;
+            while (!fre.empty()) ins(fre[rnd((int)fre.size())]);
+            for (int k = 0, m = (int)sol.size(), off = m ? rnd(m) : 0; k < m && !imp; k++) {
+                int x = sol[(off + k) % m];
+                if (locked[x]) continue;
+                L.clear();
+                for (int u : adj[x])
+                    if (tight[u] == 1) L.push_back(u);
+                for (size_t a = 0; a < L.size() && !imp; a++)
+                    for (size_t b = a + 1; b < L.size(); b++)
+                        if (ok(L[a], L[b])) {
+                            del(x), ins(L[a]), ins(L[b]);
+                            imp = true;
+                            break;
+                        }
+            }
+        }
+    };
+    localSearch();
+    R.best = sol;
+    while ((int)R.best.size() < target && !gStop && el() < secs) {
+        R.iters++;
+        int before = (int)sol.size();
+        log.clear();
+        int k = 1;  // force in 1 word, sometimes more (prob 1/2^i for i+1)
+        while (k < 4 && rnd(2 * before + 1) == 0) k++;
+        std::vector<int> forced;
+        for (int t = 0; t < k && (int)sol.size() < N; t++) {
+            int v;
+            do v = rnd(N);
+            while (inS[v]);
+            for (int u : adj[v])
+                if (inS[u]) del(u);
+            ins(v);
+            locked[v] = 1, forced.push_back(v);
+        }
+        localSearch();
+        for (int v : forced) locked[v] = 0;
+        int now = (int)sol.size();
+        if (now > (int)R.best.size()) R.best = sol;
+        int dl = before - now, db = (int)R.best.size() - now;
+        if (dl > 0 && rnd(1 + dl * db) != 0) {  // usually undo a worse result
+            std::vector<int> lg;
+            lg.swap(log);
+            for (int i = (int)lg.size() - 1; i >= 0; i--) lg[i] > 0 ? del(lg[i] - 1) : ins(-lg[i] - 1);
+        }
+    }
+    for (size_t a = 0; a < R.best.size(); a++)  // cheap self-check: the result must be independent
+        for (size_t b = a + 1; b < R.best.size(); b++)
+            if (!ok(R.best[a], R.best[b])) {
+                fprintf(stderr, "misILS: internal error, words %d and %d conflict\n", R.best[a], R.best[b]);
+                std::abort();
+            }
+    return R;
+}
 
 // ---------------------------------------------------------------------------------------------
 // GPU clique heuristic for difference-core pools: choose k of the N pool words with no conflicts.
@@ -1330,63 +1466,21 @@ static void writeCode(const char* path, const Params& p, const std::vector<uint6
 // Read a code. Brouwer's files are 0/1 strings (char k = bit k) or "$BASE=16" + hex words;
 // cwsa's own output is a "#" header + lines of 1-positions. Returns empty if not a valid code.
 static std::vector<uint64_t> readCode(const char* path, const Params& p) {
-    std::vector<uint64_t> w;
-    FILE* f = fopen(path, "r");
-    if (!f) {
-        fprintf(stderr, "cannot open %s\n", path);
-        return w;
+    try {
+        return readCodeFile(path, p.n, p.d, p.w);
+    } catch (const std::exception& error) {
+        fprintf(stderr, "%s: %s\n", path, error.what());
+        return {};
     }
-    char line[4096];
-    bool hex = false, positions = false;
-    int packed = 0;  // "$N=<n>" after $BASE=16: all words concatenated, ceil(n/4) hex digits each
-    std::string stream;
-    while (fgets(line, sizeof line, f)) {
-        if (!strncmp(line, "$BASE=16", 8)) {
-            hex = true;
-            continue;
-        }
-        if (!strncmp(line, "$N=", 3)) {
-            packed = (atoi(line + 3) + 3) / 4;
-            continue;
-        }
-        if (packed) {
-            for (char* q = line; *q; q++)
-                if (isxdigit((unsigned char)*q)) stream += *q;
-            continue;
-        }
-        if (line[0] == '#') {
-            if (strstr(line, "n=")) positions = true;
-            continue;
-        }  // other '#' lines are comments
-        if (strspn(line, " \t\r\n") == strlen(line)) continue;
-        uint64_t x = 0;
-        if (hex)
-            x = strtoull(line, 0, 16);
-        else if (positions)
-            for (char *q = line, *e;; q = e) {
-                long b = strtol(q, &e, 10);
-                if (e == q) break;
-                x |= 1ull << b;
-            }
-        else
-            for (int k = 0; line[k] == '0' || line[k] == '1'; k++)
-                if (line[k] == '1') x |= 1ull << k;
-        w.push_back(x);
-    }
-    fclose(f);
-    for (size_t k = 0; packed && k + packed <= stream.size(); k += packed)
-        w.push_back(strtoull(stream.substr(k, packed).c_str(), 0, 16));
-    if (!verify(p, w)) {
-        fprintf(stderr, "%s is not a valid (%d,%d,%d) code\n", path, p.n, p.d, p.w);
-        w.clear();
-    }
-    return w;
 }
 
 struct CoreResult {  // one difference-core round, solved on a host thread
     std::vector<uint64_t> B, pool;
     std::vector<int> clique;
     bool exact = false;
+    bool mis = false;  // -mwis: solved by misILS (a heuristic), not ColorClique
+    long long misIters = 0;
+    double misBuild = 0;
     double t = 0, theta = 0;
     int ne = 0, c0 = 0, c1 = 0;
 };
@@ -1455,6 +1549,8 @@ int main(int argc, char** argv) {
     int lnsK = 0, ptk = -1, ptb = -1, tb = 256, nearCap = 512;  // ptk/ptb -1: chosen from M below
     bool check = false, slice = true, dquick = true;
     double dperiod = 0, dtheta = 0.9, dgpu = 3;
+    double mwis = 0;                    // -mwis secs: MIS local search for pools too large for ColorClique
+    int mwisCap = 60000;                // -mwiscap N: largest pool given to it
     bool pt = false, noreseed = false;  // -noreseed: D-core never restarts walks (ablation)
     float ptMin = 0.1f, ptMax = 1.5f;
     const char* out = "code.txt";
@@ -1462,6 +1558,16 @@ int main(int argc, char** argv) {
     double limit = 1e30;
     int keep = 1 << 30;
     for (int a = 5; a < argc; a++) {
+        const char* valued[] = {"-walks", "-iters",   "-T0",  "-T1",   "-seed", "-dcore",   "-dtheta",
+                                "-dgpu",  "-ptk",     "-ptb", "-tb",   "-mwis", "-mwiscap", "-nearcap",
+                                "-lns",   "-restart", "-o",   "-init", "-time", "-keep",    "-threads"};
+        int needed = !strcmp(argv[a], "-pt") ? 2 : 0;
+        for (const char* option : valued)
+            if (!strcmp(argv[a], option)) needed = 1;
+        if (a + needed >= argc) {
+            fprintf(stderr, "missing value for %s\n", argv[a]);
+            return 2;
+        }
         if (!strcmp(argv[a], "-walks"))
             walks = atoi(argv[++a]);
         else if (!strcmp(argv[a], "-iters"))
@@ -1489,6 +1595,10 @@ int main(int argc, char** argv) {
             ptb = atoi(argv[++a]);
         else if (!strcmp(argv[a], "-tb"))
             tb = atoi(argv[++a]);
+        else if (!strcmp(argv[a], "-mwis"))
+            mwis = atof(argv[++a]);
+        else if (!strcmp(argv[a], "-mwiscap"))
+            mwisCap = atoi(argv[++a]);
         else if (!strcmp(argv[a], "-noquick"))
             dquick = false;
         else if (!strcmp(argv[a], "-noslice"))
@@ -1595,17 +1705,33 @@ int main(int argc, char** argv) {
             NearK* dK;
             CK(cudaMalloc(&dK, sizeof(NearK) * capK));
             CK(cudaFuncSetAttribute(profileKKernel, cudaFuncAttributeMaxDynamicSharedMemorySize, 8 * M0));
-            profileKKernel<<<blocks, threads, 8 * M0>>>(p.n, p.w, p.d, dCode, M0, lnsK, total, chunk, dC, dK,
-                                                        dN, capK);
-            CK(cudaGetLastError());
-            unsigned nK;
-            CK(cudaMemcpy(&nK, dN, 4, cudaMemcpyDeviceToHost));
+            auto expired = [&] { return gStop || secs() >= limit; };
+            auto timeout = [&] {
+                printf(
+                    "lns: time limit reached during initialization/profile/repair\nRESULT found=0 best=%d\n",
+                    M0);
+                return 1;
+            };
+            // Bound each GPU launch so the host can enforce the end-to-end deadline during profiling.
+            constexpr unsigned profileBlocks = 64, profileThreads = 128;
+            constexpr unsigned long long batchWords = profileBlocks * profileThreads;
+            unsigned nK = 0;
+            for (unsigned long long offset = 0; offset < total; offset += batchWords) {
+                if (expired()) return timeout();
+                profileKKernel<<<profileBlocks, profileThreads, 8 * M0>>>(p.n, p.w, p.d, dCode, M0, lnsK,
+                                                                          total, 1, dC, dK, dN, capK, offset);
+                CK(cudaGetLastError());
+                CK(cudaMemcpy(&nK, dN, 4, cudaMemcpyDeviceToHost));
+                if (expired()) return timeout();
+                if (nK > capK) break;
+            }
             if (nK > capK) {
                 fprintf(stderr, "profile overflow: %u words with <= %d conflicts\n", nK, lnsK);
                 return 2;
             }
             std::vector<NearK> all(nK), prof;
             CK(cudaMemcpy(all.data(), dK, sizeof(NearK) * nK, cudaMemcpyDeviceToHost));
+            if (expired()) return timeout();
             for (auto& e : all)
                 if (!(e.cnt == 1 && e.x == base[e.c[0]])) prof.push_back(e);  // drop code words
             // The GPU writes the profile in atomic order; sort so a seed gives the same run every time
@@ -1614,6 +1740,7 @@ int main(int argc, char** argv) {
             std::vector<std::vector<int>> byCode(M0);
             std::vector<int> hist(lnsK + 1, 0);
             for (int i = 0; i < (int)prof.size(); i++) {
+                if ((i & 1023) == 0 && expired()) return timeout();
                 hist[prof[i].cnt]++;
                 for (int k = 0; k < prof[i].cnt; k++) byCode[prof[i].c[k]].push_back(i);
             }
@@ -1653,8 +1780,11 @@ int main(int argc, char** argv) {
                     skipped++;
                     continue;
                 }
-                ColorClique cq(pool, p.d, kLnsBudget);  // the D-core completion solver
-                if (cq.budget < 0) budgetHit++;         // best is then only a lower bound, not a proof
+                auto deadline = t0 + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                                         std::chrono::duration<double>(std::min(limit, 1e9)));
+                ColorClique cq(pool, p.d, kLnsBudget, deadline);  // the D-core completion solver
+                if (expired()) return timeout();
+                if (cq.budget < 0) budgetHit++;  // best is then only a lower bound, not a proof
                 const std::vector<int>& best = cq.best;
                 gainHist[std::min(3, std::max(0, (int)best.size() - (int)R.size() + 1))]++;
                 if (best.size() > R.size()) {
@@ -1993,10 +2123,15 @@ int main(int argc, char** argv) {
                         "  dcore %.1fs (started %.1fs): theta %.3f, %d elite (best %d..%d), backbone %zu, "
                         "need %d, pool %zu, clique %d%s%s\n",
                         secs(), R.t, R.theta, R.ne, R.c0, R.c1, R.B.size(), need, R.pool.size(), got,
-                        R.exact ? " (exact)" : " (budget hit, lower bound)",
+                        R.mis     ? " (mwis heuristic)"
+                        : R.exact ? " (exact)"
+                                  : " (budget hit, lower bound)",
                         got >= need ? "  -> CODE COMPLETED"
                         : dead      ? "  -> backbone dead"
                                     : "");
+                    if (R.mis)
+                        printf("  dcore mwis: graph build %.2fs, %lld ILS iterations\n", R.misBuild,
+                               R.misIters);
                     fflush(stdout);
                     if (dead)
                         dtheta = 1 - (1 - dtheta) / 2;
@@ -2042,7 +2177,9 @@ int main(int argc, char** argv) {
                         if (ok) R.B.push_back(x);
                     }
                     double tc3 = secs();
-                    bool small = gpuFreeWords(p, R.B, 1u << 20, R.pool) && R.pool.size() <= 2000;
+                    bool enumOk = gpuFreeWords(p, R.B, 1u << 20, R.pool);
+                    bool small = enumOk && R.pool.size() <= 2000;
+                    bool misOk = !small && enumOk && mwis > 0 && (int)R.pool.size() <= mwisCap;
                     double tc4 = secs();
                     lastEnum = tc4 - tc3;
                     printf("  dcore stages: copy %.3fs, elite+freq %.3fs, backbone %.3fs, pool enum %.3fs\n",
@@ -2086,6 +2223,24 @@ int main(int argc, char** argv) {
                             ColorClique cq(R.pool, d, 10000000);
                             R.clique = cq.best;
                             R.exact = cq.budget >= 0;
+                            return R;
+                        });
+                    } else if (misOk && needN > 0) {
+                        printf(
+                            "  dcore %.1fs: theta %.3f, backbone %zu, need %d, pool %zu: MWIS search on "
+                            "host\n",
+                            secs(), dtheta, R.B.size(), needN, R.pool.size());
+                        fflush(stdout);
+                        int d = p.d;
+                        double ms = std::min(mwis, std::max(0.0, limit - secs()));
+                        uint64_t ms_seed = seed + (uint64_t)(secs() * 1000);
+                        coreJob = std::async(std::launch::async, [R, d, needN, ms, ms_seed]() mutable {
+                            MisResult m = misILS(R.pool, d, needN, ms, ms_seed, 200000000);
+                            R.clique = m.best;
+                            R.exact = false;
+                            R.mis = true;
+                            R.misIters = m.iters;
+                            R.misBuild = m.buildSecs;
                             return R;
                         });
                     } else {

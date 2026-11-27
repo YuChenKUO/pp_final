@@ -61,6 +61,7 @@ def main():
         raise SystemExit("Upstream tracked files are modified; use a clean pinned checkout.")
     if not a.prepare_only:
         subprocess.run(["make", "-C", str(repo)], check=True)
+        subprocess.run(["make", "-C", str(ROOT), "bin/echols_seed"], check=True)
         if not a.skip_gpu_build:
             subprocess.run(["make", "-C", str(ROOT)], check=True)
     data = HERE / "data"
@@ -69,10 +70,6 @@ def main():
 
     def save(case_id, suite, n, d, w, words, target, provenance, **extra):
         minimum = check(words, n, d, w)
-        if minimum != d:
-            raise ValueError(
-                f"{case_id}: actual min distance {minimum} differs from d={d}; upstream infers d"
-            )
         path = data / (case_id + ".txt")
         write_binary(path, words, n)
         cases.append(
@@ -84,6 +81,7 @@ def main():
                 w=w,
                 target=target,
                 initial=len(words),
+                actual_min_distance=minimum,
                 input=str(path.relative_to(HERE)),
                 sha256=sha256(path),
                 provenance=provenance,

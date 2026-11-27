@@ -16,7 +16,7 @@ We study the extension of an existing binary constant-weight code by at least on
 \end{abstract}
 
 \paragraph{Draft status.}
-This draft follows \texttt{docs/research-scope.md}, updated 2026-11-26. The new benchmark is not frozen, and its principal comparison has not been run. Earlier Set A measurements are labeled as retrospective evidence.
+The current research scope and evaluation design are described in this draft and the repository README. The new benchmark is not frozen, and its principal comparison has not been run. Earlier Set A measurements are labeled as retrospective evidence.
 
 \section{Problem and research question}
 A binary constant-weight code contains words of length $n$ and weight $w$, with pairwise Hamming distance at least $d$. A legal code of size $M$ certifies $A(n,d,w)\ge M$. Starting from a legal input of size $L$, our task is to find a legal code of size at least $L+1$. Seeded tabu search provides an external reference~\cite{rosin2026,echols2026}.
@@ -29,7 +29,7 @@ For an indexed candidate $C=(c_1,\ldots,c_M)$ of $M=L+1$ words, define
 \[
 \operatorname{cost}(C)=\sum_{1\le i<j\le M}\frac{\max(0,d-d_H(c_i,c_j))}{2}.
 \]
-The evaluated distances are even. Cost zero identifies a legal code. Bit-swaps preserve weight. Our tabu engine evaluates candidate swaps around selected conflicting words and uses recent-move prohibitions with aspiration. PT uses Metropolis acceptance across temperature ladders and exchanges temperature labels. Both can leave local optima. Our GPU tabu is our implementation; the external Echols baseline is the unchanged pinned CPU program.
+The evaluated distances are even. Cost zero identifies a legal code. Bit-swaps preserve weight. Our tabu engine evaluates candidate swaps around selected conflicting words and uses recent-move prohibitions with aspiration. PT uses Metropolis acceptance across temperature ladders and exchanges temperature labels. Both can leave local optima. Our GPU tabu is our implementation; the external Echols baseline uses the unchanged pinned CPU search functions through an explicit-distance input driver.
 
 \subsection{Cross-walk difference core}
 The difference-core idea~\cite{grossmann2025} is adapted to an implicit global compatibility graph. Elite historical snapshots supply frequently shared codewords, greedily assembled into a compatible backbone $B$. GPU enumeration constructs the compatible pool. Completion seeks $M-|B|$ mutually compatible additions, using a GPU heuristic followed, for suitable pools, by a budgeted host clique solver~\cite{tomita2003}. The host search is asynchronous. Exhausting its budget is not an infeasibility proof. The backbone is fixed for completion, while reseeded walks may modify its words.
@@ -44,7 +44,7 @@ D-core and LNS share local completion but select regions differently. They use t
 \section{Evaluation design}
 The main methods are GPU tabu, tabu+D-core, PT, PT+D-core and LNS. An equal-total-time PT/tabu+D-core portfolio tests independent allocation; log-derived portfolios must be labeled virtual and omit a second startup. Echols is an external system baseline, while our \texttt{std::thread} CPU port supports hardware analysis.
 
-The smaller-input archive has 233 parameter groups matching the current $d=8,10$ archive. Of these, 117 have a strictly smaller available authentic code; 116 have no smaller version found. This is a mixed historical-source collection, not a single-date reconstruction or an unseen test set. The 117 known-feasible extension cases are the main candidate source. Applying the shared target-size limit of 3750 and excluding four pilot parameters leaves 97 provisional candidates, not a frozen benchmark.
+The smaller-input archive has 233 parameter groups matching the current $d=8,10$ archive. Of these, 117 have a strictly smaller available authentic code; 116 have no smaller version found. This is a mixed historical-source collection, not a single-date reconstruction or an unseen test set. The 117 known-feasible extension cases are the main candidate source. All 117 provisional candidates are retained, including the four historical pilot parameters; this is not a frozen benchmark. The former target-size cutoff of 3750 is obsolete: GPU tabu supports global-memory overflow for near lists. Executable capacity depends on the method, settings and GPU memory and must be checked before freezing eligibility.
 
 Before new measurements, fix eligibility, prior-exposure handling, all exclusions, parameters and analysis. Do not select by solver outcomes. Use the same legal input and target for each method and include initialization, profiling, enumeration and search in the budget. The reference budget is 300 seconds and five seeds. Success rate per target is primary; TTS and PAR-2 are secondary. Repetitions within a target are not independent benchmark problems. Record backbone sizes, pool sizes, repair outcomes and stage times to investigate mechanism hypotheses.
 

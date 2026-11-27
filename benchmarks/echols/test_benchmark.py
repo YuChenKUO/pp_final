@@ -16,7 +16,7 @@ import benchmark
 import merge
 import monitor
 from benchmark import format_tts, median_tts, report, run_trial, terminate
-from common import ROOT, check, read_binary, sha256, write_binary
+from common import ROOT, check, read_binary, read_positions, sha256, write_binary
 from monitor import TrialMonitor, assess, classify_gpu, parse_cwsa_log, query, spread_cpus, thread_siblings
 
 HERE = Path(__file__).resolve().parent
@@ -109,7 +109,7 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual((result["status"], result["success_seconds"]), ("SUCCESS", 1))
         self.assertIn("censored", result["time_note"])
 
-    def test_report_excludes_infrastructure_failures(self):
+    def test_report_keeps_infrastructure_failures_in_planned_denominator(self):
         records = []
         for status in ["SUCCESS", "TIMEOUT", "UNAVAILABLE", "INVALID"]:
             records.append(
@@ -128,10 +128,13 @@ class HarnessTest(unittest.TestCase):
             (summary["valid_runs"], summary["successes"], summary["unavailable"], summary["errors"]),
             (2, 1, 1, 1),
         )
-        self.assertAlmostEqual(summary["par2_seconds"], 1.05)
+        self.assertEqual(summary["planned"], 4)
+        self.assertEqual(summary["success_rate"], 0.25)
+        self.assertIsNone(summary["par2_seconds"])
+        self.assertIsNone(summary["median_tts_seconds"])
 
     def test_real_upstream(self):
-        binary = ROOT / "third_party/cwc-seeded-tabu-search/bin/sbst"
+        binary = ROOT / "bin/echols_seed"
         self.assertTrue(binary.exists(), "run prepare.py first")
         result = run_trial(
             self.case,
@@ -291,6 +294,130 @@ class HarnessTest(unittest.TestCase):
             [sys.executable, str(HERE / "benchmark.py"), "--suite", "smoke", "--seeds", "1", "--seconds", "1", *args],
             capture_output=True, text=True, timeout=60,
         )  # fmt: skip
+
+    def distance_manifest(self, distance):
+        # Two disjoint weight-2 words have actual distance 4.
+        seed = self.root / "strong_seed.txt"
+        write_binary(seed, [3, 12], 6)
+        case = dict(
+            id="strong_seed",
+            suite="smoke",
+            n=6,
+            d=distance,
+            w=2,
+            initial=2,
+            target=3,
+            input=seed.name,
+            sha256=sha256(seed),
+        )
+        manifest = json.loads((HERE / "manifest.json").read_text())
+        manifest["cases"] = [case]
+        path = self.root / "manifest.json"
+        path.write_text(json.dumps(manifest))
+        return path, dict(case, path=str(seed))
+
+    def test_cli_accepts_seed_distance_above_declared_threshold(self):
+        manifest, _ = self.distance_manifest(2)
+        result = self.cli(
+            "--manifest",
+            str(manifest),
+            "--methods",
+            "echols",
+            "--cpu-workers",
+            "1",
+            "--out",
+            str(self.root / "dry"),
+            "--dry-run",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        provenance = json.loads((self.root / "dry/provenance.json").read_text())
+        self.assertEqual(provenance["cases"][0]["d"], 2)
+        self.assertEqual(provenance["cases"][0]["actual_min_distance"], 4)
+
+    def test_cli_rejects_seed_distance_below_declared_threshold(self):
+        manifest, _ = self.distance_manifest(6)
+        result = self.cli(
+            "--manifest",
+            str(manifest),
+            "--methods",
+            "echols",
+            "--cpu-workers",
+            "1",
+            "--out",
+            str(self.root / "dry"),
+            "--dry-run",
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("min distance 4 < 6", result.stderr)
+        self.assertFalse((self.root / "dry").exists())
+
+    def test_echols_search_uses_declared_distance_instead_of_seed_distance(self):
+        binary = ROOT / "bin/echols_seed"
+        subprocess.run(["make", "bin/echols_seed"], cwd=ROOT, check=True, capture_output=True)
+        _, case = self.distance_manifest(2)
+        result = run_trial(case, "echols", 1, self.root / "trial", 2, 1, self.cpu, 32, "0", binary, binary)
+        self.assertEqual(result["status"], "SUCCESS", result)
+        words = read_positions(result["certificate"], 6, 2, 2)
+        self.assertEqual(len(words), 3)
+        self.assertEqual(check(words, 6, 2, 2), 2)
+        self.assertIn("--distance", result["attempts"][0]["command"])
+
+    def test_cli_rejects_legacy_echols_binary(self):
+        legacy = self.fake("print('Usage: sbst --seed FILE')\n")
+        result = self.cli(
+            "--methods", "echols", "--echols-bin", str(legacy), "--out", str(self.root / "bad"), "--dry-run"
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("unsupported explicit-distance interface", result.stderr)
+        self.assertFalse((self.root / "bad").exists())
+
+    def test_cli_builds_selected_default_before_running(self):
+        # A successful make query confirms both the default source and shared parser are dependencies.
+        result = self.cli("--methods", "echols", "--out", str(self.root / "fresh"), "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        probe = subprocess.run(
+            [str(ROOT / "bin/echols_seed"), "--capabilities"], capture_output=True, text=True, check=True
+        )
+        self.assertIn("explicit-distance-v1", probe.stdout)
+
+    def test_merge_keeps_invalid_trials_in_denominator(self):
+        base = dict(case="small", config="echols", monitor="clean")
+        rows = merge.summarise(
+            [
+                dict(base, status="SUCCESS", tts_seconds=0.1),
+                dict(base, status="INVALID", tts_seconds=None),
+            ]
+        )
+        self.assertEqual(rows[0]["planned_runs"], 2)
+        self.assertEqual(rows[0]["valid_runs"], 1)
+        self.assertEqual(rows[0]["success_rate"], 0.5)
+        self.assertIsNone(rows[0]["median_tts_seconds"])
+
+    def test_merge_retains_pending_trials_in_same_configuration(self):
+        self.write_run({(1, "echols"): "SUCCESS"}, [(1, "echols"), (2, "echols")])
+        path = self.root / "provenance.json"
+        provenance = json.loads(path.read_text())
+        provenance["arguments"] = dict(cpu_workers=1, seconds=1, walks=32)
+        provenance["hostname"] = "test-host"
+        path.write_text(json.dumps(provenance))
+        trials, problems, _, _ = merge.merge([self.root])
+        self.assertTrue(problems)
+        rows = merge.summarise(trials)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["planned_runs"], 2)
+        self.assertEqual(rows[0]["success_rate"], 0.5)
+        self.assertIsNone(rows[0]["median_tts_seconds"])
+
+    def test_virtual_portfolio_keeps_failed_parent_seeds_in_denominator(self):
+        self.write_run(
+            {(1, "pt"): "SUCCESS", (1, "dcore"): "TIMEOUT", (2, "pt"): "ERROR", (2, "dcore"): "TIMEOUT"}
+        )
+        rows = {r["method"]: r for r in report(self.root)}
+        for name in benchmark.PORTFOLIOS:
+            self.assertEqual(rows[name]["planned"], 2)
+            self.assertEqual(rows[name]["valid_runs"], 1)
+            self.assertFalse(rows[name]["complete"])
+            self.assertIsNone(rows[name]["par2_seconds"])
 
     def test_cli_rejects_repeated_cpus(self):
         cpu = self.cpu[0]

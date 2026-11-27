@@ -53,7 +53,7 @@ def verify(out):
             assert binary == (out / c["input"]).read_bytes()
             assert formats.sha(binary) == c["sha256"]
             assert formats.sha((out / c["raw"]).read_bytes()) == c["source_sha256"]
-            assert minimum == c["actual_min_distance"] == c["d"]
+            assert minimum == c["actual_min_distance"] and minimum >= c["d"]
             assert c["target"] == c["initial"] + 1
             key = c["n"], c["d"], c["w"]
             valid = [r for r in candidates if (r["n"], r["d"], r["w"]) == key and r["status"] == "verified"]
@@ -272,7 +272,7 @@ def build(out):
             source_sha256=selected["source_sha256"],
             provenance=selected["provenance"],
             actual_min_distance=selected["actual_min_distance"],
-            echols_distance_compatible=selected["actual_min_distance"] == d,
+            echols_distance_compatible=selected["actual_min_distance"] >= d,
             source_kind=selected["source_kind"],
             selected_candidate=selected["candidate_id"],
             selection_rule="minimum initial, then provenance URL, then raw SHA-256",
