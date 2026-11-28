@@ -1,28 +1,19 @@
 """File interchange and independent certificate verification (standard library only)."""
 
 import hashlib
-import itertools
-import re
+import os
+import signal
+import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+from verify import check, read_positions  # noqa: E402, F401
 
 
 def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-
-
-def check(words, n, d, w, size=None):
-    if size is not None and len(words) != size:
-        raise ValueError(f"expected {size} words, got {len(words)}")
-    if not words or len(set(words)) != len(words):
-        raise ValueError("empty or duplicate words")
-    if any(x < 0 or x >= (1 << n) or x.bit_count() != w for x in words):
-        raise ValueError("bad length or weight")
-    minimum = min(((a ^ b).bit_count() for a, b in itertools.combinations(words, 2)), default=n)
-    if minimum < d:
-        raise ValueError(f"min distance {minimum} < {d}")
-    return minimum
 
 
 def read_binary(path, n):
@@ -30,26 +21,6 @@ def read_binary(path, n):
     if any(len(line) != n or set(line) - {"0", "1"} for line in lines):
         raise ValueError("bad binary code format")
     return [sum(1 << b for b, ch in enumerate(line) if ch == "1") for line in lines]
-
-
-def read_positions(path, n, d, w):
-    lines = Path(path).read_text().splitlines()
-    if not lines:
-        raise ValueError("empty output")
-    header = re.findall(r"[ndwM]=(\d+)", lines[0])
-    if len(header) != 4 or list(map(int, header[:3])) != [n, d, w]:
-        raise ValueError("wrong code header")
-    words = []
-    for line in lines[1:]:
-        if not line.strip():
-            continue
-        bits = list(map(int, line.split()))
-        if len(bits) != len(set(bits)) or any(b < 0 or b >= n for b in bits):
-            raise ValueError("bad or duplicate coordinate")
-        words.append(sum(1 << b for b in bits))
-    if len(words) != int(header[3]):
-        raise ValueError("header count mismatch")
-    return words
 
 
 def write_binary(path, words, n):
@@ -61,3 +32,42 @@ def write_positions(path, words, n, d, w):
         f"# n={n} d={d} w={w} M={len(words)}\n"
         + "".join(" ".join(str(b) for b in range(n) if x >> b & 1) + "\n" for x in words)
     )
+
+
+RESULT_GRACE = 3.0  # seconds for cwsa to report diagnostics after SIGTERM
+
+
+def published_by(path, wall_deadline):
+    """Check for a certificate available at cutoff, before sending any stop signal."""
+    try:
+        return path.is_file() and path.stat().st_mtime <= wall_deadline
+    except OSError:
+        return False
+
+
+def terminate(process, reap_seconds=10.0, grace=0.2):
+    """SIGTERM the whole isolated process group, SIGKILL it after `grace` seconds, and reap the
+    leader, waiting at most reap_seconds after SIGKILL. Returns False when the leader is still
+    alive: a CUDA process stuck in the driver (uninterruptible sleep) ignores SIGKILL, and
+    waiting on it would hang the harness."""
+    try:
+        os.killpg(process.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    try:
+        process.wait(timeout=grace)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        try:
+            process.wait(timeout=reap_seconds)
+        except subprocess.TimeoutExpired:
+            return False
+    # A child could outlive its leader after the leader handled SIGTERM.
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    return True

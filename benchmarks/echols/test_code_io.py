@@ -1,4 +1,4 @@
-"""Regression checks for the seed reader shared by CPU and CUDA builds."""
+"""Regression checks for host-side helpers shared by CPU and CUDA builds."""
 
 import subprocess
 import tempfile
@@ -16,10 +16,25 @@ class CodeIOTest(unittest.TestCase):
         cls.root = Path(cls.temp.name)
         source = cls.root / "reader.cpp"
         source.write_text("""#include "code_io.h"
+#include "dcore.h"
 #include <iostream>
 int main(int argc, char** argv) {
     try {
+        if (std::string(argv[1]) == "--check-core-cutoff") {
+            using Clock = std::chrono::steady_clock;
+            struct Result { Clock::time_point finishedAt; };
+            auto deadline = Clock::now();
+            for (auto offset : {-1, 0, 1}) {
+                std::promise<Result> promise;
+                auto job = promise.get_future();
+                promise.set_value({deadline + std::chrono::milliseconds(offset)});
+                if (collectCoreAtCutoff(job, deadline).has_value() != (offset <= 0))
+                    return 1;
+            }
+            return 0;
+        }
         auto code = readCodeFile(argv[1], 6, 2, 2);
+        if (argc == 3) return writeCodeFile(argv[2], 6, 2, 2, code) ? 0 : 4;
         std::cout << code.size();
         return 0;
     } catch (const std::exception& error) {
@@ -61,6 +76,24 @@ int main(int argc, char** argv) {
                 result = self.parse(text)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout, "2")
+
+    def test_write_replaces_regular_file_and_reports_directory_error(self):
+        seed = self.root / "writer-seed"
+        seed.write_text("110000\n001100\n")
+        destination = self.root / "published"
+        destination.write_text("existing")
+        destination.chmod(0o640)
+        command = [str(self.binary), str(seed)]
+        subprocess.run([*command, str(destination)], check=True, capture_output=True, text=True)
+        self.assertTrue(destination.read_text().endswith("0 1\n2 3\n"))
+        self.assertEqual(destination.stat().st_mode & 0o777, 0o640)
+        rejected = subprocess.run([*command, str(self.root)], capture_output=True, text=True)
+        self.assertEqual(rejected.returncode, 4)
+        self.assertIn("cannot write code", rejected.stderr)
+        self.assertEqual(list(self.root.glob("published.tmp.*")), [])
+
+    def test_core_result_at_cutoff_uses_worker_completion_time(self):
+        subprocess.run([str(self.binary), "--check-core-cutoff"], check=True, capture_output=True)
 
     def test_rejects_malformed_seed_without_undefined_shifts(self):
         cases = [

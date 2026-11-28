@@ -1,7 +1,14 @@
-// Shared host-side seed parser for the CUDA and CPU search programs.
+// Shared host-side certificate I/O for the CUDA and CPU search programs.
 #pragma once
+#include <sys/stat.h>
+#include <unistd.h>
+
 #include <cctype>
+#include <cerrno>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <map>
 #include <regex>
@@ -9,6 +16,46 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+inline bool writeCodeFile(const char* path, int n, int d, int weight, const std::vector<uint64_t>& words) {
+    auto fail = [&](int error) {
+        fprintf(stderr, "%s: cannot write code: %s\n", path, std::strerror(error));
+        return false;
+    };
+    if (!*path) return fail(EINVAL);
+    bool discard = std::strcmp(path, "/dev/null") == 0;
+    struct stat existing{};
+    bool replacing = !discard && lstat(path, &existing) == 0;
+    if (replacing && !S_ISREG(existing.st_mode)) return fail(S_ISDIR(existing.st_mode) ? EISDIR : EINVAL);
+
+    // Stage in a private directory on the same filesystem. fopen uses the caller's umask.
+    std::string directory = std::string(path) + ".tmp.XXXXXX";
+    std::string staged = path;
+    if (!discard) {
+        if (!mkdtemp(directory.data())) return fail(errno);
+        staged = directory + "/code";
+    }
+    FILE* stream = fopen(staged.c_str(), "w");
+    if (!stream) {
+        int error = errno;
+        if (!discard) rmdir(directory.c_str());
+        return fail(error);
+    }
+    int error = replacing && fchmod(fileno(stream), existing.st_mode & 0777) != 0 ? errno : 0;
+    fprintf(stream, "# n=%d d=%d w=%d M=%zu  (one word per line: positions of the 1s, 0-based)\n", n, d,
+            weight, words.size());
+    for (uint64_t word : words)
+        for (; word; word &= word - 1)
+            fprintf(stream, "%d%c", __builtin_ctzll(word), (word & (word - 1)) ? ' ' : '\n');
+    if (!error && ferror(stream)) error = EIO;
+    if (fclose(stream) != 0) error = errno;
+    if (!discard) {
+        if (!error && rename(staged.c_str(), path) != 0) error = errno;
+        if (error) unlink(staged.c_str());
+        rmdir(directory.c_str());
+    }
+    return error ? fail(error) : true;
+}
 
 inline std::vector<uint64_t> readCodeFile(const char* path, int n, int d, int weight) {
     if (n < 1 || n > 64 || d < 1 || weight < 0 || weight > n)

@@ -10,14 +10,24 @@ import os
 import random
 import re
 import shutil
-import signal
 import statistics
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-from common import ROOT, check, read_binary, read_positions, sha256, write_binary, write_positions
+from common import (
+    RESULT_GRACE,
+    ROOT,
+    check,
+    published_by,
+    read_binary,
+    read_positions,
+    sha256,
+    terminate,
+    write_binary,
+    write_positions,
+)
 from monitor import (
     MIN_SAMPLE_INTERVAL,
     TrialMonitor,
@@ -44,6 +54,9 @@ METHODS = {
     "pt": dict(device="gpu", args=["-pt", "0.3", "3.0"], best_ever=True),
     "dcore": dict(device="gpu", args=["-dcore", "10"], best_ever=True),
     "pt_dcore": dict(device="gpu", args=["-pt", "0.3", "3.0", "-dcore", "10"], best_ever=True),
+    "pt_dcore_adaptive": dict(
+        device="gpu", args=["-pt", "0.3", "3.0", "-dcore", "10", "-dcore-adaptive"], best_ever=True
+    ),
     "pt_dcore_noreseed": dict(
         device="gpu", args=["-pt", "0.3", "3.0", "-dcore", "10", "-noreseed"], best_ever=True
     ),
@@ -52,41 +65,15 @@ METHODS = {
     ),
     "lns": dict(device="gpu", args=["-lns", "6"]),
     "cpu_pt_dcore": dict(device="cpu", args=["-pt", "0.3", "3.0", "-dcore", "10"]),
+    "cpu_pt_dcore_adaptive": dict(
+        device="cpu", args=["-pt", "0.3", "3.0", "-dcore", "10", "-dcore-adaptive"]
+    ),
 }
 VALID_RESULTS = {"SUCCESS", "TIMEOUT", "NOT_FOUND"}
-RESULT_GRACE = 3.0  # seconds our solver gets after SIGTERM to print RESULT before SIGKILL
 
 
 def device(method):
     return "cpu" if method == "echols" else METHODS[method]["device"]
-
-
-def terminate(process, reap_seconds=10.0, grace=0.2):
-    """SIGTERM the whole isolated process group, SIGKILL it after `grace` seconds, and reap the
-    leader, waiting at most reap_seconds after SIGKILL. Returns False when the leader is still
-    alive: a CUDA process stuck in the driver (uninterruptible sleep) ignores SIGKILL, and
-    waiting on it would hang the harness."""
-    try:
-        os.killpg(process.pid, signal.SIGTERM)
-    except ProcessLookupError:
-        pass
-    try:
-        process.wait(timeout=grace)
-    except subprocess.TimeoutExpired:
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        try:
-            process.wait(timeout=reap_seconds)
-        except subprocess.TimeoutExpired:
-            return False
-    # A child could outlive its leader after the leader handled SIGTERM.
-    try:
-        os.killpg(process.pid, signal.SIGKILL)
-    except ProcessLookupError:
-        pass
-    return True
 
 
 def launch(command, directory, log, cpus, env):
@@ -338,9 +325,9 @@ def run_trial(
             for state in states:
                 # Written after SIGTERM means after the deadline, whatever its mtime says: mtimes
                 # come from a coarse clock that can lag a few ms behind time.time().
-                if state is None or not state.get("output_before_stop") or not state["output"].exists():
+                if state is None or not state.get("output_before_stop"):
                     continue
-                if state["output"].stat().st_mtime > wall_start + seconds:
+                if not published_by(state["output"], wall_start + seconds):
                     continue
                 try:
                     winner = certificate(state["output"], case, method == "echols")

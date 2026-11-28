@@ -85,6 +85,7 @@ python3 benchmarks/echols/benchmark.py \
 | `pt_dcore_nopool` | 消融：`pt_dcore` 加 `-dgpu 0`（不用 GPU pool heuristic，只靠精確 clique 補完） |
 | `portfolio_pt_dcore`、`portfolio_dcore_pt` | **推算、不實際執行**：同一 seed 的 `pt` 與 `dcore` 各取前一半時限（先 PT 後 D-core，或相反；第二個從 seed code 重新開始），由 `REPORT.md` 與 `merge.py` 自動算出；不含第二次啟動的開銷 |
 | `cpu_pt_dcore` | CPU 版（`--ours-cpu-bin`，預設 `bin/cwsa_cpu`）的 `-pt 0.3 3.0 -dcore 10` |
+| `pt_dcore_adaptive`、`cpu_pt_dcore_adaptive` | 各自的 PT+D-core 方法加 `-dcore-adaptive`，遇到已證明無法補完的骨幹時嘗試移除阻礙補完的碼字 |
 
 `cpu_*` 方法跑在 `--cpu-workers` 個核心上：命令列加上 `-threads N`（CPU 版用 `std::thread`，不是 OpenMP；
 執行緒在分配到的 N 顆 CPU 內由排程器安排，沒有逐一綁核）、`CUDA_VISIBLE_DEVICES`

@@ -105,6 +105,31 @@ For a reproducible comparison with Echols' original seeded tabu program, see
 [the shared benchmark](benchmarks/echols/README.md). It includes pinned upstream setup, identical input
 certificates, CPU portfolios, GPU ablations, external deadlines and independent verification.
 
+## Fixed-work searches
+
+With a fixed seed, input and build, use `-deterministic` to replay search decisions on the same
+backend and device configuration. Timing and throughput can still vary.
+
+| Mode | Work budget |
+|---|---|
+| Annealing, PT, tabu | `-iters N` moves per walk. The lowest-index successful walk wins within a batch. |
+| PT or tabu with D-core | `-dcore-iters N` triggers a synchronous completion round every N moves per walk. `-pool-iters N` sets the heuristic moves per pool walk (default 5000). `-dgpu 0` disables the pool heuristic. |
+| LNS | `-iters N` repair attempts after profiling. Exact repair uses its node budget. |
+| CUDA `-complete` | `-iters N` release attempts after the initial completion attempt. `-pool-iters N` sets the GPU pool budget and `-mis-iters N` sets the MIS perturbation budget per call (default 100). |
+
+```bash
+bin/cwsa_cpu 7 4 3 6 -pt 0.3 3.0 -deterministic -iters 4000 -dcore-iters 1000 -walks 8 -seed 42 -o /tmp/cw-code.txt
+python3 -I src/verify.py /tmp/cw-code.txt
+```
+
+Use `-complete -init BACKBONE` to extend a legal backbone directly. The CPU version uses exact
+clique search for pools of up to 2,000 words. The CUDA version also offers GPU pool search and
+MIS fallback. In time-budget walk searches, use `-time` and `-dcore`.
+
+`-dcore-adaptive` remembers backbones proved infeasible. When a backbone recurs, it tries
+releasing a small group of words that block compatible candidates from the elite walks. The
+Echols benchmark exposes this mode as `pt_dcore_adaptive` and `cpu_pt_dcore_adaptive`.
+
 ## Code style
 
 Style is enforced by [pre-commit](https://pre-commit.com) on every commit: ruff (Python lint and format,

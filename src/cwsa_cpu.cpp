@@ -1,10 +1,11 @@
-// CPU port of cwsa.cu: same search methods and command line, run on host threads instead of a GPU.
-// It exists as the baseline for judging what the GPU buys: every kernel of cwsa.cu is the same
-// algorithm here, with "one block/warp per walk" becoming "one host thread works through whole walks".
+// Legacy CPU port of cwsa.cu for historical throughput comparisons and CPU-only checks.
+// The CUDA implementation is the primary solver.
 //
 // Usage: ./cwsa_cpu n d w M [-walks 64] [-threads min(cores,4)] [-iters 1e7] [-T0 1.0] [-T1 0.05] [-seed 1]
 //        [-tabu] [-restart R] [-pt Tmin Tmax] [-dcore secs] [-dtheta 0.9] [-dgpu secs] [-noreseed]
 //        [-scan] [-lns K] [-init file] [-keep K] [-time secs] [-o code.txt]
+//        [-deterministic] [-dcore-iters N] [-pool-iters N]
+//        [-dcore-adaptive] [-elite FILE] [-complete (with -init backbone)]
 // -dgpu is the time given to the pool clique heuristic (named after the GPU flag); -weight and
 // -exchange are not ported (-weight was a negative result, -exchange is the k<=2 case of -lns).
 #include <algorithm>
@@ -19,14 +20,15 @@
 #include <cstring>
 #include <functional>
 #include <future>
-#include <memory>
+#include <numeric>
 #include <random>
 #include <string>
 #include <thread>
-#include <unordered_map>
 #include <vector>
 
 #include "code_io.h"
+#include "dcore.h"
+#include "work_budget.h"
 
 // The benchmark sends SIGTERM at its wall-clock deadline. A lock-free atomic is safe to set
 // from a signal handler and to read from the worker threads.
@@ -120,10 +122,16 @@ struct ColorClique {
     std::vector<uint64_t> adj;  // n rows of W words
     std::vector<int> best, cur;
     long long budget;
-    ColorClique(const std::vector<uint64_t>& pool, int d, long long b)
-        : n((int)pool.size()), W((n + 63) / 64), budget(b) {
+    Clock::time_point deadline;
+    int target;
+    bool expired() const {
+        return stopRequested() || (deadline != Clock::time_point::max() && Clock::now() >= deadline);
+    }
+    ColorClique(const std::vector<uint64_t>& pool, int d, long long b,
+                Clock::time_point end = Clock::time_point::max(), int goal = INT32_MAX)
+        : n((int)pool.size()), W((n + 63) / 64), budget(b), deadline(end), target(goal) {
         adj.assign((size_t)n * W, 0);
-        for (int i = 0; i < n; i++)
+        for (int i = 0; i < n && !expired(); i++)
             for (int j = 0; j < n; j++)
                 if (i != j && popc(pool[i] ^ pool[j]) >= d) adj[(size_t)i * W + j / 64] |= 1ull << (j % 64);
         std::vector<uint64_t> P(W, 0);
@@ -131,10 +139,10 @@ struct ColorClique {
         expand(P);
     }
     void expand(std::vector<uint64_t> P) {
-        if (--budget < 0 || stopRequested()) return;
+        if (--budget < 0 || expired()) return;
         std::vector<int> order, color;  // greedy colouring of P: color[i] bounds cliques among order[0..i]
         std::vector<uint64_t> Q = P;
-        for (int k = 1;; k++) {
+        for (int k = 1; !expired(); k++) {
             std::vector<uint64_t> Qk = Q;
             bool any = false;
             for (int b = 0; b < W; b++)
@@ -150,7 +158,9 @@ struct ColorClique {
             if (!any) break;
         }
         for (int i = (int)order.size() - 1; i >= 0; i--) {
-            if ((int)cur.size() + color[i] <= (int)best.size() || budget < 0 || stopRequested()) return;
+            if ((int)best.size() >= target || (int)cur.size() + color[i] <= (int)best.size() || budget < 0 ||
+                expired())
+                return;
             int v = order[i];
             cur.push_back(v);
             std::vector<uint64_t> NP(W);
@@ -178,16 +188,6 @@ static bool verify(const Params& p, const std::vector<uint64_t>& w) {
     return true;
 }
 
-static void writeCode(const char* path, const Params& p, const std::vector<uint64_t>& w) {
-    FILE* f = fopen(path, "w");
-    fprintf(f, "# n=%d d=%d w=%d M=%d  (one word per line: positions of the 1s, 0-based)\n", p.n, p.d, p.w,
-            p.M);
-    for (auto x : w) {
-        for (uint64_t y = x; y; y &= y - 1) fprintf(f, "%d%c", ctz(y), (y & (y - 1)) ? ' ' : '\n');
-    }
-    fclose(f);
-}
-
 // Read a code. Brouwer's files are 0/1 strings (char k = bit k) or "$BASE=16" + hex words;
 // cwsa's own output is a "#" header + lines of 1-positions. Returns empty if not a valid code.
 static std::vector<uint64_t> readCode(const char* path, const Params& p) {
@@ -202,6 +202,7 @@ static std::vector<uint64_t> readCode(const char* path, const Params& p) {
 struct CoreResult {  // one difference-core round, solved on a host thread
     std::vector<uint64_t> B, pool;
     std::vector<int> clique;
+    std::chrono::steady_clock::time_point finishedAt;
     bool exact = false;
     double t = 0, theta = 0;
     int ne = 0, c0 = 0, c1 = 0;
@@ -282,10 +283,11 @@ static void reseedWalk(const Params& p, const Seed& sd, Walk& k) {
 // Simulated annealing / parallel tempering steps. Tw: fixed temperature of this walk (-pt), and the
 // moved word is a uniformly random conflicting one; else the annealing schedule and pickWord.
 static void annealSteps(const Params& p, Walk& k, long long t0, int steps, const float* Tw, bool track,
-                        bool snap, std::atomic<int>& found, int id) {
+                        bool snap, std::atomic<int>* found, int id) {
     uint64_t& s = k.rng;
     for (int step = 0; step < steps && k.cur > 0; step++) {
-        if ((step & 1023) == 0 && (stopRequested() || found.load(std::memory_order_relaxed) >= 0)) break;
+        if ((step & 1023) == 0 && (stopRequested() || (found && found->load(std::memory_order_relaxed) >= 0)))
+            break;
         int i = Tw ? pickConflict(k.c.data(), p.M, s) : pickWord(k.c.data(), p.M, s);
         uint64_t nw = propose(k.w[i], s, p.n, p.w), old = k.w[i];
         float u = urand(s);
@@ -304,9 +306,9 @@ static void annealSteps(const Params& p, Walk& k, long long t0, int steps, const
             }
         }
     }
-    if (k.cur == 0) {
+    if (k.cur == 0 && found) {
         int expect = -1;
-        found.compare_exchange_strong(expect, id);
+        found->compare_exchange_strong(expect, id);
     }
 }
 
@@ -332,13 +334,13 @@ static void buildNear(const Params& p, const std::vector<uint64_t>& w, int self,
 // change penalty (a swap moves a distance by at most 2), so the scan runs over the "near" lists.
 // Ties between equally good moves are broken uniformly at random.
 static void tabuSteps(const Params& p, Walk& k, long long t0, int steps, int restartAfter, const Seed& sd,
-                      bool snap, std::atomic<int>& found, int id) {
+                      bool snap, std::atomic<int>* found, int id) {
     thread_local std::vector<Near> near[2];
     uint64_t& s = k.rng;
     for (int step = 0; step < steps; step++) {
         long long t = t0 + step;
-        if (k.cur == 0 ||
-            ((step & 255) == 0 && (stopRequested() || found.load(std::memory_order_relaxed) >= 0)))
+        if (k.cur == 0 || ((step & 255) == 0 &&
+                           (stopRequested() || (found && found->load(std::memory_order_relaxed) >= 0))))
             break;
         if (t - k.lastImp > restartAfter) {
             restart(p, sd, k);
@@ -403,9 +405,9 @@ static void tabuSteps(const Params& p, Walk& k, long long t0, int steps, int res
             if (snap) k.bw = k.w;
         }
     }
-    if (k.cur == 0) {
+    if (k.cur == 0 && found) {
         int expect = -1;
-        found.compare_exchange_strong(expect, id);
+        found->compare_exchange_strong(expect, id);
     }
 }
 
@@ -489,6 +491,43 @@ static bool cpuFreeWords(const Params& p, const std::vector<uint64_t>& code, uns
     return done && freeW.size() <= cap;
 }
 
+static int completeCode(const Params& p, const char* init, const char* out, int threads,
+                        Clock::time_point deadline) {
+    if (!init) {
+        fprintf(stderr, "-complete needs -init backbone\n");
+        return 2;
+    }
+    auto code = readCode(init, p);
+    if (code.empty() || !verify(p, code)) {
+        fprintf(stderr, "-complete: backbone missing or not a legal code\n");
+        return 2;
+    }
+    const size_t fixed = code.size();
+    int need = p.M - (int)fixed;
+    int got = 0;
+    if (need > 0) {
+        std::vector<uint64_t> pool;
+        if (cpuFreeWords(p, code, kLnsPoolCap, threads, deadline, pool)) {
+            ColorClique clique(pool, p.d, kLnsBudget, deadline, need);
+            got = (int)clique.best.size();
+            if (got >= need)
+                for (int index : clique.best) code.push_back(pool[index]);
+        }
+        printf("complete: backbone %zu, need %d, pool %zu\n", fixed, need, pool.size());
+    }
+    if (got < need) {
+        printf("RESULT found=0 best=%d completion_deficit=%d\n", need - got, need - got);
+        return 1;
+    }
+    code.resize(p.M);
+    if (!verify(p, code)) return 3;
+    if (!writeCodeFile(out, p.n, p.d, p.w, code)) return 4;
+    printf("complete: backbone %zu + %d pool words  -> CODE COMPLETED by %s\n", fixed, got,
+           need > 0 ? "clique" : "backbone");
+    printf("RESULT found=1 best=0 completion_deficit=0 code_size=%zu\n", code.size());
+    return 0;
+}
+
 // Conflict profile up to K <= KMAX conflicts (-lns): word + indices of the code words it conflicts with.
 #define KMAX 6
 struct NearK {
@@ -553,12 +592,13 @@ static void poolInit(int N, int W, int k, const std::vector<uint64_t>& conf, Poo
 }
 
 static void poolStep(int N, int W, int k, const std::vector<uint64_t>& conf, PoolWalk& pw, long long t0,
-                     int steps, std::atomic<int>& found, int id) {
+                     int steps, std::atomic<int>* found, int id, Clock::time_point deadline) {
     uint64_t& s = pw.rng;
     for (int step = 0; step < steps; step++) {
         long long t = t0 + step;
         if (pw.cost == 0 ||
-            ((step & 63) == 0 && (stopRequested() || found.load(std::memory_order_relaxed) >= 0)))
+            ((step & 63) == 0 && (stopRequested() || (found && (found->load(std::memory_order_relaxed) >= 0 ||
+                                                                Clock::now() >= deadline)))))
             break;
         int pos = 0, cnt = 0;  // u = random conflicting member of S
         for (int q = 0; q < k; q++)
@@ -583,15 +623,16 @@ static void poolStep(int N, int W, int k, const std::vector<uint64_t>& conf, Poo
         pw.cost += bd;
         if (pw.cost < pw.best) pw.best = pw.cost;
     }
-    if (pw.cost == 0) {
+    if (pw.cost == 0 && found) {
         int expect = -1;
-        found.compare_exchange_strong(expect, id);
+        found->compare_exchange_strong(expect, id);
     }
 }
 
 // Run the pool heuristic on `walks` walks for up to `secs`; on success `sel` holds k pool indices.
 static bool cpuPoolClique(const std::vector<uint64_t>& pool, int d, int k, double secs, int walks,
-                          uint64_t seed, int threads, std::vector<int>& sel, int& bestCost) {
+                          uint64_t seed, int threads, std::vector<int>& sel, int& bestCost,
+                          long long moveLimit, Clock::time_point searchDeadline) {
     int N = (int)pool.size(), W = (N + 63) / 64;
     bestCost = -1;
     if (k <= 0 || k > N) return false;
@@ -604,15 +645,31 @@ static bool cpuPoolClique(const std::vector<uint64_t>& pool, int d, int k, doubl
     std::atomic<int> found{-1};
     parFor(walks, threads, [&](int i) { poolInit(N, W, k, conf, pw[i], seed, i); });
     if (stopRequested()) return false;
-    auto t0 = Clock::now();
-    for (long long t = 0; found < 0 && !stopRequested(); t += 5000) {
-        parFor(walks, threads, [&](int i) { poolStep(N, W, k, conf, pw[i], t, 5000, found, i); });
-        if (std::chrono::duration<double>(Clock::now() - t0).count() > secs) break;
+    const auto deadline =
+        std::min(searchDeadline, Clock::now() + std::chrono::duration_cast<Clock::duration>(
+                                                    std::chrono::duration<double>(std::min(secs, 1e7))));
+    int winner = -1;
+    for (long long moves = 0; winner < 0 && !stopRequested();) {
+        constexpr int batch = 5000;
+        int steps = moveLimit >= 0 ? static_cast<int>(std::min<long long>(batch, moveLimit - moves)) : batch;
+        auto* stopOnFirst = moveLimit >= 0 ? nullptr : &found;
+        parFor(walks, threads,
+               [&](int i) { poolStep(N, W, k, conf, pw[i], moves, steps, stopOnFirst, i, deadline); });
+        moves += steps;
+        if (moveLimit >= 0) {
+            auto first =
+                std::find_if(pw.begin(), pw.end(), [](const PoolWalk& walk) { return walk.cost == 0; });
+            if (first != pw.end()) winner = static_cast<int>(first - pw.begin());
+            if (moves >= moveLimit) break;
+        } else {
+            winner = found;
+            if (Clock::now() >= deadline) break;
+        }
     }
     bestCost = 1 << 30;
     for (auto& x : pw) bestCost = std::min(bestCost, x.best);
-    if (found >= 0) sel = pw[found].S;
-    return found >= 0;
+    if (winner >= 0) sel = pw[winner].S;
+    return winner >= 0;
 }
 
 int main(int argc, char** argv) {
@@ -627,17 +684,22 @@ int main(int argc, char** argv) {
         std::clamp((int)std::thread::hardware_concurrency(), 1, 4);  // modest default: shared machines
     uint64_t seed = 1;
     bool tabu = false, scan = false, pt = false, noreseed = false;
+    bool adaptiveCore = false, complete = false;
     int lnsK = 0;
     double dperiod = 0, dtheta = 0.9, dgpu = 3;
     float ptMin = 0.1f, ptMax = 1.5f;
     const char* out = "code.txt";
     const char* init = nullptr;
+    const char* eliteOut = nullptr;
     double limit = 1e30;
     int keep = 1 << 30;
+    WorkBudget work;
+    bool timeOption = false, workOption = false;
     for (int a = 5; a < argc; a++) {
-        const char* valued[] = {"-walks", "-iters",   "-T0",  "-T1",   "-seed", "-dcore",   "-dtheta",
-                                "-dgpu",  "-ptk",     "-ptb", "-tb",   "-mwis", "-mwiscap", "-nearcap",
-                                "-lns",   "-restart", "-o",   "-init", "-time", "-keep",    "-threads"};
+        const char* valued[] = {"-walks",   "-iters",   "-T0",      "-T1",          "-seed",       "-dcore",
+                                "-dtheta",  "-dgpu",    "-ptk",     "-ptb",         "-tb",         "-mwis",
+                                "-mwiscap", "-nearcap", "-lns",     "-restart",     "-o",          "-init",
+                                "-time",    "-keep",    "-threads", "-dcore-iters", "-pool-iters", "-elite"};
         int needed = !strcmp(argv[a], "-pt") ? 2 : 0;
         for (const char* option : valued)
             if (!strcmp(argv[a], option)) needed = 1;
@@ -650,7 +712,7 @@ int main(int argc, char** argv) {
         else if (!strcmp(argv[a], "-threads"))
             threads = std::max(1, atoi(argv[++a]));
         else if (!strcmp(argv[a], "-iters"))
-            p.iters = (long long)atof(argv[++a]);
+            p.iters = parseWorkCount(argv[++a]);
         else if (!strcmp(argv[a], "-T0"))
             p.T0 = atof(argv[++a]);
         else if (!strcmp(argv[a], "-T1"))
@@ -662,11 +724,25 @@ int main(int argc, char** argv) {
         else if (!strcmp(argv[a], "-dcore")) {
             tabu = true;
             dperiod = atof(argv[++a]);
+        } else if (!strcmp(argv[a], "-deterministic"))
+            work.deterministic = true;
+        else if (!strcmp(argv[a], "-dcore-iters")) {
+            work.coreEvery = parseWorkCount(argv[++a]);
+            tabu = workOption = true;
+            if (work.coreEvery < 1) {
+                fprintf(stderr, "need -dcore-iters >= 1\n");
+                return 2;
+            }
+        } else if (!strcmp(argv[a], "-pool-iters")) {
+            work.poolMoves = parseWorkCount(argv[++a]);
+            workOption = true;
         } else if (!strcmp(argv[a], "-dtheta"))
             dtheta = atof(argv[++a]);
         else if (!strcmp(argv[a], "-noreseed"))
             noreseed =
                 true;  // ablation: the D-core only tries to complete a code, walks never restart from B
+        else if (!strcmp(argv[a], "-dcore-adaptive"))
+            adaptiveCore = true;
         else if (!strcmp(argv[a], "-dgpu"))
             dgpu = atof(argv[++a]);
         else if (!strcmp(argv[a], "-pt")) {
@@ -675,6 +751,8 @@ int main(int argc, char** argv) {
             ptMax = atof(argv[++a]);
         } else if (!strcmp(argv[a], "-scan"))
             scan = true;
+        else if (!strcmp(argv[a], "-complete"))
+            complete = true;
         else if (!strcmp(argv[a], "-lns")) {
             scan = true;
             lnsK = std::min(KMAX, atoi(argv[++a]));
@@ -684,9 +762,12 @@ int main(int argc, char** argv) {
             out = argv[++a];
         else if (!strcmp(argv[a], "-init"))
             init = argv[++a];
-        else if (!strcmp(argv[a], "-time"))
+        else if (!strcmp(argv[a], "-elite"))
+            eliteOut = argv[++a];
+        else if (!strcmp(argv[a], "-time")) {
             limit = atof(argv[++a]);
-        else if (!strcmp(argv[a], "-keep"))
+            timeOption = true;
+        } else if (!strcmp(argv[a], "-keep"))
             keep = atoi(argv[++a]);
         else {
             fprintf(stderr, "unknown or unported option %s\n", argv[a]);
@@ -698,20 +779,38 @@ int main(int argc, char** argv) {
         return 2;
     }
     if (pt) tabu = false;  // -pt -dcore: PT walks with the difference core on top
+    if (work.deterministic && (timeOption || dperiod != 0)) {
+        fprintf(stderr, "-deterministic uses -iters and -dcore-iters instead of -time and -dcore\n");
+        return 2;
+    }
+    if ((workOption && !work.deterministic) || work.poolMoves < 0 || work.poolMoves > INT32_MAX - 32 ||
+        p.iters < 0 || (work.deterministic && p.iters == 0)) {
+        fprintf(stderr, "iteration budget options need -deterministic and valid iteration counts\n");
+        return 2;
+    }
+    if (work.deterministic && ((tabu && !scan) || lnsK) && p.iters > INT32_MAX - 32) {
+        fprintf(stderr, "tabu or LNS iteration count exceeds the supported range\n");
+        return 2;
+    }
     if (p.n < 2 || p.n > 64 || p.w < 1 || p.w >= p.n || p.d < 2 || (p.d & 1) || p.M < 2) {
         fprintf(stderr, "need 2<=n<=64, 1<=w<n, even d>=2, M>=2\n");
         return 2;
     }
     printf("n=%d d=%d w=%d M=%d iters/walk=%lld T0=%g T1=%g seed=%llu threads=%d\n", p.n, p.d, p.w, p.M,
            p.iters, p.T0, p.T1, (unsigned long long)seed, threads);
+    if (work.deterministic)
+        printf("fixed work: iters=%lld dcore_interval=%lld pool_moves=%lld\n", p.iters, work.coreEvery,
+               work.poolMoves);
     auto t0 = Clock::now();
     auto secs = [&] { return std::chrono::duration<double>(Clock::now() - t0).count(); };
     auto deadline = [&] {
+        if (work.deterministic) return Clock::time_point::max();
         return t0 + std::chrono::duration_cast<Clock::duration>(
                         std::chrono::duration<double>(std::min(limit, 1e7)));
     };
     std::vector<uint64_t> code;
 
+    if (complete) return completeCode(p, init, out, threads, deadline());
     if (scan) {  // extend the -init code with every word it can take for free (M argument is ignored)
         if (!init) {
             fprintf(stderr, "-scan needs -init file\n");
@@ -732,7 +831,8 @@ int main(int argc, char** argv) {
             const size_t capK = 1u << 23;
             std::vector<std::vector<NearK>> part(threads);
             std::atomic<size_t> nK{0};
-            enumerate(p.n, p.w, threads, Clock::time_point::max(), [&](int t, uint64_t x) {
+            const auto repairDeadline = deadline();
+            const bool profiled = enumerate(p.n, p.w, threads, repairDeadline, [&](int t, uint64_t x) {
                 NearK e;
                 e.x = x;
                 e.cnt = 0;
@@ -743,8 +843,9 @@ int main(int argc, char** argv) {
                     }
                 if (e.cnt >= 1 && e.cnt <= lnsK && nK++ < capK) part[t].push_back(e);
             });
-            if (stopRequested()) {
-                printf("RESULT found=0 best=%d\n", M0);
+            if (!profiled || stopRequested() || Clock::now() >= repairDeadline) {
+                printf("lns: time limit reached during profiling\nRESULT found=0 best=%d code_size=%d\n", M0,
+                       M0);
                 return 1;
             }
             if (nK > capK) {
@@ -767,11 +868,14 @@ int main(int argc, char** argv) {
             for (int k = 1; k <= lnsK; k++) printf(" %d:%d", k, hist[k]);
             printf("\n");
             fflush(stdout);
-            if (prof.empty()) return 1;
+            if (prof.empty()) {
+                printf("RESULT found=0 best=%d code_size=%d\n", M0, M0);
+                return 1;
+            }
             std::mt19937_64 rng(seed);
             std::vector<int> stamp(prof.size(), -1), gainHist(4, 0);
             long long iters = 0, skipped = 0, budgetHit = 0;
-            while (secs() < limit && !stopRequested()) {
+            while (!stopRequested() && (work.deterministic ? iters < p.iters : secs() < limit)) {
                 iters++;
                 const NearK& u = prof[rng() % prof.size()];
                 std::vector<int> R(u.c, u.c + u.cnt);
@@ -799,8 +903,9 @@ int main(int argc, char** argv) {
                     skipped++;
                     continue;
                 }
-                ColorClique cq(pool, p.d, kLnsBudget);  // the D-core completion solver
-                if (cq.budget < 0) budgetHit++;         // best is then only a lower bound, not a proof
+                ColorClique cq(pool, p.d, kLnsBudget, repairDeadline);
+                if (cq.expired()) break;
+                if (cq.budget < 0) budgetHit++;  // best is then only a lower bound, not a proof
                 const std::vector<int>& best = cq.best;
                 gainHist[std::min(3, std::max(0, (int)best.size() - (int)R.size() + 1))]++;
                 if (best.size() > R.size()) {
@@ -809,15 +914,15 @@ int main(int argc, char** argv) {
                         if (std::find(R.begin(), R.end(), j) == R.end()) code.push_back(base[j]);
                     for (int i : best) code.push_back(pool[i]);
                     p.M = (int)code.size();
-                    printf(
-                        "lns: %zu-for-%zu exchange after %lld iterations, %.1fs: code %d -> %d\nRESULT "
-                        "found=1 best=%d\n",
-                        R.size(), best.size(), iters, secs(), M0, p.M, p.M);
                     if (!verify(p, code)) {
                         printf("BUG: LNS code fails verification\n");
                         return 3;
                     }
-                    writeCode(out, p, code);
+                    if (!writeCodeFile(out, p.n, p.d, p.w, code)) return 4;
+                    printf(
+                        "lns: %zu-for-%zu exchange after %lld iterations, %.1fs: code %d -> %d\nRESULT "
+                        "found=1 best=%d code_size=%d\n",
+                        R.size(), best.size(), iters, secs(), M0, p.M, p.M, p.M);
                     printf("verified, written to %s\n", out);
                     return 0;
                 }
@@ -826,14 +931,18 @@ int main(int argc, char** argv) {
                 "lns: %lld iterations in %.1fs (%lld pools > %zu skipped, %lld hit the node budget), "
                 "clique-|R| histogram: <0:%d =0:%d\n",
                 iters, secs(), skipped, kLnsPoolCap, budgetHit, gainHist[0], gainHist[1]);
-            printf("RESULT found=0 best=%d\n", M0);
+            printf("RESULT found=0 best=%d code_size=%d\n", M0, M0);
             return 1;
         }
         std::vector<uint64_t> freeW;
         const unsigned cap = 1u << 22;
-        cpuFreeWords(p, base, cap, threads, Clock::time_point::max(), freeW);
+        bool enumerated = cpuFreeWords(p, base, cap, threads, Clock::time_point::max(), freeW);
+        if (work.deterministic && !enumerated && !stopRequested()) {
+            fprintf(stderr, "scan overflow: deterministic scan needs the full pool (cap %u words)\n", cap);
+            return 2;
+        }
         if (stopRequested()) {
-            printf("RESULT found=0 best=%d\n", M0);
+            printf("RESULT found=0 best=%d code_size=%d\n", M0, M0);
             return 1;
         }
         // ponytail: greedy in ascending order; a max independent set over the free words could add more
@@ -846,13 +955,16 @@ int main(int argc, char** argv) {
         p.M = (int)code.size();
         printf("scan: %llu words in %.2fs, %zu free (cap %u), code %d -> %d\n", total, secs(), freeW.size(),
                cap, M0, p.M);
-        printf("RESULT found=%d best=%d\n", p.M > M0, p.M);
-        if (p.M == M0) return 1;
+        if (p.M == M0) {
+            printf("RESULT found=0 best=%d code_size=%d\n", M0, M0);
+            return 1;
+        }
         if (!verify(p, code)) {
             printf("BUG: extended code fails verification\n");
             return 3;
         }
-        writeCode(out, p, code);
+        if (!writeCodeFile(out, p.n, p.d, p.w, code)) return 4;
+        printf("RESULT found=1 best=%d code_size=%d\n", p.M, p.M);
         printf("verified, written to %s\n", out);
         return 0;
     }
@@ -871,10 +983,11 @@ int main(int argc, char** argv) {
         sd.w.assign(sw.begin(), sw.begin() + sd.k);
         printf("seed: %zu words from %s, keeping %d, adding %d\n", sw.size(), init, sd.k, p.M - sd.k);
     }
-    const bool snap = dperiod > 0;  // each walk keeps its lowest-cost code for the difference core
+    const bool snap =
+        dperiod > 0 || work.coreEvery > 0;  // each walk keeps its lowest-cost code for the difference core
     parFor(walks, threads, [&](int i) { initWalk(p, tabu || pt ? sd : Seed{}, W[i], seed, i, snap); });
     if (stopRequested()) {
-        printf("RESULT found=0 best=-1 bestEver=-1 moves=0 secs=%.2f\n", secs());
+        printf("RESULT found=0 best=-1 bestEver=-1 moves=0 secs=%.2f walk_cost=-1\n", secs());
         return 1;
     }
     std::vector<int> hc(walks);
@@ -901,18 +1014,80 @@ int main(int argc, char** argv) {
     std::future<CoreResult> coreJob;
     std::vector<uint64_t> coreCode;  // set when the difference-core step completes a code itself
     int f = -1;
-    for (; t < p.iters && f < 0 && coreCode.empty() && secs() < limit && !stopRequested(); t += chunk) {
+    auto* stopOnFirst = work.deterministic ? nullptr : &found;
+    const auto coreDeadline = deadline();
+    long long dcoreRounds = 0;
+    BackboneHistory backboneHistory;
+    // Difference core across walks (CHILS D-core / CMSA idea, new for code search):
+    // words present in >= dtheta of the elite walks (lowest best cost, using each walk's
+    // best snapshot) form a backbone B, made pairwise compatible greedily; a scan gives
+    // the pool of all words compatible with B, and an exact max clique (MCQ, on its own
+    // thread so the walks keep searching) decides whether B extends to M words.
+    // Proven-dead backbones raise theta in the baseline. Adaptive rounds retain the proof for
+    // later rounds. Other unsuccessful rounds may reseed some of the walks from B.
+    auto reseed = [&](const std::vector<uint64_t>& B) {
+        if (stopRequested() || (work.deterministic && t >= p.iters)) return;
+        for (int i = 0; i < walks; i++) hostBestEver = std::min(hostBestEver, W[i].best);
+        if (noreseed) return;
+        sd.w = B;
+        sd.k = (int)B.size();
+        if (pt) {  // restart the hotter half of every ladder from the backbone
+            parFor(walks, threads, [&](int i) {
+                if (hTw[i] >= ladder[PTL / 2]) reseedWalk(p, sd, W[i]);
+            });
+            return;
+        }
+        for (int i = 0; i < walks; i += 2) {
+            W[i].lastImp = -(1ll << 60);
+            W[i].best = 1 << 30;
+        }
+    };
+    auto applyCoreResult = [&](const CoreResult& R, bool allowReseed) {
+        if (R.finishedAt > coreDeadline) return;
+        int got = (int)R.clique.size(), need = p.M - (int)R.B.size();
+        if (got >= need && need > 0) {
+            coreCode = R.B;
+            for (int i = 0; i < need; i++) coreCode.push_back(R.pool[R.clique[i]]);
+        }
+        bool dead = R.exact && got < need;
+        printf(
+            "  dcore %.1fs (started %.1fs): theta %.3f, %d elite (best %d..%d), backbone %zu, "
+            "need %d, pool %zu, clique %d%s%s\n",
+            secs(), R.t, R.theta, R.ne, R.c0, R.c1, R.B.size(), need, R.pool.size(), got,
+            R.exact ? " (exact)" : " (budget hit, lower bound)",
+            got >= need ? "  -> CODE COMPLETED"
+            : dead      ? "  -> backbone dead"
+                        : "");
+        fflush(stdout);
+        if (dead) {
+            if (adaptiveCore)
+                backboneHistory.rememberImpossible(R.B);
+            else
+                dtheta = 1 - (1 - dtheta) / 2;
+        } else if (allowReseed && coreCode.empty()) {
+            reseed(R.B);
+        }
+    };
+    for (long long batch = 0; t < p.iters && f < 0 && coreCode.empty() && !stopRequested() &&
+                              (work.deterministic || secs() < limit);
+         ++batch) {
+        int steps = work.batchSize(t, p.iters, chunk);
         parFor(walks, threads, [&](int i) {
             if (tabu)
-                tabuSteps(p, W[i], t, chunk, restartAfter, sd, snap, found, i);
+                tabuSteps(p, W[i], t, steps, restartAfter, sd, snap, stopOnFirst, i);
             else
-                annealSteps(p, W[i], t, chunk, pt ? &hTw[i] : nullptr, true, snap, found, i);
+                annealSteps(p, W[i], t, steps, pt ? &hTw[i] : nullptr, true, snap, stopOnFirst, i);
         });
+        t += steps;
         f = found;
         for (int i = 0; i < walks; i++) hc[i] = W[i].cur;
+        if (work.deterministic) {
+            auto winner = std::find(hc.begin(), hc.end(), 0);
+            if (winner != hc.end()) f = static_cast<int>(winner - hc.begin());
+        }
         if (pt && f < 0) {
             for (int g = 0; g + PTL <= walks; g += PTL)
-                for (int k = (int)((t / chunk) & 1); k + 1 < PTL; k += 2) {
+                for (int k = (int)(batch & 1); k + 1 < PTL; k += 2) {
                     int a = atTemp[g + k], b = atTemp[g + k + 1];
                     double x = (1.0 / ladder[k] - 1.0 / ladder[k + 1]) * (hc[a] - hc[b]);
                     ptTried++;
@@ -927,58 +1102,17 @@ int main(int argc, char** argv) {
         if (secs() - lastPrint > 2 || f >= 0) {
             int best = *std::min_element(hc.begin(), hc.end());
             lastPrint = secs();
-            printf("  t=%lld  best cost=%d  %.1fs  %.3g moves/s\n", t + chunk, best, lastPrint,
-                   (double)(t + chunk) * walks / lastPrint);
+            printf("  t=%lld  best cost=%d  %.1fs  %.3g moves/s\n", t, best, lastPrint,
+                   (double)t * walks / lastPrint);
             fflush(stdout);
         }
-        if ((tabu || pt) && dperiod > 0 && f < 0 && !stopRequested()) {
-            // Difference core across walks (CHILS D-core / CMSA idea, new for code search):
-            // words present in >= dtheta of the elite walks (lowest best cost, using each walk's
-            // best snapshot) form a backbone B, made pairwise compatible greedily; a scan gives
-            // the pool of all words compatible with B, and an exact max clique (MCQ, on its own
-            // thread so the walks keep searching) decides whether B extends to M words.
-            // Proven-dead backbones raise theta; otherwise even walks restart from B with their
-            // best forgotten (odd walks keep their trajectories for diversity).
-            auto reseed = [&](const std::vector<uint64_t>& B) {
-                if (stopRequested()) return;
-                for (int i = 0; i < walks; i++) hostBestEver = std::min(hostBestEver, W[i].best);
-                if (noreseed) return;
-                sd.w = B;
-                sd.k = (int)B.size();
-                if (pt) {  // restart the hotter half of every ladder from the backbone
-                    parFor(walks, threads, [&](int i) {
-                        if (hTw[i] >= ladder[PTL / 2]) reseedWalk(p, sd, W[i]);
-                    });
-                    return;
-                }
-                for (int i = 0; i < walks; i += 2) {
-                    W[i].lastImp = -(1ll << 60);
-                    W[i].best = 1 << 30;
-                }
-            };
-            if (coreJob.valid() && coreJob.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-                CoreResult R = coreJob.get();
-                int got = (int)R.clique.size(), need = p.M - (int)R.B.size();
-                if (got >= need && need > 0) {
-                    coreCode = R.B;
-                    for (int i = 0; i < need; i++) coreCode.push_back(R.pool[R.clique[i]]);
-                }
-                bool dead = R.exact && got < need;
-                printf(
-                    "  dcore %.1fs (started %.1fs): theta %.3f, %d elite (best %d..%d), backbone %zu, "
-                    "need %d, pool %zu, clique %d%s%s\n",
-                    secs(), R.t, R.theta, R.ne, R.c0, R.c1, R.B.size(), need, R.pool.size(), got,
-                    R.exact ? " (exact)" : " (budget hit, lower bound)",
-                    got >= need ? "  -> CODE COMPLETED"
-                    : dead      ? "  -> backbone dead"
-                                : "");
-                fflush(stdout);
-                if (dead)
-                    dtheta = 1 - (1 - dtheta) / 2;
-                else if (coreCode.empty())
-                    reseed(R.B);
-            }
-            if (!coreJob.valid() && coreCode.empty() && !stopRequested() && secs() - lastCore > dperiod) {
+        if (snap && f < 0 && !stopRequested()) {
+            if (coreJob.valid() && coreJob.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+                applyCoreResult(coreJob.get(), !gStop);
+            bool coreDue = work.deterministic ? work.coreDue(t) : secs() - lastCore > dperiod;
+            if (!coreJob.valid() && coreCode.empty() && !stopRequested() && coreDue &&
+                Clock::now() < coreDeadline) {
+                ++dcoreRounds;
                 lastCore = secs();
                 for (int i = 0; i < walks; i++) {
                     hc[i] = W[i].best;
@@ -986,44 +1120,40 @@ int main(int argc, char** argv) {
                 }
                 std::vector<int> order(walks);
                 for (int i = 0; i < walks; i++) order[i] = i;
-                std::sort(order.begin(), order.end(), [&](int a, int b) { return hc[a] < hc[b]; });
+                std::sort(order.begin(), order.end(),
+                          [&](int a, int b) { return hc[a] == hc[b] ? a < b : hc[a] < hc[b]; });
                 int ne = 0;
                 while (ne < walks / 2 && (ne < 8 || hc[order[ne]] <= hc[order[0]] + 1)) ne++;
                 ne = std::max(ne, 1);
-                std::unordered_map<uint64_t, int> freq;
-                for (int e = 0; e < ne; e++)
-                    for (uint64_t x : W[order[e]].bw) freq[x]++;
-                std::vector<std::pair<int, uint64_t>> fw;
-                for (auto& [x, c] : freq)
-                    if (c >= dtheta * ne) fw.push_back({c, x});
-                std::sort(fw.rbegin(), fw.rend());
+                auto snapshot = [&](int elite) { return W[order[elite]].bw.data(); };
+                auto candidates = consensusWords(ne, p.M, dtheta, snapshot);
                 CoreResult R;
                 R.t = secs();
                 R.theta = dtheta;
                 R.ne = ne;
                 R.c0 = hc[order[0]];
                 R.c1 = hc[order[ne - 1]];
-                for (auto& [c, x] : fw) {
-                    bool ok = true;
-                    for (auto y : R.B)
-                        if (popc(x ^ y) < p.d) {
-                            ok = false;
-                            break;
-                        }
-                    if (ok) R.B.push_back(x);
-                }
+                R.B = compatibleBackbone(candidates, p.d);
+                if (adaptiveCore && !backboneHistory.prepare(
+                                        R.B, p.d, [&] { return consensusWords(ne, p.M, 0.0, snapshot); },
+                                        [&] { return stopRequested() || Clock::now() >= coreDeadline; }))
+                    continue;
                 bool small =
                     cpuFreeWords(p, R.B, 1u << 20, threads, deadline(), R.pool) && R.pool.size() <= 2000;
                 if (stopRequested()) break;
                 std::vector<int> sel;
                 int gbest = -1, needN = p.M - (int)R.B.size();
+                uint64_t roundSeed =
+                    seed +
+                    static_cast<uint64_t>(work.deterministic ? t : static_cast<long long>(secs() * 1000));
                 if (needN <= 0) {
                     coreCode.assign(R.B.begin(), R.B.begin() + p.M);
                     printf("  dcore %.1fs: backbone of %zu words is already a code  -> CODE COMPLETED\n",
                            secs(), R.B.size());
                 } else if (small && dgpu > 0 &&
-                           cpuPoolClique(R.pool, p.d, needN, dgpu, std::max(walks, 2 * threads),
-                                         seed + (uint64_t)(secs() * 1000), threads, sel, gbest)) {
+                           cpuPoolClique(R.pool, p.d, needN, dgpu, std::max(walks, 2 * threads), roundSeed,
+                                         threads, sel, gbest, work.deterministic ? work.poolMoves : -1,
+                                         coreDeadline)) {
                     coreCode = R.B;
                     for (int i : sel) coreCode.push_back(R.pool[i]);
                     printf(
@@ -1038,15 +1168,18 @@ int main(int argc, char** argv) {
                             secs(), dgpu, gbest, needN, R.pool.size());
                     fflush(stdout);
                     int d = p.d;
-                    auto prom = std::make_shared<std::promise<CoreResult>>();
-                    coreJob = prom->get_future();
-                    // detached: a std::async future would make main wait for the MCQ at exit
-                    std::thread([R, d, prom]() mutable {
-                        ColorClique cq(R.pool, d, 10000000);
+                    auto solveCore = [R, d, coreDeadline]() mutable {
+                        ColorClique cq(R.pool, d, 10000000, coreDeadline);
                         R.clique = cq.best;
-                        R.exact = cq.budget >= 0;
-                        prom->set_value(std::move(R));
-                    }).detach();
+                        R.exact = cq.budget >= 0 && !cq.expired();
+                        R.finishedAt = Clock::now();
+                        return R;
+                    };
+                    if (work.deterministic) {
+                        applyCoreResult(solveCore(), !stopRequested());
+                    } else {
+                        coreJob = std::async(std::launch::async, std::move(solveCore));
+                    }
                 } else {
                     printf("  dcore %.1fs: theta %.3f, backbone %zu, pool %zu too large for exact clique%s\n",
                            secs(), dtheta, R.B.size(), R.pool.size(), noreseed ? "" : ", reseeding");
@@ -1055,18 +1188,20 @@ int main(int argc, char** argv) {
             }
         }
     }
-    double el = secs();
+    // Drain the last host job after cancellation. Only results finished before the cutoff are eligible.
+    const auto stoppedAt = Clock::now();
+    const auto coreCutoff = std::min(stoppedAt, coreDeadline);
+    gStop = true;
+    if (auto last = collectCoreAtCutoff(coreJob, coreCutoff); last && f < 0 && coreCode.empty())
+        applyCoreResult(*last, false);
+    double el = std::chrono::duration<double>(stoppedAt - t0).count();
     for (int i = 0; i < walks; i++) hc[i] = W[i].cur;
     int best = *std::min_element(hc.begin(), hc.end());
-    printf("cpu: %s, %d walks x %lld moves, %.2fs, %.3g moves/s\n", f >= 0 ? "FOUND" : "not found", walks, t,
-           el, (double)t * walks / el);
     if (pt)
         printf("pt: %d ladders of %d, T %.3g..%.3g, swap acceptance %.1f%%\n", walks / PTL, PTL, ptMin, ptMax,
                100.0 * ptSwapped / std::max(1ll, ptTried));
     int bestEver = std::min(best, hostBestEver);  // tabu walks wander, so also report the lowest cost reached
     for (auto& k : W) bestEver = std::min(bestEver, k.best);
-    printf("RESULT found=%d best=%d bestEver=%d moves=%lld secs=%.2f%s\n", f >= 0 || !coreCode.empty(), best,
-           bestEver, t, el, coreCode.empty() ? "" : " (completed by difference core)");
     {  // self-check: walk 0's incrementally maintained cost must match a recomputation
         long long re = 0;
         for (int i = 0; i < p.M; i++)
@@ -1078,17 +1213,39 @@ int main(int argc, char** argv) {
             return 3;
         }
     }
-    if (!coreCode.empty())
-        code = coreCode;
-    else if (f < 0)
-        return 1;
-    else
-        code = W[f].w;
-    if (!verify(p, code)) {
-        printf("BUG: reported code fails verification\n");
-        return 3;
+    bool completedByCore = !coreCode.empty();
+    bool solved = f >= 0 || completedByCore;
+    if (solved) {
+        code = completedByCore ? std::move(coreCode) : std::move(W[f].w);
+        if (code.size() != static_cast<size_t>(p.M) || !verify(p, code)) {
+            fprintf(stderr, "BUG: reported code fails verification\n");
+            return 3;
+        }
+        if (!writeCodeFile(out, p.n, p.d, p.w, code)) return 4;
+        printf("verified, written to %s\n", out);
+    } else if (eliteOut) {
+        std::vector<size_t> order(W.size());
+        std::iota(order.begin(), order.end(), 0);
+        std::stable_sort(order.begin(), order.end(),
+                         [&](size_t a, size_t b) { return W[a].best < W[b].best; });
+        int tries = (int)std::max(1.0, std::min(64.0, 4e8 / ((double)p.M * p.M)));
+        for (size_t i = 0; i < std::min(order.size(), static_cast<size_t>(tries)); ++i) {
+            const auto& walk = W[order[i]];
+            auto elite = legalSubcode(snap ? walk.bw : walk.w, p.d);
+            if (elite.size() < static_cast<size_t>(p.M - 1)) continue;
+            if (!verify(p, elite)) return 3;
+            if (!writeCodeFile(eliteOut, p.n, p.d, p.w, elite)) return 4;
+            printf("elite: legal code of %zu words (from walk cost %d) written to %s\n", elite.size(),
+                   walk.best, eliteOut);
+            break;
+        }
     }
-    writeCode(out, p, code);
-    printf("verified, written to %s\n", out);
-    return 0;
+    printf("cpu: %s, %d walks x %lld moves, %.2fs, %.3g moves/s\n", solved ? "FOUND" : "not found", walks, t,
+           el, (double)t * walks / el);
+    printf(
+        "RESULT found=%d best=%d bestEver=%d moves=%lld secs=%.2f walk_cost=%d walks=%d "
+        "dcore_rounds=%lld%s\n",
+        solved, best, bestEver, t, el, best, walks, dcoreRounds,
+        completedByCore ? " (completed by difference core)" : "");
+    return solved ? 0 : 1;
 }

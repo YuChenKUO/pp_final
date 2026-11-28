@@ -1,6 +1,6 @@
 NVCC ?= $(if $(wildcard /usr/local/cuda/bin/nvcc),/usr/local/cuda/bin/nvcc,nvcc)
 
-bin/cwsa: src/cwsa.cu src/code_io.h
+bin/cwsa: src/cwsa.cu src/code_io.h src/dcore.h src/work_budget.h
 	mkdir -p bin
 	$(NVCC) -O3 -std=c++17 -gencode arch=compute_86,code=sm_86 -gencode arch=compute_89,code=sm_89 -o $@ $<
 
@@ -8,7 +8,7 @@ clean:
 	rm -f bin/cwsa bin/cwsa_cpu bin/echols_seed code.txt
 
 # CPU port of cwsa (same options, host threads instead of a GPU): the baseline for the GPU speed-up
-bin/cwsa_cpu: src/cwsa_cpu.cpp src/code_io.h
+bin/cwsa_cpu: src/cwsa_cpu.cpp src/code_io.h src/dcore.h src/work_budget.h
 	mkdir -p bin
 	g++ -O3 -std=c++17 -mpopcnt -pthread -o $@ $<
 
