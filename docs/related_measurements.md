@@ -1,6 +1,6 @@
 # 相近論文的量測項目整理
 
-整理日期：2026-11-27。這份筆記不納入 git，已加到 `.git/info/exclude`。
+初版整理日期為 2026-11-27。目前的量測順序見 [第一輪 Benchmark](research_positioning.md#第一輪-benchmark)。
 「可信度」欄說明細節的出處：**全文**表示讀過評估章節；**摘要**表示只看過摘要或搜尋結果，細節需要再核對原文。
 
 ## 總表
@@ -14,29 +14,24 @@
 | Helbecque et al., *A Chapel-Based Multi-GPU Branch-and-Bound* | Euro-Par 2024 Workshops | Permutation flowshop B&B | Strong scaling efficiency（8×A100 上 63%，AMD MI50 平均 75%） | 未讀到 | 多 GPU 節點 | 摘要 |
 | *Parallel Self-Avoiding Walks for LABS*（sokolskew） | J. Comput. Sci. 2024（不在目標會議，但問題最像） | LABS（二元序列）的 GPU 平行 walks | **新的 best-known 結果**（17 個，Table 1）、評估速率（solution evaluations/s）和 speedup（vs. lssOrel，Fig. 5）、速率對 block 數的曲線（Fig. 2）、**用指數分布模型估計 P(找到最優)**（Fig. 3） | lssOrel（單執行緒和 6 執行緒） | 每個長度跑 100 次，每次上限 4 天；A100 | 全文（部分來自 HTML 版摘要） |
 
-## 共通點
+## 文獻指標與本研究量測的對照
 
-1. **搜尋類的論文都量 TTS 和成功率。** DABS 每個 instance 跑 1000 次，LABS 跑 100 次。我們目前每個 target 只跑 5 個 seeds，相比之下偏少。
-2. **系統類的論文（PACT、PPoPP）量的是吞吐量、speedup、load balance 和 profiler 指標**，不太在意解的品質分布。
-3. **跟 exact solver 或商用 solver 比**：DABS 把 Gurobi 加進比較，報告的是 gap。
-4. **機制分析**：DABS 的 Table V、VI 統計「哪個元件被用最多」和「哪個元件第一個找到解」。這跟我們想做的 D-core 機制分析很像，例如 backbone 大小、pool 大小、補完成功是在哪個階段發生。
-5. **多 GPU 或資源 scaling**：Almasri 做多 GPU，LABS 做 block 數 sweep。對應到我們這邊就是 walks 數量的 sweep。
+| 文獻量測 | 本研究對應指標 | 量測順序 |
+| --- | --- | --- |
+| DABS 的 target success probability、TTS 和 TTS histogram | 固定時限的 success rate、TTS 和 cumulative success curve。Timeout 保留在分母，PAR-2 則補充呈現超時的成本 | Phase 1 |
+| DABS Table V 的使用頻率和 Table VI 的 first-best attribution | 分開記方法被選中的次數、分到的時間和 verified wins。單次延伸另記 first success source，跨批次 completion 另記來源方法和最後找到新解的方法 | Phases 1–3 |
+| DABS 的多種 search algorithms 和跨 pool 的 Xrossover | 各方法獨自解出與重疊解出的題數、按題型的 success rate，以及同樣預算下 multi-method vs. single-method pools 的 completion success rate 和 completion time | Phases 1–2 的研究對照 |
+| DABS 的 objective quality 與 gap，以及 LABS 的 best-known results | 改善題數、總 lower-bound gain、每 GPU hour 的 gain、verified code size 與 dated reference。正式的上下界差距需要另有可引用的 upper bound | Phases 2–3 |
+| ABS 和 LABS 的 search throughput，LABS 的 parallelism sensitivity | 在同一 search engine 內量 throughput 和 walk count 的關係。PT proposals/s 和 tabu steps/s 分別報告 | GPU scalability 有主張時補量 |
+| Almasri et al. 的 stage timing、load balance 和 profiler metrics | 量 stage timing、CPU/GPU overlap、peak GPU memory，視瓶頸再看 per-block work imbalance 或 profiler metrics | GPU 效能分析有需要時補量 |
+| Almasri et al.、Alabandi et al. 的 runtime 和 speedup，以及 Helbecque et al. 的 strong-scaling efficiency | 首輪報固定預算下的搜尋結果。若要主張 speedup 或 multi-GPU strong scaling，另設對應的 fixed-work experiment | GPU 效能分析有需要時補量 |
 
-## 對我們的建議（對照論文第 4 節）
-
-| 我們已有的 | 建議補上 | 參考 |
-|---|---|---|
-| 每個 target 的成功率、TTS、PAR-2 | TTS 或成功時間的分布圖，加上 ECDF | DABS Fig. 5、7 |
-| 5 個 seeds | 規模小的 target 增加重複次數；或改報 success probability 的信賴區間 | DABS（1000 次）、LABS（100 次） |
-| 記錄 backbone 和 pool 大小 | 「成功的補完來自哪個來源」的比例表（GPU heuristic、host clique、一般搜尋） | DABS Table VI |
-| `walks_sweep.sh` | 吞吐量對 walks 數量的曲線，以及成功率對 walks 數量的曲線 | LABS Fig. 2、Almasri Fig. 4 |
-| warp 和 block kernel 兩種版本 | 各階段時間拆解，加上 SM 和 bandwidth 使用率 | Almasri Fig. 5 與 profiling |
-| Echols、CPU port | 可以考慮加一個 exact 或 SAT／ILP solver 當參考上界 | DABS（Gurobi） |
+DABS 對每個 instance 執行 1,000 次，透過 TTS 和各方法的使用頻率描述 search behavior。LABS 用重複執行和達標所需的 sequence evaluations 建立 probability model，並報 search throughput 和 best-known results。兩篇的重複次數提供參考。本研究首輪以每題每方法 5 seeds 起步，跨題估計以 instance 為單位。 [DABS Experimental Results](https://arxiv.org/html/2207.03069#S6) · [LABS Experimental Results](https://arxiv.org/html/2210.15962)
 
 ## 來源
 
 - DABS：<https://arxiv.org/abs/2207.03069>（ar5iv HTML 版：<https://ar5iv.labs.arxiv.org/html/2207.03069>），DOI 10.1109/IPDPSW59300.2023.00060
-- ABS：DOI 10.1145/3404397.3404423；<https://www.hiroshima-u.ac.jp/system/files/147995/20200817_pr01.pdf>
+- ABS：[原論文 DOI 10.1145/3404397.3404423](https://doi.org/10.1145/3404397.3404423)；[DABS 論文 PDF](https://arxiv.org/pdf/2207.03069)
 - Almasri et al.：<https://arxiv.org/abs/2212.01473>、<https://ieeexplore.ieee.org/document/10364576>
 - Alabandi et al.：<https://userweb.cs.txstate.edu/~mb92/papers/ppopp20.pdf>，DOI 10.1145/3332466.3374519
 - Helbecque et al.：<https://link.springer.com/chapter/10.1007/978-3-031-90200-0_37>
