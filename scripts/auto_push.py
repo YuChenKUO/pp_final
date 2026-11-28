@@ -49,6 +49,9 @@ METHODS = ["pt", "lns", "tabu", "xline"]
 # Thompson draw multipliers. benchmarks/elite_pair (11-28): after 99 PT failures LNS won 0 times, from the
 # elite or from the record, so LNS keeps a small share only.
 METHOD_WEIGHT = {"lns": 0.3}
+# per-d slice multiplier: d=6 walks stay in the record's basin for minutes; the first d=6 record
+# (A(36,6,5) 631, 11-28) came only in a 480 s slice, after 60-240 s ones had all failed
+BASE_MULT = {6: 4}
 # extra cwsa flags for PT/tabu+D-core (set from --dcore-extra)
 DCORE_EXTRA = []
 BIN = os.environ.get("BIN", str(ROOT / "bin/cwsa"))
@@ -193,6 +196,7 @@ class Scheduler:
             self.load_stats()
         for e in entries.values():
             s = state.setdefault(e["id"], {"fails": 0, "method": 0, "wins": 0})
+            s["d"] = e["key"][1]
             if s["fails"] == 0 and s["wins"] == 0:
                 s["method"], s["probs"] = self.pick(e, None)
             heapq.heappush(self.heap, (self.score(e, s), e["id"]))
@@ -298,6 +302,7 @@ class Scheduler:
         """The time actually given: 4x for promising entries (won before, or the last PT/tabu attempt
         reached cost <= 1), capped at max_slice. Retirement still uses slice()."""
         boost = 4 if s.get("wins", 0) > 0 or s.get("be", 99) <= 1 else 1
+        boost *= BASE_MULT.get(s.get("d"), 1)
         return min(self.slice(s) * boost, max(self.max_slice, self.slice(s)))
 
 
