@@ -32,6 +32,8 @@ VARIANTS = {
     "thnr": ["-pt", "0.5", "5.0", "-walks", "2048", "-dcore", "10", "-iters", "1e9"],
     "hot": ["-pt", "1.0", "8.0", "-walks", "2048", "-dcore", "10", "-iters", "1e9"],
     "mwisbig": ["-pt", "0.3", "3.0", "-walks", "2048", "-mwis", "8", "-mwiscap", "200000"] + PT,
+    "tabu2k": ["-tabu", "-walks", "2048"] + PT,
+    "tabuw": ["-tabu", "-weight", "-walks", "2048"] + PT,
     "mwis": ["-pt", "0.3", "3.0", "-walks", "2048", "-mwis", "8"] + PT,
 }
 
