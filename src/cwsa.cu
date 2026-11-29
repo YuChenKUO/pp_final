@@ -55,6 +55,7 @@
 // searches, then print RESULT and exit normally.
 static_assert(std::atomic<bool>::is_always_lock_free, "stop flag must be signal-safe");
 static std::atomic<bool> gStop{false};
+using SearchClock = std::chrono::steady_clock;
 
 #define CK(x)                                                                                  \
     do {                                                                                       \
@@ -947,7 +948,7 @@ __global__ void tabuKernel(Params p, int walks, Walks st, long long t0, int step
 // Maximality scan (-scan): enumerate all C(n,w) weight-w words and collect the ones at distance
 // >= d from every word of a given code. Any such word extends the code for free. Thread i starts
 // at the (i*chunk)-th combination in numeric (= colex) order, unranked with the combinatorial
-// number system, then steps with Gosper's hack. The code sits in shared memory.
+// number system, then steps with Gosper's hack. The code can be cached in shared memory.
 __device__ uint64_t unrank(unsigned long long r, int n, int w, const unsigned long long* C) {
     uint64_t x = 0;  // C[a*65+b] = binom(a, b), saturated
     for (int k = w; k >= 1; k--) {
@@ -959,21 +960,25 @@ __device__ uint64_t unrank(unsigned long long r, int n, int w, const unsigned lo
     return x;
 }
 
+template <bool CacheCode>
 __global__ void scanKernel(int n, int w, int d, const uint64_t* code, int M, unsigned long long total,
                            unsigned long long chunk, const unsigned long long* C, uint64_t* out,
-                           unsigned long long* nOut, unsigned cap) {
+                           unsigned long long* nOut, unsigned cap, unsigned long long offset) {
     extern __shared__ uint64_t sc[];
-    for (int j = threadIdx.x; j < M; j += blockDim.x) sc[j] = code[j];
-    __syncthreads();
-    unsigned long long start = (blockIdx.x * (unsigned long long)blockDim.x + threadIdx.x) * chunk;
+    if constexpr (CacheCode) {
+        for (int j = threadIdx.x; j < M; j += blockDim.x) sc[j] = code[j];
+        __syncthreads();
+        code = sc;
+    }
+    unsigned long long start = offset + (blockIdx.x * (unsigned long long)blockDim.x + threadIdx.x) * chunk;
     if (start >= total) return;
     uint64_t x = unrank(start, n, w, C);
     int last = 0;  // code word that rejected the previous x: consecutive x differ in a few bits, so
                    // it usually rejects this one too (only reorders the test, same accepted set)
     for (unsigned long long k = 0; k < chunk && start + k < total; k++) {
-        bool ok = M == 0 || popc(x ^ sc[last]) >= d;
+        bool ok = M == 0 || popc(x ^ code[last]) >= d;
         for (int j = 0; j < M && ok; j++)
-            if (popc(x ^ sc[j]) < d) {
+            if (popc(x ^ code[j]) < d) {
                 ok = false;
                 last = j;
             }
@@ -1516,10 +1521,29 @@ struct CoreResult {  // one difference-core round, solved on a host thread
     int ne = 0, c0 = 0, c1 = 0;
 };
 
+enum class PoolScan { complete, spaceLimit, poolLimit, timeLimit };
+
+static const char* poolScanStatus(PoolScan status) {
+    switch (status) {
+        case PoolScan::complete:
+            return "complete";
+        case PoolScan::spaceLimit:
+            return "search space exceeds scan limit";
+        case PoolScan::poolLimit:
+            return "candidate count exceeds pool limit";
+        case PoolScan::timeLimit:
+            return "scan interrupted by time limit or stop request";
+    }
+    return "unknown";
+}
+
 // All weight-w words at distance >= d from every word of `code` (GPU scan of all C(n,w) words).
-// Returns false if the scan is too large or more than `cap` words are free.
-static bool gpuFreeWords(const Params& p, const std::vector<uint64_t>& code, unsigned cap,
-                         std::vector<uint64_t>& freeW) {
+// A failed or interrupted scan leaves no pool for the completion solver.
+static PoolScan gpuFreeWords(const Params& p, const std::vector<uint64_t>& code, unsigned cap,
+                             std::vector<uint64_t>& freeW, SearchClock::time_point deadline) {
+    freeW.clear();
+    auto stopped = [&] { return gStop || SearchClock::now() >= deadline; };
+    if (stopped()) return PoolScan::timeLimit;
     static std::vector<unsigned long long> Cb;
     if (Cb.empty()) {
         Cb.assign(65 * 65, 0);
@@ -1532,10 +1556,14 @@ static bool gpuFreeWords(const Params& p, const std::vector<uint64_t>& code, uns
         }
     }
     unsigned long long total = Cb[p.n * 65 + p.w];
-    if (total > 2e11 || code.size() * 8 > 96 * 1024 || (code.empty() && total > cap)) return false;
+    if (total > 2e11) return PoolScan::spaceLimit;
+    if (code.empty() && total > cap) return PoolScan::poolLimit;
     const int threads = 256, blocks = 4096;
-    unsigned long long chunk =
-        (total + (unsigned long long)threads * blocks - 1) / ((unsigned long long)threads * blocks);
+    constexpr unsigned long long lanes = (unsigned long long)threads * blocks;
+    int maxSmem;
+    CK(cudaDeviceGetAttribute(&maxSmem, cudaDevAttrMaxSharedMemoryPerBlockOptin, 0));
+    size_t codeBytes = code.size() * sizeof(uint64_t);
+    bool cacheCode = codeBytes <= (size_t)std::min(maxSmem, 96 * 1024);
     uint64_t *dCode, *dOut;
     unsigned long long* dC;
     unsigned long long* dN;
@@ -1546,22 +1574,36 @@ static bool gpuFreeWords(const Params& p, const std::vector<uint64_t>& code, uns
     if (!code.empty()) CK(cudaMemcpy(dCode, code.data(), 8 * code.size(), cudaMemcpyHostToDevice));
     CK(cudaMemcpy(dC, Cb.data(), 8 * Cb.size(), cudaMemcpyHostToDevice));
     CK(cudaMemset(dN, 0, sizeof(*dN)));
-    int sm = (int)(8 * code.size());
-    if (sm > 0) CK(cudaFuncSetAttribute(scanKernel, cudaFuncAttributeMaxDynamicSharedMemorySize, sm));
-    scanKernel<<<blocks, threads, sm>>>(p.n, p.w, p.d, dCode, (int)code.size(), total, chunk, dC, dOut, dN,
-                                        cap);
-    CK(cudaGetLastError());
-    unsigned long long n;
-    CK(cudaMemcpy(&n, dN, sizeof(n), cudaMemcpyDeviceToHost));
-    bool ok = n <= cap;
-    freeW.resize(std::min<unsigned long long>(n, cap));
-    if (!freeW.empty()) CK(cudaMemcpy(freeW.data(), dOut, 8 * freeW.size(), cudaMemcpyDeviceToHost));
-    std::sort(freeW.begin(), freeW.end());  // the D-core pool in a fixed order, not the atomics' order
+    unsigned long long n = 0;
+    unsigned long long chunk = cacheCode ? (total + lanes - 1) / lanes : 4;
+    if (cacheCode && codeBytes > 0) {
+        CK(cudaFuncSetAttribute(scanKernel<true>, cudaFuncAttributeMaxDynamicSharedMemorySize,
+                                (int)codeBytes));
+    }
+    if (!cacheCode)
+        printf("pool enum: %zu backbone words in global memory, scanning in batches\n", code.size());
+    for (unsigned long long offset = 0; offset < total && n <= cap && !stopped(); offset += lanes * chunk) {
+        if (cacheCode) {
+            scanKernel<true><<<blocks, threads, codeBytes>>>(p.n, p.w, p.d, dCode, (int)code.size(), total,
+                                                             chunk, dC, dOut, dN, cap, offset);
+        } else {
+            scanKernel<false><<<blocks, threads>>>(p.n, p.w, p.d, dCode, (int)code.size(), total, chunk, dC,
+                                                   dOut, dN, cap, offset);
+        }
+        CK(cudaGetLastError());
+        CK(cudaMemcpy(&n, dN, sizeof(n), cudaMemcpyDeviceToHost));
+    }
+    PoolScan status = stopped() ? PoolScan::timeLimit : n > cap ? PoolScan::poolLimit : PoolScan::complete;
+    if (status == PoolScan::complete) {
+        freeW.resize(n);
+        if (!freeW.empty()) CK(cudaMemcpy(freeW.data(), dOut, 8 * freeW.size(), cudaMemcpyDeviceToHost));
+        std::sort(freeW.begin(), freeW.end());  // the D-core pool in a fixed order, not the atomics' order
+    }
     cudaFree(dCode);
     cudaFree(dOut);
     cudaFree(dC);
     cudaFree(dN);
-    return ok;
+    return status;
 }
 
 struct SearchOptions {
@@ -1585,8 +1627,6 @@ struct SearchOptions {
     const char* eliteOut = nullptr;
     bool complete = false;
 };
-
-using SearchClock = std::chrono::steady_clock;
 
 struct SearchTimer {
     SearchClock::time_point start = SearchClock::now();
@@ -1777,9 +1817,11 @@ static int runCompletion(const SearchOptions& options, const SearchTimer& secs) 
     }
     int need = p.M - (int)backbone.size();
     std::vector<uint64_t> pool;
-    bool enumOk = need <= 0 || gpuFreeWords(p, backbone, 1u << 22, pool);
-    printf("complete: backbone %zu, need %d, pool %zu%s, %.2fs\n", backbone.size(), need, pool.size(),
-           enumOk ? "" : " (overflow)", secs());
+    auto deadline = secs.deadline(options.limit, work.deterministic);
+    PoolScan scan = need <= 0 ? PoolScan::complete : gpuFreeWords(p, backbone, 1u << 22, pool, deadline);
+    bool enumOk = scan == PoolScan::complete;
+    printf("complete: backbone %zu, need %d, pool %zu, %.2fs\n", backbone.size(), need, pool.size(), secs());
+    if (!enumOk) printf("complete: pool enumeration unavailable: %s\n", poolScanStatus(scan));
     fflush(stdout);
     std::vector<int> selected;
     const char* completionMethod = nullptr;
@@ -1827,7 +1869,7 @@ static int runCompletion(const SearchOptions& options, const SearchTimer& secs) 
             selected.assign(m.best.begin(), m.best.begin() + need);
             completionMethod = "mwis";
         }
-    } else {
+    } else if (enumOk) {
         printf("complete: pool too large (cap %d)\n", options.mwisCap);
     }
     // release rounds: when the pool cannot complete the backbone, free the R backbone words nearest
@@ -1846,7 +1888,7 @@ static int runCompletion(const SearchOptions& options, const SearchTimer& secs) 
             std::vector<uint64_t> releasedPool;
             int releasedNeed = p.M - (int)releasedBackbone.size();
             rounds++;
-            if (!gpuFreeWords(p, releasedBackbone, 1u << 22, releasedPool) ||
+            if (gpuFreeWords(p, releasedBackbone, 1u << 22, releasedPool, deadline) != PoolScan::complete ||
                 (int)releasedPool.size() > options.mwisCap)
                 continue;
             MisResult m = misILS(releasedPool, p.d, releasedNeed, std::min(5.0, options.limit - secs()),
@@ -2125,8 +2167,9 @@ static int runScan(const SearchOptions& options, const SearchTimer& secs) {
             M0, M0);
         return 1;
     }
-    CK(cudaFuncSetAttribute(scanKernel, cudaFuncAttributeMaxDynamicSharedMemorySize, 8 * M0));
-    scanKernel<<<blocks, threads, 8 * M0>>>(p.n, p.w, p.d, dCode, M0, total, chunk, dC, dOut, dN, cap);
+    CK(cudaFuncSetAttribute(scanKernel<true>, cudaFuncAttributeMaxDynamicSharedMemorySize, 8 * M0));
+    scanKernel<true>
+        <<<blocks, threads, 8 * M0>>>(p.n, p.w, p.d, dCode, M0, total, chunk, dC, dOut, dN, cap, 0);
     CK(cudaGetLastError());
     unsigned long long nFree;
     CK(cudaMemcpy(&nFree, dN, sizeof(nFree), cudaMemcpyDeviceToHost));
@@ -2462,8 +2505,11 @@ static int runWalkSearch(const SearchOptions& options, const SearchTimer& secs) 
                             [&] { return gStop || SearchClock::now() >= coreDeadline; }))
                         continue;
                     double tc3 = secs();
-                    bool enumOk = gpuFreeWords(p, R.B, 1u << 20, R.pool);
+                    PoolScan scan = gpuFreeWords(p, R.B, 1u << 20, R.pool, coreDeadline);
+                    if (scan != PoolScan::complete)
+                        printf("  dcore: pool enumeration unavailable: %s\n", poolScanStatus(scan));
                     if (gStop || SearchClock::now() >= coreDeadline) break;
+                    bool enumOk = scan == PoolScan::complete;
                     bool small = enumOk && R.pool.size() <= 2000;
                     bool misOk =
                         !small && enumOk && options.mwis > 0 && (int)R.pool.size() <= options.mwisCap;
@@ -2541,11 +2587,12 @@ static int runWalkSearch(const SearchOptions& options, const SearchTimer& secs) 
                             return R;
                         });
                     } else {
-                        printf(
-                            "  dcore %.1fs: theta %.3f, backbone %zu, pool %zu too large for exact clique, "
-                            "%s\n",
-                            secs(), dtheta, R.B.size(), R.pool.size(),
-                            options.noreseed ? "no reseed" : "reseeding");
+                        if (enumOk)
+                            printf(
+                                "  dcore %.1fs: theta %.3f, backbone %zu, pool %zu too large for exact "
+                                "clique, %s\n",
+                                secs(), dtheta, R.B.size(), R.pool.size(),
+                                options.noreseed ? "no reseed" : "reseeding");
                         if (!R.B.empty() && !options.noreseed) reseed(R.B);
                     }
                     if (work.deterministic && coreJob.valid()) applyCoreResult(coreJob.get(), !gStop);
