@@ -153,10 +153,15 @@ def parse_cwsa_log(text):
     if result:
         fields = dict(re.findall(r"(\w+)=(-?\d+)", result[-1]))
         info["moves"] = int(fields["moves"]) if "moves" in fields else None
+        if "dcore_rounds" in fields:
+            info["dcore_rounds"] = int(fields["dcore_rounds"])
         walk_cost = fields.get("walk_cost", fields.get("best") if "moves" in fields else None)
         info["final_best_cost"] = int(walk_cost) if walk_cost is not None else None
         info["best_ever"] = int(fields["bestEver"]) if "bestEver" in fields else None
         info["completed_by_core"] = "completed by difference core" in result[-1]
+    repairs = re.findall(r"^lns: (?:\d+-for-\d+ exchange after )?(\d+) iterations\b", text, re.M)
+    if repairs:
+        info["repairs"] = int(repairs[-1])
     return info
 
 

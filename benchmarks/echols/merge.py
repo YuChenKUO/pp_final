@@ -124,6 +124,10 @@ def merge(runs, plan_path=None):
     if plan_path is not None:
         global_plan = json.loads(plan_path.read_text())
         plan_args = global_plan["arguments"]
+        if plan_args.get("iters") is not None:
+            raise ValueError(
+                "merge.py handles time-budget statistics; fixed-work timings are in results.jsonl"
+            )
         budgets.add(plan_args["seconds"])
         cases.update((case["id"], case_identity(case)) for case in global_plan["cases"])
         plan = global_plan["plan"]
@@ -136,6 +140,10 @@ def merge(runs, plan_path=None):
     for run in runs:
         provenance, records = load(run)
         arguments = provenance["arguments"]
+        if arguments.get("iters") is not None:
+            raise ValueError(
+                "merge.py handles time-budget statistics; fixed-work timings are in results.jsonl"
+            )
         budgets.add(arguments["seconds"])
         run_cases = {case["id"]: case_identity(case) for case in provenance["cases"]}
         for case_id, identity in run_cases.items():

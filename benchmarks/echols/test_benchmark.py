@@ -61,6 +61,38 @@ class HarnessTest(unittest.TestCase):
         )
         self.assertEqual(self.run_fake(binary)["status"], "INVALID")
 
+    def test_fixed_work_records_wall_time_without_a_time_limit(self):
+        binary = self.fake(
+            "import sys,time\n"
+            "assert '-deterministic' in sys.argv and '-time' not in sys.argv and '-dcore' not in sys.argv\n"
+            "assert sys.argv[sys.argv.index('-iters')+1]=='100'\n"
+            "assert sys.argv[sys.argv.index('-dcore-iters')+1]=='20'\n"
+            "assert sys.argv[sys.argv.index('-pool-iters')+1]=='50'\n"
+            "time.sleep(0.05)\n"
+            "print('RESULT found=0 best=1 moves=100 secs=0.05')\n"
+            "raise SystemExit(1)\n"
+        )
+        result = run_trial(
+            self.case, "pt_dcore", 1, self.root / "fixed", None, 1, self.cpu, 32, "0", binary, binary,
+            iters=100, dcore_iters=20, pool_iters=50,
+        )  # fmt: skip
+        self.assertEqual((result["status"], result["moves"], result["iters"]), ("NOT_FOUND", 100, 100))
+        self.assertIsNone(result["seconds"])
+        self.assertGreaterEqual(result["wall_seconds"], 0.05)
+        (self.root / "results.jsonl").write_text(json.dumps(result) + "\n")
+        summary = report(self.root)[0]
+        self.assertEqual(summary["median_wall_seconds"], result["wall_seconds"])
+        self.assertIsNone(summary["par2_seconds"])
+        self.assertIn("median wall time (s)", (self.root / "REPORT.md").read_text())
+
+    def test_assignment_selects_one_queue_and_requires_complete_coverage(self):
+        csv_path = self.root / "assignments.csv"
+        csv_path.write_text("owner,gpu,queue,case_id,target\nteammate,0,1,a,4\nteammate,0,2,b,5\n")
+        cases = [dict(id="a", target=4), dict(id="b", target=5)]
+        self.assertEqual(benchmark.assigned_cases(csv_path, ("teammate", "0", "2"), cases), {"b"})
+        with self.assertRaisesRegex(ValueError, "does not cover"):
+            benchmark.assigned_cases(csv_path, ("teammate", "0", "1"), [*cases, dict(id="c", target=6)])
+
     def test_timeout_stops_entire_process_group(self):
         binary = self.fake(
             "import subprocess,sys,time\nfrom pathlib import Path\np=subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)'])\nPath('child.pid').write_text(str(p.pid))\ntime.sleep(60)\n"

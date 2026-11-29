@@ -28,6 +28,8 @@
 
 125 題的 Phase 1 候選清單可用 `--manifest data/datasets/old_codes/phase1_candidates.json` 載入。新增 8 題沿用封存的起始 code，較大的本地證書只供驗證可解性。正式題單仍待完成容量檢查與資格審查後凍結。
 
+Phase 1 的固定工作量批次用 `bash benchmarks/echols/run_phase1.sh local` 或 `bash benchmarks/echols/run_phase1.sh teammate` 啟動。一般固定工作量測試也可直接傳 `--iters N` 給 `benchmark.py`。此模式使用 solver 的 `-deterministic`，以 moves per walk 或 LNS repairs 為預算，並在 `results.jsonl` 記錄外層量到的 `wall_seconds`。報表列成功率與 median wall time。Echols 和固定時間的合併報表另用 `--seconds` 流程。 [分工與指令](../../docs/phase1_work_split.md)
+
 harness 啟動前會對所選的預設執行檔執行 `make`，包含共用 seed parser 的相依檢查；編譯不計入搜尋預算。自訂執行檔不會被重編。Echols 執行檔必須以 `--capabilities` 回傳 `echols-seed explicit-distance-v1`，不支援時在建立輸出目錄前拒絕執行。
 
 需求為 Linux、Python 3.10+、git、gcc/make；跑我們的 GPU 方法還需要 nvcc、可用的 NVIDIA driver、
