@@ -614,14 +614,14 @@ class MergeTest(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.case = dict(id="c", suite="known", n=6, d=4, w=3, target=4, sha256="x")
 
-    def run_dir(self, name, results, workers=8, seconds=30, host="gpu-box", case=None):
+    def run_dir(self, name, results, workers=8, seconds=30, host="gpu-box", case=None, **metadata):
         """A fake benchmark.py --out directory; results is [(method, seed, success seconds or None)]."""
         run = self.root / name
         run.mkdir()
         case = case or self.case
         records = [
             dict(
-                case=case["id"], seed=seed, method=method, seconds=seconds,
+                case=case["id"], suite=case["suite"], seed=seed, method=method, seconds=seconds,
                 status="SUCCESS" if tts is not None else "TIMEOUT", success_seconds=tts,
                 walks=None if method == "echols" else 2048, interference_status="clean",
             )
@@ -629,8 +629,21 @@ class MergeTest(unittest.TestCase):
         ]  # fmt: skip
         plan = [dict(case=r["case"], seed=r["seed"], method=r["method"]) for r in records]
         provenance = dict(
-            arguments=dict(seconds=seconds, cpu_workers=workers), cases=[case], plan=plan, hostname=host
+            arguments=dict(
+                seconds=seconds,
+                cpu_workers=workers,
+                walks=2048,
+                ours_bin="/checkout/bin/cwsa",
+                echols_bin="/checkout/bin/echols_seed",
+            ),
+            cases=[case],
+            plan=plan,
+            hostname=host,
+            cpu_model="Sample CPU",
+            gpu_info=f"Sample GPU, GPU-{name}, 1.0",
+            hashes={"bin/cwsa": "a" * 64, "bin/echols_seed": "e" * 64},
         )
+        provenance.update(metadata)
         (run / "provenance.json").write_text(json.dumps(provenance))
         (run / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records))
         return run
@@ -660,14 +673,74 @@ class MergeTest(unittest.TestCase):
         self.assertIn("echols N=4", problems[0])
         self.assertIn("c seed 2", problems[0])
 
+    def test_merges_same_configuration_across_disjoint_trials(self):
+        a = self.run_dir("a", [("pt_dcore", 1, 2)])
+        b = self.run_dir("b", [("pt_dcore", 1, None)], case=dict(self.case, id="another"))
+        c = self.run_dir("c", [("pt_dcore", 2, 4)])
+        trials, problems, _, _ = merge.merge([a, b, c])
+        self.assertEqual(problems, [])
+        self.assertEqual(len({trial["config"] for trial in trials}), 1)
+        rows = {row["case"]: row for row in merge.summarise(trials)}
+        self.assertEqual(rows["c"]["median_tts_seconds"], 3)
+        self.assertEqual(rows["another"]["planned_runs"], 1)
+
+    def test_refuses_same_configuration_with_incompatible_provenance(self):
+        original = self.run_dir("original", [("pt_dcore", 1, 2)])
+        changes = [
+            ("solver SHA-256", dict(hashes={"bin/cwsa": "b" * 64})),
+            ("solver SHA-256", dict(hashes={})),
+            ("CPU model", dict(cpu_model="Other CPU")),
+            ("GPU model", dict(gpu_info="Other GPU, GPU-b, 1.0")),
+            ("GPU driver", dict(gpu_info="Sample GPU, GPU-b, 2.0")),
+        ]
+        for i, (field, metadata) in enumerate(changes):
+            with self.subTest(field=field, metadata=metadata):
+                other = self.run_dir(f"other-{i}", [("pt_dcore", 2, 4)], **metadata)
+                with self.assertRaisesRegex(ValueError, f"incompatible {field}"):
+                    merge.merge([original, other])
+
+    def test_global_plan_counts_an_entire_missing_job(self):
+        results = [("pt", 1, 2), ("dcore", 1, None), ("echols", 1, None)]
+        a = self.run_dir("a", results)
+        b = self.run_dir("b", results, case=dict(self.case, id="another"))
+        plan_path = self.root / "global.json"
+        plan = json.loads((a / "provenance.json").read_text())
+        other = json.loads((b / "provenance.json").read_text())
+        plan["cases"] += other["cases"]
+        plan["plan"] += other["plan"]
+        plan_path.write_text(json.dumps(plan))
+
+        trials, problems, sources, budget = merge.merge([a], plan_path)
+        pending = [row for row in trials if row["status"] == "PENDING"]
+        self.assertEqual({row["case"] for row in pending}, {"another"})
+        self.assertEqual({row["method"] for row in pending}, {"pt", "dcore", "echols", *benchmark.PORTFOLIOS})
+        self.assertIn("global plan has 3 pending trial(s)", problems)
+        merge.write(self.root / "out", trials, problems, sources, budget, plan_path)
+        self.assertIn("INCOMPLETE COMPARISON", (self.root / "out/MERGED.md").read_text())
+
+        trials, problems, _, _ = merge.merge([a, b], plan_path)
+        self.assertEqual((len(trials), problems), (10, []))
+
+    def test_global_plan_rejects_unplanned_trials_and_wrong_inputs(self):
+        path = self.run_dir("plan", [("pt", 1, 2)]) / "provenance.json"
+        outside = self.run_dir("outside", [("pt", 2, 2)])
+        with self.assertRaisesRegex(ValueError, "outside the global plan"):
+            merge.merge([outside], path)
+        wrong_input = self.run_dir("wrong-input", [("pt", 1, 2)], case=dict(self.case, sha256="y"))
+        with self.assertRaisesRegex(ValueError, "different input or target"):
+            merge.merge([wrong_input], path)
+        wrong_workers = self.run_dir("wrong-workers", [("pt", 1, 2)], workers=4)
+        with self.assertRaisesRegex(ValueError, "settings that differ"):
+            merge.merge([wrong_workers], path)
+
     def test_refuses_runs_that_cannot_be_compared(self):
         a = self.run_dir("a", [("pt_dcore", 1, 2)])
         with self.assertRaisesRegex(ValueError, "different budgets"):
             merge.merge([a, self.run_dir("b", [("echols", 1, None)], seconds=60)])
         with self.assertRaisesRegex(ValueError, "different input"):
             merge.merge([a, self.run_dir("c", [("echols", 1, None)], case=dict(self.case, sha256="y"))])
-        with self.assertRaisesRegex(ValueError, "appears in both"):
-            merge.merge([a, self.run_dir("d", [("pt_dcore", 2, 3)])])
+        with self.assertRaisesRegex(ValueError, "duplicate trial.*case 'c', seed 1"):
+            merge.merge([a, self.run_dir("d", [("pt_dcore", 1, 3)])])
 
 
 if __name__ == "__main__":

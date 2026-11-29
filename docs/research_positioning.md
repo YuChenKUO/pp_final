@@ -20,7 +20,7 @@
 
 | Dataset | 題目與起始 code | 用在哪裡 |
 | --- | --- | --- |
-| **Known-feasible extension** | 從封存的較小合法 code 開始，目標是 $L+1$。每題都有更大的 verified certificate 證明目標可達。現有 manifest 有 117 題，加上 `16e6d26` 的 8 組新證書可擴到 **125 個候選**（$d=8$ 有 74 題，$d=10$ 有 51 題）。 | Phase 1 的方法比較，以及 Phase 2 比較 multi-method 和 single-method pools 的 paired replay。 |
+| **Known-feasible extension** | 從封存的較小合法 code 開始，目標是 $L+1$。每題都有更大的 verified certificate 證明目標可達。[Phase 1 候選 manifest](../data/datasets/old_codes/phase1_candidates.json) 已收錄 **125 題**（$d=8$ 有 74 題，$d=10$ 有 51 題），包含原有 117 題及 `16e6d26` 證明可解的 8 題。 | Phase 1 的方法比較，以及 Phase 2 比較 multi-method 和 single-method pools 的 paired replay。 |
 | **Frontier search** | 以 Brouwer 表格固定快照中有 code 連結的 **233 組 $(n,d,w)$** 為候選範圍（$d=8$ 有 123 組，$d=10$ 有 110 組）。每題從封存快照與指定 repo 證書版本中較大的已驗證 code 開始，第一個目標是 $L+1$。這個目標可能尚無已知解。 | Phase 2 的 solution pools 整體效果，以及 Phase 3 的 adaptive switching。看各版本在相同 GPU 時間內能改善多少組、把下界推高多少。 |
 
 先跑 **known-feasible**，比較方法在確知有解的題目上表現如何。需要評估實際推高 lower bound 的能力時，再跑 **frontier**。兩組各自報告結果。Known-feasible 的較大 certificate 只用來確認可解性。Frontier 的各比較組從相同的 frozen seed codes 和相同內容的初始 pools 開始，之後各自累積新解。

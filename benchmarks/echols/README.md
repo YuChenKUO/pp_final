@@ -26,6 +26,8 @@
 
 未指定 `--manifest` 或 `--suite` 時，預設使用 `data/datasets/old_codes/smaller_codes.json` 的完整 117 組（包含歷史 pilot）。只指定 `--suite smoke`、`--suite known` 等舊 suite 時會使用舊的 `manifest.json`；自訂 manifest 未指定 suite 時則選全部非 smoke 題目。
 
+125 題的 Phase 1 候選清單可用 `--manifest data/datasets/old_codes/phase1_candidates.json` 載入。新增 8 題沿用封存的起始 code，較大的本地證書只供驗證可解性。正式題單仍待完成容量檢查與資格審查後凍結。
+
 harness 啟動前會對所選的預設執行檔執行 `make`，包含共用 seed parser 的相依檢查；編譯不計入搜尋預算。自訂執行檔不會被重編。Echols 執行檔必須以 `--capabilities` 回傳 `echols-seed explicit-distance-v1`，不支援時在建立輸出目錄前拒絕執行。
 
 需求為 Linux、Python 3.10+、git、gcc/make；跑我們的 GPU 方法還需要 nvcc、可用的 NVIDIA driver、
@@ -260,12 +262,27 @@ python3 benchmarks/echols/merge.py --out benchmarks/echols/results/merged_<日�
   benchmarks/echols/results/<GPU job> benchmarks/echols/results/<CPU job N=1> ...
 ```
 
-* 設定（configuration）= 方法、N（`--cpu-workers`）、walk 數、主機名稱。同一設定出現在兩個 run 會拒絕合併。
+* 設定（configuration）由方法、N（`--cpu-workers`）、walk 數和主機名稱決定。同一設定可分到多個 job，
+  每個（設定、題目、seed）只能出現一次。跨 job 合併同一設定的結果時，會比對執行檔 SHA-256、
+  CPU 型號及 GPU 方法的 GPU 型號和 driver 版本。可以使用同型號的不同 GPU 或不同 CPU 核心。
 * 各 run 的時限必須相同；同一題的輸入 hash 與目標必須相同，否則拒絕合併。
 * 任一設定缺少其他設定有的 (題目, seed) 有效結果，或來源 run 本身不完整，`MERGED.md` 會標示 **INCOMPLETE**。
 * 輸出 `trials.csv`（每個 trial 一列，`tts_seconds` 未解出為 `inf`，可直接畫成功率對時間的曲線）、
   `summary.csv`、`MERGED.md`（來源機器與 commit、每題成功數與中位數 TTS、各時間點的累積成功比例）。
 * 不同 run 之間不是交錯執行，機器或時段不同，跨 run 的比較是**系統層級**比較，論文中要如此說明。
+
+按題目分批執行時，先用完整的凍結版 manifest、方法、seeds 和參數跑一次 `benchmark.py --dry-run`。
+合併時將該次產生的 `provenance.json` 傳給 `--plan`：
+
+```bash
+python3 benchmarks/echols/merge.py \
+  --plan benchmarks/echols/results/<全域 dry-run>/provenance.json \
+  --out benchmarks/echols/results/<合併輸出> \
+  benchmarks/echols/results/<第一批> benchmarks/echols/results/<第二批>
+```
+
+合併會核對輸入、時限、workers、walks 及各（題目、seed、方法）。整批漏交時，缺少的 trial 以
+`PENDING` 列入分母，報表標示 **INCOMPLETE**。
 
 ## 沒有 GPU 的機器
 

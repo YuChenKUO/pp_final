@@ -18,6 +18,7 @@
 - `dataset.json`：完整 233 組，每組一份起始 code，suite 為 `old233_d8_d10`。
 - `smaller_codes.json`：117 組起始大小嚴格小於現行 code 的子集。
 - `same_size_codes.json`：116 組沒有找到更小版本的子集，不應當成已找回舊版的題目。
+- `phase1_candidates.json`：保留 117 組原有輸入，另納入 `same_size_codes.json` 中已有較大本地證書的 8 組。每組新增候選記錄證書路徑、commit、SHA-256、大小、最小距離及本團隊曾搜尋的證據。證書路徑相對於 repo 根目錄，快照大小欄位沿用原資料。
 - `code_list.csv`／`code_list.json`：完整對照，包含起始大小 L、目標 L+1、現行大小、差距、來源、候選數及版本狀態。
 
 共檢查 437 份不同來源候選，436 份合法；同內容來源的別名保留在 candidates.json。唯一無法作為 code 的回應是 `a36.10.8.245H` 的距離分布說明；該參數組仍有固定版本 Echols repo 的合法證書可用。
