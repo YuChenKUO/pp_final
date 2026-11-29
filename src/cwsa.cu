@@ -28,6 +28,7 @@
 //   no walks: [-complete (with -init backbone: pool enumeration + clique/MIS completion to M)] [-scan]
 //   [-exchange] [-lns K]
 //   fixed work: [-deterministic] [-dcore-iters N] [-pool-iters N] [-mis-iters N]
+//   dual checkpoints: -deterministic -checkpoint-iters N -checkpoint-seconds S
 // RESULT includes walk_cost, completion_deficit or code_size, depending on the search mode.
 // best and bestEver are retained for legacy consumers.
 // SIGTERM (the benchmark deadline) stops the search early; RESULT is still printed.
@@ -1623,6 +1624,8 @@ struct SearchOptions {
     const char* out = "code.txt";
     const char* init = nullptr;
     double limit = 1e30;
+    long long checkpointIters = 0;
+    double checkpointSeconds = 0;
     int keep = 1 << 30;
     const char* eliteOut = nullptr;
     bool complete = false;
@@ -1640,6 +1643,12 @@ struct SearchTimer {
     }
 };
 
+static void reportCheckpoints(const SearchOptions& options, long long completed, double elapsed,
+                              bool exhausted = false) {
+    if (options.checkpointIters)
+        printf("CHECKPOINT work_done=%lld search_seconds=%.9f exhausted=%d\n", completed, elapsed, exhausted);
+}
+
 static bool parseSearchOptions(int argc, char** argv, SearchOptions& options) {
     if (argc < 5) {
         fprintf(stderr,
@@ -1650,13 +1659,35 @@ static bool parseSearchOptions(int argc, char** argv, SearchOptions& options) {
     }
     auto& p = options.params;
     p = {atoi(argv[1]), atoi(argv[2]), atoi(argv[3]), atoi(argv[4]), 10000000LL, 1.0f, 0.05f};
-    bool timeOption = false, workOption = false;
+    bool timeOption = false, workOption = false, itersOption = false, checkpointOption = false;
     for (int a = 5; a < argc; a++) {
-        const char* valued[] = {"-walks",   "-iters",  "-T0",          "-T1",         "-seed",
-                                "-dcore",   "-dtheta", "-dgpu",        "-ptk",        "-ptb",
-                                "-tb",      "-mwis",   "-mwiscap",     "-nearcap",    "-lns",
-                                "-restart", "-o",      "-init",        "-time",       "-keep",
-                                "-threads", "-elite",  "-dcore-iters", "-pool-iters", "-mis-iters"};
+        const char* valued[] = {"-walks",
+                                "-iters",
+                                "-T0",
+                                "-T1",
+                                "-seed",
+                                "-dcore",
+                                "-dtheta",
+                                "-dgpu",
+                                "-ptk",
+                                "-ptb",
+                                "-tb",
+                                "-mwis",
+                                "-mwiscap",
+                                "-nearcap",
+                                "-lns",
+                                "-restart",
+                                "-o",
+                                "-init",
+                                "-time",
+                                "-keep",
+                                "-threads",
+                                "-elite",
+                                "-dcore-iters",
+                                "-pool-iters",
+                                "-mis-iters",
+                                "-checkpoint-iters",
+                                "-checkpoint-seconds"};
         int needed = !strcmp(argv[a], "-pt") ? 2 : 0;
         for (const char* option : valued)
             if (!strcmp(argv[a], option)) needed = 1;
@@ -1666,9 +1697,16 @@ static bool parseSearchOptions(int argc, char** argv, SearchOptions& options) {
         }
         if (!strcmp(argv[a], "-walks"))
             options.walks = atoi(argv[++a]);
-        else if (!strcmp(argv[a], "-iters"))
+        else if (!strcmp(argv[a], "-iters")) {
             p.iters = parseWorkCount(argv[++a]);
-        else if (!strcmp(argv[a], "-T0"))
+            itersOption = true;
+        } else if (!strcmp(argv[a], "-checkpoint-iters")) {
+            options.checkpointIters = parseWorkCount(argv[++a]);
+            checkpointOption = true;
+        } else if (!strcmp(argv[a], "-checkpoint-seconds")) {
+            options.checkpointSeconds = atof(argv[++a]);
+            checkpointOption = true;
+        } else if (!strcmp(argv[a], "-T0"))
             p.T0 = atof(argv[++a]);
         else if (!strcmp(argv[a], "-T1"))
             p.T1 = atof(argv[++a]);
@@ -1759,6 +1797,19 @@ static bool parseSearchOptions(int argc, char** argv, SearchOptions& options) {
     if (options.work.deterministic && (timeOption || options.dperiod != 0)) {
         fprintf(stderr, "-deterministic uses -iters and -dcore-iters instead of -time and -dcore\n");
         return false;
+    }
+    if (checkpointOption) {
+        // Tabu timestamps and LNS stamps are stored as signed 32-bit integers.
+        p.iters = INT32_MAX - 32;
+        if (!options.work.deterministic || itersOption || timeOption || options.cpu || options.complete ||
+            (options.scan && !options.lnsK) || (!options.pt && !options.tabu && !options.lnsK) ||
+            options.checkpointIters <= 0 || options.checkpointIters >= p.iters ||
+            !(options.checkpointSeconds > 0) || !std::isfinite(options.checkpointSeconds)) {
+            fprintf(stderr,
+                    "dual checkpoints need -deterministic, positive -checkpoint-iters and "
+                    "-checkpoint-seconds, and GPU walks or LNS without -iters/-time\n");
+            return false;
+        }
     }
     if ((workOption && !options.work.deterministic) || options.work.poolMoves < 0 ||
         options.work.poolMoves > INT32_MAX - 32 || options.work.misIterations < 0 || p.iters < 0 ||
@@ -1975,6 +2026,7 @@ static int runScan(const SearchOptions& options, const SearchTimer& secs) {
         CK(cudaFuncSetAttribute(profileKKernel, cudaFuncAttributeMaxDynamicSharedMemorySize, 8 * M0));
         auto expired = [&] { return gStop || (!options.work.deterministic && secs() >= options.limit); };
         auto timeout = [&] {
+            reportCheckpoints(options, 0, secs());
             printf(
                 "lns: time limit reached during initialization/profile/repair\nRESULT found=0 best=%d "
                 "code_size=%d\n",
@@ -2018,13 +2070,16 @@ static int runScan(const SearchOptions& options, const SearchTimer& secs) {
         printf("\n");
         fflush(stdout);
         if (prof.empty()) {
+            reportCheckpoints(options, 0, secs(), true);
             printf("RESULT found=0 best=%d code_size=%d\n", M0, M0);
             return 1;
         }
         std::mt19937_64 rng(options.seed);
         std::vector<int> stamp(prof.size(), -1), gainHist(4, 0);
         long long iters = 0, skipped = 0, budgetHit = 0;
-        while (!expired() && (!options.work.deterministic || iters < p.iters)) {
+        while (!expired() && (!options.work.deterministic || iters < p.iters) &&
+               !(options.checkpointIters > 0 && iters >= options.checkpointIters &&
+                 secs() >= options.checkpointSeconds)) {
             iters++;
             const NearK& u = prof[rng() % prof.size()];
             std::vector<int> R(u.c, u.c + u.cnt);
@@ -2059,6 +2114,7 @@ static int runScan(const SearchOptions& options, const SearchTimer& secs) {
             const std::vector<int>& best = cq.best;
             gainHist[std::min(3, std::max(0, (int)best.size() - (int)R.size() + 1))]++;
             if (best.size() > R.size()) {
+                double foundAt = secs();
                 code.clear();
                 for (int j = 0; j < M0; j++)
                     if (std::find(R.begin(), R.end(), j) == R.end()) code.push_back(base[j]);
@@ -2069,6 +2125,7 @@ static int runScan(const SearchOptions& options, const SearchTimer& secs) {
                     return 3;
                 }
                 if (!writeCodeFile(options.out, p.n, p.d, p.w, code)) return 4;
+                reportCheckpoints(options, iters, foundAt);
                 printf(
                     "lns: %zu-for-%zu exchange after %lld iterations, %.1fs: code %d -> %d\nRESULT "
                     "found=1 best=%d code_size=%d\n",
@@ -2077,6 +2134,7 @@ static int runScan(const SearchOptions& options, const SearchTimer& secs) {
                 return 0;
             }
         }
+        reportCheckpoints(options, iters, secs());
         printf(
             "lns: %lld iterations in %.1fs (%lld pools > %zu skipped, %lld hit the node budget), "
             "clique-|R| histogram: <0:%d =0:%d\n",
@@ -2412,9 +2470,13 @@ static int runWalkSearch(const SearchOptions& options, const SearchTimer& secs) 
             }
         };
         for (long long batch = 0; t < p.iters && f < 0 && coreCode.empty() && !gStop &&
-                                  (work.deterministic || secs() < options.limit);
+                                  (work.deterministic || secs() < options.limit) &&
+                                  !(options.checkpointIters > 0 && t >= options.checkpointIters &&
+                                    secs() >= options.checkpointSeconds);
              ++batch) {
             int steps = work.batchSize(t, p.iters, chunk);
+            if (t < options.checkpointIters)
+                steps = static_cast<int>(std::min<long long>(steps, options.checkpointIters - t));
             if (options.tabu)
                 tabuKernel<<<blocks, threads, smem>>>(p, walks, st, t, steps, options.restart, found);
             else if (options.pt && options.ptk == 1)
@@ -2717,6 +2779,7 @@ static int runWalkSearch(const SearchOptions& options, const SearchTimer& secs) 
         }
         printf("gpu: %s, %d walks x %lld moves, %.2fs, %.3g moves/s\n", solved ? "FOUND" : "not found", walks,
                t, el, (double)t * walks / el);
+        reportCheckpoints(options, t, el);
         printf(
             "RESULT found=%d best=%d bestEver=%d moves=%lld secs=%.2f walk_cost=%d walks=%d "
             "dcore_rounds=%lld%s\n",

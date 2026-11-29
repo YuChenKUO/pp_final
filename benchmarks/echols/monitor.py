@@ -162,6 +162,16 @@ def parse_cwsa_log(text):
     repairs = re.findall(r"^lns: (?:\d+-for-\d+ exchange after )?(\d+) iterations\b", text, re.M)
     if repairs:
         info["repairs"] = int(repairs[-1])
+    checkpoint = re.search(
+        r"^CHECKPOINT work_done=(\d+) search_seconds=([\d.]+) exhausted=([01])$", text, re.M
+    )
+    if checkpoint:
+        work, seconds, exhausted = checkpoint.groups()
+        info.update(
+            checkpoint_work_done=int(work),
+            checkpoint_search_seconds=float(seconds),
+            checkpoint_exhausted=exhausted == "1",
+        )
     return info
 
 

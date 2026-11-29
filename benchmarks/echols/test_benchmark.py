@@ -93,6 +93,46 @@ class HarnessTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "does not cover"):
             benchmark.assigned_cases(csv_path, ("teammate", "0", "1"), [*cases, dict(id="c", target=6)])
 
+    def test_dual_checkpoint_outcomes_use_separate_thresholds(self):
+        score = benchmark.checkpoint_results
+        base = dict(status="SUCCESS", checkpoint_work_done=80, success_seconds=120)
+        self.assertEqual(score(base, 100, 300), ("SUCCESS", "SUCCESS"))
+        self.assertEqual(score(dict(base, success_seconds=350), 100, 300), ("SUCCESS", "NOT_FOUND"))
+        self.assertEqual(score(dict(base, checkpoint_work_done=120), 100, 300), ("NOT_FOUND", "SUCCESS"))
+        no_solution = dict(status="NOT_FOUND", checkpoint_work_done=120, checkpoint_search_seconds=310)
+        self.assertEqual(score(no_solution, 100, 300), ("NOT_FOUND", "NOT_FOUND"))
+        self.assertEqual(
+            score(dict(no_solution, checkpoint_work_done=80), 100, 300), ("CENSORED", "NOT_FOUND")
+        )
+
+    def test_dual_checkpoint_keeps_running_after_time_and_scores_report(self):
+        binary = self.fake(
+            "import sys,time\nfrom pathlib import Path\n"
+            "assert '-deterministic' in sys.argv and '-time' not in sys.argv and '-iters' not in sys.argv\n"
+            "assert sys.argv[sys.argv.index('-checkpoint-iters')+1]=='100'\n"
+            "assert sys.argv[sys.argv.index('-checkpoint-seconds')+1]=='0.05'\n"
+            "time.sleep(0.10)\n"
+            "p=Path(sys.argv[sys.argv.index('-o')+1])\n"
+            "p.write_text('# n=6 d=4 w=3 M=4\\n0 1 2\\n0 3 4\\n1 3 5\\n2 4 5\\n')\n"
+            "print('CHECKPOINT work_done=80 search_seconds=0.10 exhausted=0')\n"
+            "print('RESULT found=1 best=0 moves=80 secs=0.10')\n"
+        )
+        result = run_trial(
+            self.case, "pt_dcore", 1, self.root / "dual", 0.05, 1, self.cpu, 32, "0", binary, binary,
+            checkpoint_iters=100,
+        )  # fmt: skip
+        self.assertEqual(
+            (result["status"], result["work_result"], result["time_result"]),
+            ("SUCCESS", "SUCCESS", "NOT_FOUND"),
+        )
+        self.assertGreater(result["wall_seconds"], 0.05)
+        self.assertTrue(Path(result["certificate"]).is_file())
+        (self.root / "results.jsonl").write_text(json.dumps(result) + "\n")
+        summary = report(self.root)[0]
+        self.assertEqual(
+            (summary["successes"], summary["checkpoint_successes"], summary["par2_seconds"]), (0, 1, 0.10)
+        )
+
     def test_timeout_stops_entire_process_group(self):
         binary = self.fake(
             "import subprocess,sys,time\nfrom pathlib import Path\np=subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)'])\nPath('child.pid').write_text(str(p.pid))\ntime.sleep(60)\n"

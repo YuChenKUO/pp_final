@@ -104,6 +104,20 @@ def certificate(path, case, binary):
     return words
 
 
+def checkpoint_results(record, work, seconds):
+    status = record["status"]
+    if status not in VALID_RESULTS:
+        return status, status
+    completed = record.get("checkpoint_work_done")
+    if status == "SUCCESS":
+        work_result = "CENSORED" if completed is None else "SUCCESS" if completed <= work else "NOT_FOUND"
+        return work_result, "SUCCESS" if record["success_seconds"] <= seconds else "NOT_FOUND"
+    exhausted = record.get("checkpoint_exhausted")
+    work_observed = exhausted or (completed is not None and completed >= work)
+    time_observed = exhausted or record.get("checkpoint_search_seconds", 0) >= seconds
+    return ("NOT_FOUND" if work_observed else "CENSORED", "NOT_FOUND" if time_observed else "CENSORED")
+
+
 def run_trial(
     case,
     method,
@@ -125,6 +139,7 @@ def run_trial(
     iters=None,
     dcore_iters=20000,
     pool_iters=5000,
+    checkpoint_iters=None,
 ):
     directory.mkdir(parents=True)
     n, d, w, target = (case[k] for k in ("n", "d", "w", "target"))
@@ -151,7 +166,7 @@ def run_trial(
         )
     start = time.monotonic()
     wall_start = time.time()
-    limit = seconds if seconds is not None else float("inf")
+    limit = seconds if seconds is not None and checkpoint_iters is None else float("inf")
     deadline = start + limit
     record = dict(
         case=case["id"],
@@ -172,6 +187,8 @@ def run_trial(
     )
     if iters is not None:
         record["iters"] = iters
+    if checkpoint_iters is not None:
+        record["checkpoint_iters"] = checkpoint_iters
 
     def spawn(worker, attempt):
         rng_seed = (seed + worker * 0x9E3779B9 + attempt * 0x85EBCA6B) & 0xFFFFFFFF
@@ -186,11 +203,20 @@ def run_trial(
             work = directory
             output = work / "raw.positions"
             flags = METHODS[method]["args"].copy()
-            if iters is None:
+            if iters is None and checkpoint_iters is None:
                 # The harness deadline ends the search if the solver's own timer runs late.
                 budget = ["-iters", "1e12", "-time", str(seconds)]
             else:
-                budget = ["-deterministic", "-iters", str(iters)]
+                budget = ["-deterministic"]
+                if checkpoint_iters is None:
+                    budget += ["-iters", str(iters)]
+                else:
+                    budget += [
+                        "-checkpoint-iters",
+                        str(checkpoint_iters),
+                        "-checkpoint-seconds",
+                        str(seconds),
+                    ]
                 if "-dcore" in flags:
                     index = flags.index("-dcore")
                     flags[index : index + 2] = [
@@ -260,7 +286,12 @@ def run_trial(
                         # Validated only after every solver is stopped and monitoring has ended,
                         # so a slow pairwise check neither extends the search nor the window.
                         candidate = output
-                        record.update(status="SUCCESS", success_seconds=detected)
+                        published_seconds = (
+                            min(detected, max(0.0, output.stat().st_mtime - wall_start))
+                            if checkpoint_iters is not None
+                            else detected
+                        )
+                        record.update(status="SUCCESS", success_seconds=published_seconds)
                         break
                     # Full output exists but was only observed after the deadline.
                     # The finalizer checks its timestamp after stopping all workers.
@@ -314,7 +345,7 @@ def run_trial(
                     stuck.append(state["process"].pid)
                 state["info"]["returncode"] = state["process"].returncode
         record["elapsed_seconds"] = time.monotonic() - start
-        if iters is not None:
+        if iters is not None or checkpoint_iters is not None:
             record["wall_seconds"] = record["elapsed_seconds"]
         record["cleanup_seconds"] = record["elapsed_seconds"] - record["search_seconds"]
         if stuck:
@@ -344,7 +375,7 @@ def run_trial(
             except (ValueError, OSError) as error:
                 record.update(status="INVALID", reason=str(error), success_seconds=None)
         # A certificate may have been saved just before the deadline, before process exit.
-        if winner is None and seconds is not None and record["status"] == "TIMEOUT":
+        if winner is None and limit != float("inf") and record["status"] == "TIMEOUT":
             for state in states:
                 # Written after SIGTERM means after the deadline, whatever its mtime says: mtimes
                 # come from a coarse clock that can lag a few ms behind time.time().
@@ -377,6 +408,10 @@ def run_trial(
             else:
                 record.update(certificate=str(output), certificate_sha256=sha256(output))
         record["validation_seconds"] = time.monotonic() - validation_start
+        if checkpoint_iters is not None:
+            record["work_result"], record["time_result"] = checkpoint_results(
+                record, checkpoint_iters, seconds
+            )
     return record
 
 
@@ -499,7 +534,12 @@ def report(out, slow_fraction=None):
     provenance = json.loads(provenance_path.read_text()) if provenance_path.exists() else {}
     arguments = provenance.get("arguments", {})
     fixed = arguments.get("iters") is not None or any(r.get("iters") is not None for r in records)
-    if not fixed:
+    checkpoint = arguments.get("checkpoint_iters") is not None or any(
+        r.get("checkpoint_iters") is not None for r in records
+    )
+    if checkpoint:
+        records = [dict(r, status=r.get("time_result", r["status"])) for r in records]
+    if not fixed and not checkpoint:
         records += virtual_portfolios(records)
     grouped = collections.defaultdict(list)
     for row in records:
@@ -524,7 +564,7 @@ def report(out, slow_fraction=None):
     if provenance:
         suites = {case["id"]: case["suite"] for case in provenance["cases"]}
         plan = provenance["plan"]
-        for job in plan if fixed else plan + virtual_plan(plan):
+        for job in plan if fixed or checkpoint else plan + virtual_plan(plan):
             key = (suites[job["case"]], job["case"], job["method"])
             planned[key] += 1
             grouped[key]  # Retain groups with no finished trials after interruption.
@@ -574,6 +614,15 @@ def report(out, slow_fraction=None):
         if fixed:
             wall_times = [r["wall_seconds"] for r in valid if r.get("wall_seconds") is not None]
             table[-1]["median_wall_seconds"] = statistics.median(wall_times) if wall_times else None
+        if checkpoint:
+            observed = [r for r in rows if r.get("work_result") in VALID_RESULTS]
+            successes = sum(r["work_result"] == "SUCCESS" for r in observed)
+            table[-1].update(
+                checkpoint_observed=len(observed),
+                checkpoint_successes=successes,
+                checkpoint_success_rate=successes / len(observed) if observed else None,
+                checkpoint_censored=sum(r.get("work_result") == "CENSORED" for r in rows),
+            )
     with (out / "summary.csv").open("w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(table[0]) if table else ["case"])
         writer.writeheader()
@@ -608,6 +657,16 @@ def report(out, slow_fraction=None):
             "Success rate uses all planned trials. The median wall time uses valid trials.",
             "",
         ]
+    elif checkpoint:
+        lines += [
+            "Each trial runs until it finds a verified solution or reaches both checkpoints.",
+            f"Time-based success, TTS and PAR-2 use the {budget:g} s checkpoint; "
+            "solutions published later do not count for it.",
+            "The work checkpoint counts moves per walk or LNS repairs. "
+            "Its success rate is based on observed work outcomes.",
+            "Censored work outcomes are reported separately. Independent validation is timed separately.",
+            "",
+        ]
     else:
         lines += [
             "Same input certificate and target; end-to-end wall-clock budget includes seeding, enumeration,",
@@ -629,6 +688,12 @@ def report(out, slow_fraction=None):
         "interference | unknown | unavailable | errors | pending |"
     )
     separators = "|---|---|---|" + "---:|" * 7
+    if not fixed:
+        columns += " PAR-2 (s) |"
+        separators += "---:|"
+    if checkpoint:
+        columns += " work solved / observed | work censored |"
+        separators += "---:|---:|"
     lines += [
         "No statistical significance claim; seeds are repeated measurements within each target.",
         "",
@@ -638,8 +703,8 @@ def report(out, slow_fraction=None):
         "compare before reporting. Throughput outliers (moves/s below the group median) are listed",
         "for information only: early success and D-core pauses lower a run's average too.",
         "",
-        columns if fixed else f"{columns} PAR-2 (s) |",
-        separators if fixed else f"{separators}---:|",
+        columns,
+        separators,
     ]
     for row in table:
         par2 = "—" if row["par2_seconds"] is None else f"{row['par2_seconds']:.3f}"
@@ -652,7 +717,11 @@ def report(out, slow_fraction=None):
             f"{tts} | {row['interference']} | {row['unknown']} | {row['unavailable']} | "
             f"{row['errors']} | {row['pending']} |"
         )
-        lines.append(line if fixed else f"{line} {par2} |")
+        if not fixed:
+            line += f" {par2} |"
+        if checkpoint:
+            line += f" {row['checkpoint_successes']}/{row['checkpoint_observed']} | {row['checkpoint_censored']} |"
+        lines.append(line)
     flagged = [
         r
         for r in records
@@ -723,6 +792,11 @@ def main():
     budget = p.add_mutually_exclusive_group()
     budget.add_argument("--seconds", type=float, help="wall-clock limit (default: 300)")
     budget.add_argument("--iters", type=int, help="deterministic moves per walk or LNS repairs")
+    p.add_argument(
+        "--checkpoint-iters",
+        type=int,
+        help="with --seconds, continue deterministic search until both checkpoints",
+    )
     p.add_argument("--dcore-iters", type=int, help="fixed-work D-core interval (default: 20000)")
     p.add_argument("--pool-iters", type=int, help="fixed-work pool moves per walk (default: 5000)")
     p.add_argument(
@@ -787,32 +861,40 @@ def main():
     if selection is not None:
         if len(selection) != 3 or not all(selection):
             p.error("--assignment expects owner:GPU:queue, for example local:0:1")
-        if a.suite or a.seconds is not None:
-            p.error("--assignment selects a fixed-work Phase 1 batch; use --cases for time-budget runs")
+        if a.suite or a.iters is not None:
+            p.error("--assignment selects a Phase 1 checkpoint batch; use --cases for other protocols")
         a.manifest = a.manifest or PHASE1_MANIFEST
-        a.iters = 100000 if a.iters is None else a.iters
+        a.checkpoint_iters = 100000 if a.checkpoint_iters is None else a.checkpoint_iters
     a.gpu = a.gpu or (selection[1] if selection else "0")
+    if a.checkpoint_iters is not None and a.iters is not None:
+        p.error("--checkpoint-iters and --iters are mutually exclusive")
+    deterministic = a.iters is not None or a.checkpoint_iters is not None
     if a.iters is None:
-        if a.dcore_iters is not None or a.pool_iters is not None:
-            p.error("--dcore-iters and --pool-iters require --iters or --assignment")
         a.seconds = 300 if a.seconds is None else a.seconds
+    if not deterministic:
+        if a.dcore_iters is not None or a.pool_iters is not None:
+            p.error("D-core iteration controls require --iters or --checkpoint-iters")
     else:
         a.dcore_iters = 20000 if a.dcore_iters is None else a.dcore_iters
         a.pool_iters = 5000 if a.pool_iters is None else a.pool_iters
-        if not (0 < a.iters <= 2**31 - 33 and a.dcore_iters > 0 and 0 <= a.pool_iters <= 2**31 - 33):
-            p.error(
-                "fixed-work iteration counts must be in range; --iters and --dcore-iters must be positive"
-            )
-    a.methods = a.methods or (PHASE1_GPU_METHODS if a.iters is not None else "echols,pt_dcore")
+        if not (
+            (a.iters is None or 0 < a.iters <= 2**31 - 33)
+            and (a.checkpoint_iters is None or 0 < a.checkpoint_iters < 2**31 - 33)
+            and 0 < a.dcore_iters < 2**63
+            and 0 <= a.pool_iters <= 2**31 - 33
+        ):
+            p.error("iteration budgets and checkpoints must be in range")
+    a.methods = a.methods or (PHASE1_GPU_METHODS if deterministic else "echols,pt_dcore")
     if selection is not None and (
-        a.iters != 100000
+        a.checkpoint_iters != 100000
+        or a.seconds != 300
         or a.dcore_iters != 20000
         or a.pool_iters != 5000
         or a.methods != PHASE1_GPU_METHODS
         or a.seeds != "1,2,3,4,5"
         or a.walks != 2048
     ):
-        p.error("--assignment uses the shared Phase 1 methods, seeds, walks and iteration budgets")
+        p.error("--assignment uses the shared Phase 1 methods, seeds, walks and checkpoints")
     if a.manifest is None:
         a.manifest = (
             HERE / "manifest.json" if a.suite else ROOT / "data/datasets/old_codes/smaller_codes.json"
@@ -860,6 +942,8 @@ def main():
         p.error("seeds must be distinct unsigned 32-bit integers")
     if a.iters is not None and "echols" in methods:
         p.error("Echols requires a separate --seconds run")
+    if a.checkpoint_iters is not None and any(device(method) != "gpu" for method in methods):
+        p.error("--checkpoint-iters requires GPU methods")
     manifest = json.loads(a.manifest.read_text())
     requested = set(a.cases.split(",")) if a.cases else None
     if selection is not None:
@@ -1072,6 +1156,8 @@ def main():
         if a.iters is None
         else f"fixed budget {a.iters} iterations per trial (moves per walk or LNS repairs)"
     )
+    if a.checkpoint_iters is not None:
+        description = f"dual checkpoints: {a.checkpoint_iters} iterations AND {a.seconds:g} seconds"
     print(f"Output: {out}\nPlan: {len(plan)} trials; {description}", flush=True)
     for method, reason in availability.items():
         if reason:
@@ -1119,6 +1205,7 @@ def main():
                         iters=a.iters,
                         dcore_iters=a.dcore_iters,
                         pool_iters=a.pool_iters,
+                        checkpoint_iters=a.checkpoint_iters,
                     )
                 except (OSError, ValueError, subprocess.SubprocessError) as error:
                     trial.mkdir(parents=True, exist_ok=True)
@@ -1131,6 +1218,12 @@ def main():
                         reason=str(error),
                         success_seconds=None,
                     )
+            if a.checkpoint_iters is not None and "work_result" not in result:
+                result.update(
+                    checkpoint_iters=a.checkpoint_iters,
+                    work_result=result["status"],
+                    time_result=result["status"],
+                )
             (trial / "result.json").write_text(json.dumps(result, indent=2) + "\n")
             results.write(json.dumps(result) + "\n")
             results.flush()

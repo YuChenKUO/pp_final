@@ -29,7 +29,7 @@ Frontier 以 233 組作為完整候選範圍。凍結清單前，列出已達可
 
 ### Phase 1  單次延伸與方法各自的強項
 
-- **比較。** 用相同起始 code、$L+1$ target、random seeds 和時間預算，比較 GPU tabu 與 tabu+D-core、PT 與 PT+D-core。另跑 LNS 和外部 baseline Echols，並記錄 Echols 的 CPU worker count。從每題每方法 5 seeds、每次 300 秒起步。
+- **比較。** 用相同起始 code、$L+1$ target 和五個 seeds，比較 GPU tabu 與 tabu+D-core、PT 與 PT+D-core，另跑 LNS 和外部 baseline Echols。GPU 方法使用 deterministic 模式，直到找到解或達到 100,000 步和 300 秒兩個門檻才停止。分別計算兩個門檻的成功率，LNS 的步數以 repair 次數計。Echols 用 300 秒預算並記錄 CPU worker count。 [Phase 1 分工與參數](phase1_work_split.md)
 - **量測。** 報每題 success rate、成對的 percentage-point difference，以及 cumulative success curve。曲線顯示所有有效 trials 中，在時間 $t$ 前得到 verified certificate 的比例。每個成功 trial 記錄 time to solution（TTS），未解的有效 trials 以兩倍時限計入 PAR-2。跨題區間估計以 instance 為單位。
 - **方法強項。** 比較 PT+D-core、tabu+D-core 和 LNS。以至少一個 seed 成功作為該方法解出一題的門檻，列出各方法獨自解出幾題，以及多種方法解出的重疊程度。量測前先決定如何按 $d$、$w$ 和起始 code size 分組，每組一併報題數和成功率。另記 first success source，例如一般 local search、GPU pool heuristic 或 CPU clique search。 [DABS performance and attribution](https://arxiv.org/html/2207.03069#S6)
 

@@ -112,13 +112,21 @@ def trial_row(record, config, run):
         status=status,
         tts_seconds=tts,
         monitor=status_of(record),
+        work_result=record.get("work_result"),
         run=str(run) if run is not None else "",
     )
+
+
+def checkpoint_protocol(arguments):
+    if arguments.get("checkpoint_iters") is None:
+        return None
+    return arguments["checkpoint_iters"], arguments.get("dcore_iters"), arguments.get("pool_iters")
 
 
 def merge(runs, plan_path=None):
     """(trials, problems, sources, budget); raises ValueError when the runs cannot be compared."""
     budgets, cases, trial_sources = set(), {}, {}
+    protocols = set()
     trials, problems, sources = [], [], []
     config_sources, expected, delivered = {}, {}, {}
     if plan_path is not None:
@@ -128,12 +136,14 @@ def merge(runs, plan_path=None):
             raise ValueError(
                 "merge.py handles time-budget statistics; fixed-work timings are in results.jsonl"
             )
+        protocol = checkpoint_protocol(plan_args)
+        protocols.add(protocol)
         budgets.add(plan_args["seconds"])
         cases.update((case["id"], case_identity(case)) for case in global_plan["cases"])
         plan = global_plan["plan"]
         if not plan or len({trial_key(job) for job in plan}) != len(plan):
             raise ValueError("global plan must contain a non-empty list of unique trials")
-        for job in [*plan, *virtual_plan(plan)]:
+        for job in plan if protocol else plan + virtual_plan(plan):
             if job["case"] not in cases:
                 raise ValueError(f"global plan references unknown case {job['case']!r}")
             expected[trial_key(job)] = planned_record(job, plan_args)
@@ -144,6 +154,12 @@ def merge(runs, plan_path=None):
             raise ValueError(
                 "merge.py handles time-budget statistics; fixed-work timings are in results.jsonl"
             )
+        protocol = checkpoint_protocol(arguments)
+        protocols.add(protocol)
+        if len(protocols) != 1:
+            raise ValueError("runs use different checkpoint protocols")
+        if protocol:
+            records = [dict(record, status=record.get("time_result", record["status"])) for record in records]
         budgets.add(arguments["seconds"])
         run_cases = {case["id"]: case_identity(case) for case in provenance["cases"]}
         for case_id, identity in run_cases.items():
@@ -164,13 +180,14 @@ def merge(runs, plan_path=None):
             for job in provenance.get("plan", [])
             if trial_key(job) not in finished
         ]
-        records = records + virtual_portfolios(records)  # derived from pt and dcore of this run
-        finished = {trial_key(r) for r in records}
-        records += [
-            planned_record(job, arguments)
-            for job in virtual_plan(provenance.get("plan", []))
-            if trial_key(job) not in finished
-        ]
+        if not protocol:
+            records = records + virtual_portfolios(records)  # derived from pt and dcore of this run
+            finished = {trial_key(r) for r in records}
+            records += [
+                planned_record(job, arguments)
+                for job in virtual_plan(provenance.get("plan", []))
+                if trial_key(job) not in finished
+            ]
         hashes = provenance.get("hashes", {})
         sources.append(
             dict(

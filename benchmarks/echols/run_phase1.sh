@@ -34,7 +34,7 @@ PY
 read -r -a cpus <<< "$cpu_list"
 make bin/cwsa
 mkdir -p benchmarks/echols/results
-out=$(mktemp -d "benchmarks/echols/results/phase1-fixed-${owner}.XXXXXX")
+out=$(mktemp -d "benchmarks/echols/results/phase1-checkpoints-${owner}.XXXXXX")
 printf 'Phase 1 output: %s\n' "$out"
 
 pids=()
