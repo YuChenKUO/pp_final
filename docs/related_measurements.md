@@ -1,38 +1,39 @@
-# 相近論文的量測項目整理
+# Evaluation Metrics in Related Work
 
-初版整理日期為 2026-11-27。目前的量測順序見 [第一輪 Benchmark](research_positioning.md#第一輪-benchmark)。
-「可信度」欄說明細節的出處：**全文**表示讀過評估章節；**摘要**表示只看過摘要或搜尋結果，細節需要再核對原文。
+This survey was first compiled on 2026-11-27. The [initial benchmark plan](research_positioning.md#initial-benchmark-plan) gives the current evaluation order.
 
-## 總表
+The **Source coverage** column indicates how each entry was checked. **Full text** means the evaluation section was reviewed. **Abstract** means the entry draws only on the abstract or search results, and the details need to be checked against the paper.
 
-| 論文 | 會議 | 問題類型 | 量了什麼 | Baseline | 實驗規模 | 可信度 |
+## Summary
+
+| Paper | Venue | Problem | Reported metrics | Baselines | Experimental scale | Source coverage |
 |---|---|---|---|---|---|---|
-| Nakano et al., *Diverse Adaptive Bulk Search (DABS)* | IPDPSW 2023 | QUBO（MaxCut、QAP、QASP），多 GPU、GA 加上多個 solution pool | TTS（只對成功的 trial 平均）、成功率（ABS 在時限內的成功比例）、和 potentially optimal 的 gap、TTS 直方圖（Fig. 5、7）、**各搜尋演算法和遺傳操作被選用的比例**（Table V）、**第一個找到最佳解的是哪個方法**（Table VI） | ABS、Gurobi 9.5.1（3600 s，256 threads）、D-Wave Advantage／Hybrid、CIM、dSB FPGA | 每個 instance 跑 1000 次；8×A100；K2000、G22、G39、tai20a、tho30、nug30、QASP r=1/16/256 | 全文 |
-| Yasudo, Nakano et al., *Adaptive Bulk Search (ABS)* | ICPP 2020 | QUBO，CPU 跑 GA，GPU 非同步跑 local search | 搜尋速率（4×RTX 2080 Ti 上最高 1.24×10¹² solutions/s）、可處理的問題大小（32768 bits） | 未讀到 | 未讀到 | 摘要（PDF 連結 404） |
-| Almasri et al., *Parallelizing Maximal Clique Enumeration on GPUs* | PACT 2023 | 精確 clique 列舉（Bron–Kerbosch） | Runtime 和 speedup（vs. 平行 CPU：geomean 4.9×，最高 16.7×）、vs. 先前 GPU 工作（35.65×）、**load balance**（block 間 max/avg 走訪節點數，Fig. 3）、worker-list donation 次數、多 GPU strong scaling（Fig. 4）、各階段時間拆解（Fig. 5）、最佳化選擇的 heuristic（Table IV）、profiler 指標（SM、bandwidth、SIMD utilization） | Blanuša et al.（CPU，96／80 threads）、Wei et al.（GPU，Titan X，非同硬體） | 12 張 SNAP／Network Repository 圖；4×V100、1×A100；**沒有報重複次數或變異** | 全文（部分數值來自 HTML 版摘要） |
-| Alabandi, Powers, Burtscher, *Increasing the Parallelism of Graph Coloring via Shortcutting* | PPoPP 2020 | GPU graph coloring | 可平行度（平均多 3.4×）、runtime（快 2.9×）、顏色數（解的品質） | 文獻中最好的 GPU coloring 程式 | 18 張圖；Titan V | 摘要 |
-| Helbecque et al., *A Chapel-Based Multi-GPU Branch-and-Bound* | Euro-Par 2024 Workshops | Permutation flowshop B&B | Strong scaling efficiency（8×A100 上 63%，AMD MI50 平均 75%） | 未讀到 | 多 GPU 節點 | 摘要 |
-| *Parallel Self-Avoiding Walks for LABS*（sokolskew） | J. Comput. Sci. 2024（不在目標會議，但問題最像） | LABS（二元序列）的 GPU 平行 walks | **新的 best-known 結果**（17 個，Table 1）、評估速率（solution evaluations/s）和 speedup（vs. lssOrel，Fig. 5）、速率對 block 數的曲線（Fig. 2）、**用指數分布模型估計 P(找到最優)**（Fig. 3） | lssOrel（單執行緒和 6 執行緒） | 每個長度跑 100 次，每次上限 4 天；A100 | 全文（部分來自 HTML 版摘要） |
+| Nakano et al., *Diverse Adaptive Bulk Search (DABS)* | IPDPSW 2023 | QUBO (MaxCut, QAP, QASP) on multiple GPUs, with a genetic algorithm and multiple solution pools | Time to solution (TTS, averaged over successful trials only), success rate (the fraction of ABS trials that succeed within the time limit), gap to the potentially optimal solution, TTS histograms (Figs. 5 and 7), **selection frequencies of search algorithms and genetic operations** (Table V), and **which method first found the best solution** (Table VI) | ABS, Gurobi 9.5.1 (3600 s, 256 threads), D-Wave Advantage and Hybrid, CIM, and dSB FPGA | 1,000 runs per instance on 8 A100 GPUs. Instances include K2000, G22, G39, tai20a, tho30, nug30, and QASP with r = 1, 16, and 256. | Full text |
+| Yasudo, Nakano et al., *Adaptive Bulk Search (ABS)* | ICPP 2020 | QUBO with a genetic algorithm on the CPU and asynchronous local search on the GPUs | Search throughput (up to 1.24 × 10¹² solutions/s on 4 RTX 2080 Ti GPUs) and supported problem size (32,768 bits) | Details unavailable | Details unavailable | Abstract (the PDF link returned 404) |
+| Almasri et al., *Parallelizing Maximal Clique Enumeration on GPUs* | PACT 2023 | Exact clique enumeration (Bron–Kerbosch) | Runtime and speedup over parallel CPU implementations (4.9× geometric mean, up to 16.7×) and prior GPU work (35.65×). Also reports **load balance** (maximum-to-average visited nodes across blocks, Fig. 3), worker-list donation counts, multi-GPU strong scaling (Fig. 4), per-stage timings (Fig. 5), heuristics for selecting optimizations (Table IV), and profiler metrics (SM, bandwidth, and SIMD utilization). | Blanuša et al. (CPU, 96 or 80 threads) and Wei et al. (GPU, Titan X, different hardware) | 12 graphs from SNAP and Network Repository. Hardware includes 4 V100 GPUs and 1 A100. **Run counts and variability are unreported.** | Full text (some figures are from the HTML abstract) |
+| Alabandi, Powers, and Burtscher, *Increasing the Parallelism of Graph Coloring via Shortcutting* | PPoPP 2020 | GPU graph coloring | Available parallelism (3.4× higher on average), runtime (2.9× speedup), and number of colors (solution quality) | Best GPU coloring implementations reported in the literature | 18 graphs on a Titan V | Abstract |
+| Helbecque et al., *A Chapel-Based Multi-GPU Branch-and-Bound* | Euro-Par 2024 Workshops | Branch-and-bound for permutation flowshop scheduling | Strong-scaling efficiency (63% on 8 A100 GPUs and 75% on average on AMD MI50 GPUs) | Details unavailable | Multi-GPU node | Abstract |
+| *Parallel Self-Avoiding Walks for LABS* (sokolskew) | J. Comput. Sci. 2024 (outside the target venues and closest in problem type) | GPU-parallel walks for low-autocorrelation binary sequences (LABS) | **New best-known results** (17, Table 1), evaluation throughput (solution evaluations/s) and speedup over lssOrel (Fig. 5), throughput versus block count (Fig. 2), and **the probability of finding an optimum estimated with an exponential model** (Fig. 3) | lssOrel with one and six threads | 100 runs per sequence length with a four-day limit per run on an A100 | Full text (some details are from the HTML abstract) |
 
-## 文獻指標與本研究量測的對照
+## How the Literature Informs Our Measurements
 
-| 文獻量測 | 本研究對應指標 | 量測順序 |
+| Measurement in prior work | Corresponding measurement in this study | When to measure |
 | --- | --- | --- |
-| DABS 的 target success probability、TTS 和 TTS histogram | 固定時限的 success rate、TTS 和 cumulative success curve。Timeout 保留在分母，PAR-2 則補充呈現超時的成本 | Phase 1 |
-| DABS Table V 的使用頻率和 Table VI 的 first-best attribution | 分開記方法被選中的次數、分到的時間和 verified wins。單次延伸另記 first success source，跨批次 completion 另記來源方法和最後找到新解的方法 | Phases 1–3 |
-| DABS 的多種 search algorithms 和跨 pool 的 Xrossover | 各方法獨自解出與重疊解出的題數、按題型的 success rate，以及同樣預算下 multi-method vs. single-method pools 的 completion success rate 和 completion time | Phases 1–2 的研究對照 |
-| DABS 的 objective quality 與 gap，以及 LABS 的 best-known results | 改善題數、總 lower-bound gain、每 GPU hour 的 gain、verified code size 與 dated reference。正式的上下界差距需要另有可引用的 upper bound | Phases 2–3 |
-| ABS 和 LABS 的 search throughput，LABS 的 parallelism sensitivity | 在同一 search engine 內量 throughput 和 walk count 的關係。PT proposals/s 和 tabu steps/s 分別報告 | GPU scalability 有主張時補量 |
-| Almasri et al. 的 stage timing、load balance 和 profiler metrics | 量 stage timing、CPU/GPU overlap、peak GPU memory，視瓶頸再看 per-block work imbalance 或 profiler metrics | GPU 效能分析有需要時補量 |
-| Almasri et al.、Alabandi et al. 的 runtime 和 speedup，以及 Helbecque et al. 的 strong-scaling efficiency | 首輪報固定預算下的搜尋結果。若要主張 speedup 或 multi-GPU strong scaling，另設對應的 fixed-work experiment | GPU 效能分析有需要時補量 |
+| DABS target success probability, TTS, and TTS histograms | Success rate under a fixed time limit, TTS, and cumulative success curves. Keep timeouts in the denominator and report PAR-2 to capture the cost of timeouts. | Phase 1 |
+| DABS selection frequencies in Table V and first-best attribution in Table VI | Record how often each method is selected, the time it receives, and its verified wins. For individual extensions, also record the first success source. For cross-batch completion, record which methods produced the source codes and which method found the new solution. | Phases 1–3 |
+| DABS search algorithms and cross-pool Xrossover | Count instances solved exclusively by each method and instances solved by multiple methods. Report success rates by instance group, as well as completion success rate and completion time for multi-method and single-method pools under the same budget. | Phases 1–2 |
+| DABS objective quality and gap, and LABS best-known results | Report the number of improved instances, total lower-bound gain, gain per GPU-hour, verified code sizes, and dated references. Computing a formal lower-to-upper-bound gap requires a citable upper bound. | Phases 2–3 |
+| ABS and LABS search throughput, and LABS sensitivity to parallelism | Measure how throughput varies with walk count within each search engine. Report PT proposals/s and tabu steps/s separately. | When making GPU scalability claims |
+| Almasri et al. per-stage timings, load balance, and profiler metrics | Measure per-stage timings, CPU/GPU overlap, and peak GPU memory. Use per-block work imbalance or profiler metrics to investigate bottlenecks as needed. | As needed for GPU performance analysis |
+| Almasri et al. and Alabandi et al. runtime and speedup, and Helbecque et al. strong-scaling efficiency | Report fixed-budget search outcomes in the first round. Use a dedicated fixed-work experiment for claims about speedup or multi-GPU strong scaling. | As needed for GPU performance analysis |
 
-DABS 對每個 instance 執行 1,000 次，透過 TTS 和各方法的使用頻率描述 search behavior。LABS 用重複執行和達標所需的 sequence evaluations 建立 probability model，並報 search throughput 和 best-known results。兩篇的重複次數提供參考。本研究首輪以每題每方法 5 seeds 起步，跨題估計以 instance 為單位。 [DABS Experimental Results](https://arxiv.org/html/2207.03069#S6) · [LABS Experimental Results](https://arxiv.org/html/2210.15962)
+DABS runs each instance 1,000 times and uses TTS and method selection frequencies to characterize search behavior. The LABS study uses repeated runs and the number of sequence evaluations needed to hit the target to build a probability model. It also reports search throughput and best-known results. The repetition counts in both papers provide a reference. Our initial benchmark starts with five seeds per instance and method, and treats the instance as the unit of analysis for estimates across instances. [DABS experimental results](https://arxiv.org/html/2207.03069#S6) · [LABS experimental results](https://arxiv.org/html/2210.15962)
 
-## 來源
+## Sources
 
-- DABS：<https://arxiv.org/abs/2207.03069>（ar5iv HTML 版：<https://ar5iv.labs.arxiv.org/html/2207.03069>），DOI 10.1109/IPDPSW59300.2023.00060
-- ABS：[原論文 DOI 10.1145/3404397.3404423](https://doi.org/10.1145/3404397.3404423)；[DABS 論文 PDF](https://arxiv.org/pdf/2207.03069)
-- Almasri et al.：<https://arxiv.org/abs/2212.01473>、<https://ieeexplore.ieee.org/document/10364576>
-- Alabandi et al.：<https://userweb.cs.txstate.edu/~mb92/papers/ppopp20.pdf>，DOI 10.1145/3332466.3374519
-- Helbecque et al.：<https://link.springer.com/chapter/10.1007/978-3-031-90200-0_37>
-- LABS：<https://arxiv.org/abs/2210.15962>，DOI 10.1016/j.jocs.2024.102260
+- DABS (DOI 10.1109/IPDPSW59300.2023.00060). [arXiv](https://arxiv.org/abs/2207.03069) · [ar5iv HTML version](https://ar5iv.labs.arxiv.org/html/2207.03069)
+- ABS. [Original paper, DOI 10.1145/3404397.3404423](https://doi.org/10.1145/3404397.3404423) · [DABS paper PDF](https://arxiv.org/pdf/2207.03069)
+- Almasri et al. [arXiv](https://arxiv.org/abs/2212.01473) · [IEEE Xplore](https://ieeexplore.ieee.org/document/10364576)
+- Alabandi et al. (DOI 10.1145/3332466.3374519). [Paper PDF](https://userweb.cs.txstate.edu/~mb92/papers/ppopp20.pdf)
+- Helbecque et al. [Springer chapter](https://link.springer.com/chapter/10.1007/978-3-031-90200-0_37)
+- LABS (DOI 10.1016/j.jocs.2024.102260). [arXiv](https://arxiv.org/abs/2210.15962)
