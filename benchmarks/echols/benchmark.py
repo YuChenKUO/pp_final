@@ -308,7 +308,7 @@ def run_trial(
                 results = re.findall(r"^SBSTResult (.*)$", log, re.M)
                 result = json.loads(results[-1]) if results else {}
                 if (
-                    rc != 0
+                    rc not in (0, 1)
                     or result.get("success") is not False
                     or result.get("reason") not in ("no_improvement", "no_additional_word")
                 ):

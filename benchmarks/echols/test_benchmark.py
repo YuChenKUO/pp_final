@@ -61,6 +61,22 @@ class HarnessTest(unittest.TestCase):
         )
         self.assertEqual(self.run_fake(binary)["status"], "INVALID")
 
+    def test_echols_restarts_after_no_improvement_with_exit_code_one(self):
+        binary = self.fake(
+            "import sys\n"
+            "from pathlib import Path\n"
+            "assert '--rng-seed' in sys.argv\n"
+            "if sys.argv[sys.argv.index('--rng-seed') + 1] == '1':\n"
+            '    print(\'SBSTResult {"success": false, "reason": "no_improvement"}\')\n'
+            "    sys.exit(1)\n"
+            "Path('codes/6_4_3_4.txt').write_text('111000\\n100110\\n010101\\n001011\\n')\n"
+        )
+        result = run_trial(
+            self.case, "echols", 1, self.root / "trial", 2, 1, self.cpu, 32, "0", binary, binary
+        )
+        self.assertEqual(result["status"], "SUCCESS")
+        self.assertEqual([attempt["returncode"] for attempt in result["attempts"]], [1, 0])
+
     def test_fixed_work_records_wall_time_without_a_time_limit(self):
         binary = self.fake(
             "import sys,time\n"
