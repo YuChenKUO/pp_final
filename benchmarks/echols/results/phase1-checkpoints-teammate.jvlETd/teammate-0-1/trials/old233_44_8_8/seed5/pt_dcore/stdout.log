@@ -1,0 +1,54 @@
+n=44 d=8 w=8 M=7739 iters/walk=2147483615 T0=1 T1=0.05 seed=5
+fixed work: iters=2147483615 dcore_interval=20000 pool_moves=5000 mis_iterations=100
+seed: 7738 words from /home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_44_8_8.txt, keeping 7738, adding 1
+  t=16000  best cost=1  2.0s  1.61e+07 moves/s
+  dcore stages: copy 0.038s, elite+freq 0.004s, backbone 0.028s, pool enum 0.875s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 3.4s (started 2.5s): theta 0.900, 77 elite (best 1..2), backbone 7738, need 1, pool 0, clique 0 (exact)  -> backbone dead
+  t=26000  best cost=1  4.1s  1.31e+07 moves/s
+  dcore stages: copy 0.037s, elite+freq 0.004s, backbone 0.028s, pool enum 0.876s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 6.5s (started 5.6s): theta 0.950, 89 elite (best 1..2), backbone 7738, need 1, pool 0, clique 0 (exact)  -> backbone dead
+  t=42000  best cost=1  6.7s  1.27e+07 moves/s
+  dcore stages: copy 0.037s, elite+freq 0.004s, backbone 0.028s, pool enum 0.878s
+  dcore stages: quick exact check 0.1008s, budget hit
+  dcore 9.9s: GPU pool search (3s) best cost 1 for need 23 of pool 1054; MCQ on host
+  dcore 19.6s (started 8.7s): theta 0.975, 93 elite (best 1..2), backbone 7716, need 23, pool 1054, clique 22 (budget hit, lower bound)
+  dcore 19.6s: reseed walks from backbone 7716
+  t=62000  best cost=1  19.9s  6.37e+06 moves/s
+  dcore stages: copy 0.038s, elite+freq 0.004s, backbone 0.028s, pool enum 0.880s
+  dcore stages: quick exact check 0.1528s, budget hit
+  dcore 23.2s: GPU pool search (3s) best cost 1 for need 37 of pool 1519; MCQ on host
+  dcore 36.9s (started 21.9s): theta 0.975, 97 elite (best 1..2), backbone 7702, need 37, pool 1519, clique 35 (budget hit, lower bound)
+  dcore 36.9s: reseed walks from backbone 7702
+  t=82000  best cost=1  37.3s  4.5e+06 moves/s
+  dcore stages: copy 0.038s, elite+freq 0.005s, backbone 0.028s, pool enum 0.888s
+  dcore 40.2s: theta 0.975, backbone 7689, pool 2528 too large for exact clique, reseeding
+  dcore 40.2s: reseed walks from backbone 7689
+  t=102000  best cost=1  40.6s  5.15e+06 moves/s
+  dcore stages: copy 0.038s, elite+freq 0.005s, backbone 0.028s, pool enum 0.888s
+  dcore 43.5s: theta 0.975, backbone 7689, pool 2528 too large for exact clique, reseeding
+  dcore 43.5s: reseed walks from backbone 7689
+  t=122000  best cost=1  43.9s  5.69e+06 moves/s
+  dcore stages: copy 0.037s, elite+freq 0.005s, backbone 0.028s, pool enum 0.891s
+  dcore 46.8s: theta 0.975, backbone 7676, pool 3448 too large for exact clique, reseeding
+  dcore 46.8s: reseed walks from backbone 7676
+  t=142000  best cost=1  47.2s  6.16e+06 moves/s
+  dcore stages: copy 0.037s, elite+freq 0.005s, backbone 0.028s, pool enum 0.890s
+  dcore 50.1s: theta 0.975, backbone 7674, pool 3475 too large for exact clique, reseeding
+  dcore 50.1s: reseed walks from backbone 7674
+  t=162000  best cost=1  50.5s  6.57e+06 moves/s
+  dcore stages: copy 0.038s, elite+freq 0.005s, backbone 0.028s, pool enum 0.887s
+  dcore 53.4s: theta 0.975, backbone 7674, pool 3475 too large for exact clique, reseeding
+  dcore 53.4s: reseed walks from backbone 7674
+  t=182000  best cost=1  53.8s  6.92e+06 moves/s
+  dcore stages: copy 0.037s, elite+freq 0.005s, backbone 0.028s, pool enum 0.887s
+  dcore 56.7s: theta 0.975, backbone 7670, pool 3875 too large for exact clique, reseeding
+  dcore 56.7s: reseed walks from backbone 7670
+  t=202000  best cost=1  57.1s  7.24e+06 moves/s
+  t=218000  best cost=0  58.9s  7.58e+06 moves/s
+pt: 64 ladders of 32, T 0.3..3, swap acceptance 25.0%
+verified, written to /home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/trials/old233_44_8_8/seed5/pt_dcore/raw.positions
+gpu: FOUND, 2048 walks x 218000 moves, 58.88s, 7.58e+06 moves/s
+CHECKPOINT work_done=218000 search_seconds=58.882337377 exhausted=0
+RESULT found=1 best=0 bestEver=0 moves=218000 secs=58.88 walk_cost=0 walks=2048 dcore_rounds=10

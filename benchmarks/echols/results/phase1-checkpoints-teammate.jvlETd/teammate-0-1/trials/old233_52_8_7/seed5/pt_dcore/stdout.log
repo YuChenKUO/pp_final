@@ -1,0 +1,29 @@
+n=52 d=8 w=7 M=3797 iters/walk=2147483615 T0=1 T1=0.05 seed=5
+fixed work: iters=2147483615 dcore_interval=20000 pool_moves=5000 mis_iterations=100
+seed: 3796 words from /home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_52_8_7.txt, keeping 3796, adding 1
+  dcore stages: copy 0.019s, elite+freq 0.002s, backbone 0.007s, pool enum 0.072s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 0.7s (started 0.6s): theta 0.900, 154 elite (best 1..2), backbone 3796, need 1, pool 0, clique 0 (exact)  -> backbone dead
+  dcore stages: copy 0.018s, elite+freq 0.003s, backbone 0.007s, pool enum 0.072s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 1.3s (started 1.2s): theta 0.950, 172 elite (best 1..2), backbone 3796, need 1, pool 0, clique 0 (exact)  -> backbone dead
+  dcore stages: copy 0.018s, elite+freq 0.003s, backbone 0.007s, pool enum 0.072s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 1.9s (started 1.8s): theta 0.975, 177 elite (best 1..2), backbone 3791, need 6, pool 19, clique 5 (exact)  -> backbone dead
+  t=66000  best cost=1  2.0s  6.65e+07 moves/s
+  dcore stages: copy 0.018s, elite+freq 0.003s, backbone 0.007s, pool enum 0.072s
+  dcore stages: quick exact check 0.0949s, budget hit
+  dcore 2.6s: GPU pool search (3s) best cost 1 for need 30 of pool 122; MCQ on host
+  dcore 2.8s (started 2.4s): theta 0.988, 180 elite (best 1..2), backbone 3767, need 30, pool 122, clique 29 (exact)  -> backbone dead
+  dcore stages: copy 0.018s, elite+freq 0.003s, backbone 0.007s, pool enum 0.072s
+  dcore stages: quick exact check 0.0964s, budget hit
+  dcore 3.5s: GPU pool search (3s) best cost 1 for need 60 of pool 256; MCQ on host
+  dcore 12.8s (started 3.3s): theta 0.994, 181 elite (best 1..2), backbone 3737, need 60, pool 256, clique 58 (budget hit, lower bound)
+  dcore 12.8s: reseed walks from backbone 3737
+  t=102000  best cost=1  12.9s  1.62e+07 moves/s
+  t=118000  best cost=0  13.3s  1.82e+07 moves/s
+pt: 64 ladders of 32, T 0.3..3, swap acceptance 15.4%
+verified, written to /home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/trials/old233_52_8_7/seed5/pt_dcore/raw.positions
+gpu: FOUND, 2048 walks x 118000 moves, 13.31s, 1.82e+07 moves/s
+CHECKPOINT work_done=118000 search_seconds=13.307617978 exhausted=0
+RESULT found=1 best=0 bestEver=0 moves=118000 secs=13.31 walk_cost=0 walks=2048 dcore_rounds=5

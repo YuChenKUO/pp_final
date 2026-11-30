@@ -1,0 +1,146 @@
+{
+  "case": "old233_30_8_7",
+  "suite": "old233_d8_d10",
+  "method": "pt_dcore",
+  "seed": 1,
+  "seconds": 300,
+  "target": 405,
+  "input_sha256": "b1a99bdb4e33554329bb02a35ceafdf04704d2c839c6b760517cbccc61977dee",
+  "status": "NOT_FOUND",
+  "elapsed_seconds": 308.3021941629704,
+  "success_seconds": null,
+  "device": "gpu",
+  "cpu_workers": 0,
+  "host_cpus": [
+    0
+  ],
+  "walks": 2048,
+  "attempts": [
+    {
+      "worker": 0,
+      "attempt": 0,
+      "rng_seed": 1,
+      "command": [
+        "/home/yuchenkuo/pp_final/bin/cwsa",
+        "30",
+        "8",
+        "7",
+        "405",
+        "-pt",
+        "0.3",
+        "3.0",
+        "-dcore-iters",
+        "20000",
+        "-pool-iters",
+        "5000",
+        "-init",
+        "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_30_8_7.txt",
+        "-keep",
+        "404",
+        "-seed",
+        "1",
+        "-walks",
+        "2048",
+        "-deterministic",
+        "-checkpoint-iters",
+        "100000",
+        "-checkpoint-seconds",
+        "300",
+        "-restart",
+        "20000",
+        "-o",
+        "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/trials/old233_30_8_7/seed1/pt_dcore/raw.positions"
+      ],
+      "cwd": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/trials/old233_30_8_7/seed1/pt_dcore",
+      "log": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/trials/old233_30_8_7/seed1/pt_dcore/stdout.log",
+      "started_seconds": 0.001014823792502284,
+      "pid": 3598313,
+      "returncode": 1,
+      "finished_seconds": 308.30203183880076
+    }
+  ],
+  "checkpoint_iters": 100000,
+  "returncode": 1,
+  "search_seconds": 308.3021821337752,
+  "wall_seconds": 308.3021941629704,
+  "cleanup_seconds": 1.2029195204377174e-05,
+  "monitor": {
+    "elapsed_seconds": 308.3048141680192,
+    "assigned_cpus": [
+      0
+    ],
+    "own_cpu_seconds": 308.2652470000003,
+    "effective_cpu_utilization": 0.9998716621791142,
+    "assigned_cpu_busy_seconds": 308.29999999999563,
+    "foreign_cpu_fraction": 0.00011272285867201081,
+    "sibling_cpus": [
+      1
+    ],
+    "harness_on_sibling_cpus": false,
+    "foreign_sibling_cpu_fraction": 6.487086507036184e-05,
+    "loadavg_start": [
+      3.8974609375,
+      3.54833984375,
+      3.78662109375
+    ],
+    "loadavg_end": [
+      4.32470703125,
+      3.80859375,
+      3.7978515625
+    ],
+    "gpu": {
+      "status": "interference",
+      "reasons": [
+        "foreign GPU process(es) [3597823, 3601238]"
+      ],
+      "samples": 309,
+      "expected_samples": 308.3048141680192,
+      "sample_interval_seconds": 1.0,
+      "samplers": {
+        "gpu_samples": {
+          "alive": true,
+          "returncode": null,
+          "reaped": true
+        },
+        "gpu_apps": {
+          "alive": true,
+          "returncode": null,
+          "reaped": true
+        }
+      },
+      "sampler_stderr": {},
+      "util_mean": 100.0,
+      "memory_used_max_mib": 1749.0,
+      "power_mean_w": 374.59430420711976,
+      "sm_clock_median_mhz": 2760.0,
+      "sm_clock_min_mhz": 2760.0,
+      "temperature_max_c": 72.0,
+      "compute_pids_seen": [
+        3597823,
+        3598313,
+        3601238
+      ],
+      "foreign_pids": [
+        3597823,
+        3601238
+      ]
+    }
+  },
+  "interference_status": "interference",
+  "interference": [
+    "foreign GPU process(es) [3597823, 3601238]"
+  ],
+  "monitor_unknown": [],
+  "moves_per_second": 6910000.0,
+  "moves": 1040000,
+  "final_best_cost": 1,
+  "best_ever": 1,
+  "completed_by_core": false,
+  "dcore_rounds": 52,
+  "checkpoint_work_done": 1040000,
+  "checkpoint_search_seconds": 308.254640449,
+  "checkpoint_exhausted": false,
+  "validation_seconds": 6.940681487321854e-07,
+  "work_result": "NOT_FOUND",
+  "time_result": "NOT_FOUND"
+}

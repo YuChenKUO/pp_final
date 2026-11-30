@@ -1,0 +1,139 @@
+{
+  "case": "old233_55_8_7",
+  "suite": "old233_d8_d10",
+  "method": "pt",
+  "seed": 2,
+  "seconds": 300,
+  "target": 4387,
+  "input_sha256": "72f300c1c9a4b002fd061d0a3b3c3992ebf519ac2570c0cab7304fddfb6c5787",
+  "status": "SUCCESS",
+  "elapsed_seconds": 0.6437938690651208,
+  "success_seconds": 0.603522539138794,
+  "device": "gpu",
+  "cpu_workers": 0,
+  "host_cpus": [
+    0
+  ],
+  "walks": 2048,
+  "attempts": [
+    {
+      "worker": 0,
+      "attempt": 0,
+      "rng_seed": 2,
+      "command": [
+        "/home/yuchenkuo/pp_final/bin/cwsa",
+        "55",
+        "8",
+        "7",
+        "4387",
+        "-pt",
+        "0.3",
+        "3.0",
+        "-init",
+        "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_55_8_7.txt",
+        "-keep",
+        "4386",
+        "-seed",
+        "2",
+        "-walks",
+        "2048",
+        "-deterministic",
+        "-checkpoint-iters",
+        "100000",
+        "-checkpoint-seconds",
+        "300",
+        "-restart",
+        "20000",
+        "-o",
+        "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/trials/old233_55_8_7/seed2/pt/raw.positions"
+      ],
+      "cwd": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/trials/old233_55_8_7/seed2/pt",
+      "log": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/trials/old233_55_8_7/seed2/pt/stdout.log",
+      "started_seconds": 0.0009597670286893845,
+      "pid": 3749010,
+      "returncode": 0,
+      "finished_seconds": 0.6437495669815689
+    }
+  ],
+  "checkpoint_iters": 100000,
+  "search_seconds": 0.6437776840757579,
+  "wall_seconds": 0.6437938690651208,
+  "cleanup_seconds": 1.6184989362955093e-05,
+  "monitor": {
+    "elapsed_seconds": 0.6462874568533152,
+    "assigned_cpus": [
+      0
+    ],
+    "own_cpu_seconds": 0.6360289999975066,
+    "effective_cpu_utilization": 0.9841270989448633,
+    "assigned_cpu_busy_seconds": 0.6299999999901047,
+    "foreign_cpu_fraction": 0.0,
+    "sibling_cpus": [
+      1
+    ],
+    "harness_on_sibling_cpus": false,
+    "foreign_sibling_cpu_fraction": 0.0,
+    "loadavg_start": [
+      4.52294921875,
+      4.55859375,
+      4.3330078125
+    ],
+    "loadavg_end": [
+      4.52294921875,
+      4.55859375,
+      4.3330078125
+    ],
+    "gpu": {
+      "status": "unknown",
+      "reasons": [
+        "compute PID [3747902] does not match solver PIDs (PID namespace?)"
+      ],
+      "samples": 1,
+      "expected_samples": 0.6462874568533152,
+      "sample_interval_seconds": 1.0,
+      "samplers": {
+        "gpu_samples": {
+          "alive": true,
+          "returncode": null,
+          "reaped": true
+        },
+        "gpu_apps": {
+          "alive": true,
+          "returncode": null,
+          "reaped": true
+        }
+      },
+      "sampler_stderr": {},
+      "util_mean": 98.0,
+      "memory_used_max_mib": 634.0,
+      "power_mean_w": 334.41,
+      "sm_clock_median_mhz": 2775.0,
+      "sm_clock_min_mhz": 2775.0,
+      "temperature_max_c": 59.0,
+      "compute_pids_seen": [
+        3747902
+      ],
+      "foreign_pids": []
+    }
+  },
+  "interference_status": "unknown",
+  "interference": [],
+  "monitor_unknown": [
+    "CPU window 0.65s < 1s",
+    "compute PID [3747902] does not match solver PIDs (PID namespace?)"
+  ],
+  "moves_per_second": 21200000.0,
+  "moves": 6000,
+  "final_best_cost": 0,
+  "best_ever": 0,
+  "completed_by_core": false,
+  "dcore_rounds": 0,
+  "checkpoint_work_done": 6000,
+  "checkpoint_search_seconds": 0.580945956,
+  "checkpoint_exhausted": false,
+  "certificate": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/trials/old233_55_8_7/seed2/pt/certificate.positions",
+  "certificate_sha256": "ca69553e187a29866820219121f5386436914589b8e03410761a551bf73f5bad",
+  "validation_seconds": 0.7816910969559103,
+  "work_result": "SUCCESS",
+  "time_result": "SUCCESS"
+}

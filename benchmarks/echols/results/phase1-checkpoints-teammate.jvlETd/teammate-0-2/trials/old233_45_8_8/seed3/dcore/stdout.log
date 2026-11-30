@@ -1,0 +1,16 @@
+n=45 d=8 w=8 M=7392 iters/walk=2147483615 T0=1 T1=0.05 seed=3
+fixed work: iters=2147483615 dcore_interval=20000 pool_moves=5000 mis_iterations=100
+seed: 7391 words from /home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-2/inputs/old233_45_8_8.txt, keeping 7391, adding 1
+  t=16000  best cost=33  2.1s  1.57e+07 moves/s
+  dcore stages: copy 0.037s, elite+freq 0.028s, backbone 0.026s, pool enum 0.494s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 3.1s (started 2.6s): theta 0.900, 1024 elite (best 1..2), backbone 7391, need 1, pool 0, clique 0 (exact)  -> backbone dead
+  t=28000  best cost=31  4.2s  1.38e+07 moves/s
+  dcore stages: copy 0.036s, elite+freq 0.027s, backbone 0.026s, pool enum 0.493s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 6.2s (started 5.6s): theta 0.950, 1024 elite (best 1..2), backbone 7391, need 1, pool 0, clique 0 (exact)  -> backbone dead
+  t=42000  best cost=0  6.5s  1.33e+07 moves/s
+verified, written to /home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-2/trials/old233_45_8_8/seed3/dcore/raw.positions
+gpu: FOUND, 2048 walks x 42000 moves, 6.46s, 1.33e+07 moves/s
+CHECKPOINT work_done=42000 search_seconds=6.460412413 exhausted=0
+RESULT found=1 best=0 bestEver=0 moves=42000 secs=6.46 walk_cost=0 walks=2048 dcore_rounds=2

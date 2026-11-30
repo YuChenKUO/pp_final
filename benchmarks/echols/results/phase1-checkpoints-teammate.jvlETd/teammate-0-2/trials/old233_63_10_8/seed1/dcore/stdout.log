@@ -1,0 +1,52 @@
+n=63 d=10 w=8 M=4229 iters/walk=2147483615 T0=1 T1=0.05 seed=1
+fixed work: iters=2147483615 dcore_interval=20000 pool_moves=5000 mis_iterations=100
+seed: 4228 words from /home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-2/inputs/old233_63_10_8.txt, keeping 4228, adding 1
+  t=8000  best cost=24  2.1s  7.78e+06 moves/s
+  dcore stages: copy 0.021s, elite+freq 0.006s, backbone 0.009s, pool enum 1.738s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 5.6s (started 3.9s): theta 0.900, 368 elite (best 1..2), backbone 4228, need 1, pool 0, clique 0 (exact)  -> backbone dead
+  t=22000  best cost=15  5.9s  7.67e+06 moves/s
+  t=40000  best cost=33  7.9s  1.03e+07 moves/s
+  dcore stages: copy 0.020s, elite+freq 0.009s, backbone 0.009s, pool enum 2.149s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 10.1s (started 8.0s): theta 0.950, 655 elite (best 1..2), backbone 4228, need 1, pool 0, clique 0 (exact)  -> backbone dead
+  t=42000  best cost=13  10.7s  8.05e+06 moves/s
+  t=50000  best cost=21  12.7s  8.05e+06 moves/s
+  t=58000  best cost=26  14.8s  8.05e+06 moves/s
+  dcore stages: copy 0.021s, elite+freq 0.012s, backbone 0.009s, pool enum 3.747s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 19.1s (started 15.3s): theta 0.975, 886 elite (best 1..2), backbone 4228, need 1, pool 0, clique 0 (exact)  -> backbone dead
+  t=62000  best cost=15  19.6s  6.47e+06 moves/s
+  t=70000  best cost=28  21.7s  6.62e+06 moves/s
+  t=78000  best cost=27  23.7s  6.74e+06 moves/s
+  dcore stages: copy 0.021s, elite+freq 0.014s, backbone 0.009s, pool enum 3.762s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 28.0s (started 24.2s): theta 0.988, 1024 elite (best 1..2), backbone 4224, need 5, pool 11, clique 4 (exact)  -> backbone dead
+  t=82000  best cost=14  28.6s  5.88e+06 moves/s
+  t=90000  best cost=23  30.6s  6.02e+06 moves/s
+  t=98000  best cost=28  32.7s  6.15e+06 moves/s
+  dcore stages: copy 0.021s, elite+freq 0.014s, backbone 0.009s, pool enum 3.759s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 37.0s (started 33.2s): theta 0.994, 1024 elite (best 1..2), backbone 4223, need 6, pool 13, clique 5 (exact)  -> backbone dead
+  t=102000  best cost=17  37.5s  5.57e+06 moves/s
+  t=110000  best cost=28  39.6s  5.69e+06 moves/s
+  t=118000  best cost=28  41.6s  5.81e+06 moves/s
+  dcore stages: copy 0.021s, elite+freq 0.014s, backbone 0.008s, pool enum 3.755s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 45.9s (started 42.2s): theta 0.997, 1024 elite (best 1..2), backbone 4220, need 9, pool 19, clique 8 (exact)  -> backbone dead
+  t=122000  best cost=15  46.5s  5.37e+06 moves/s
+  t=130000  best cost=28  48.5s  5.49e+06 moves/s
+  t=138000  best cost=29  50.6s  5.59e+06 moves/s
+  dcore stages: copy 0.021s, elite+freq 0.014s, backbone 0.008s, pool enum 3.757s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 54.9s (started 51.1s): theta 0.998, 1024 elite (best 1..2), backbone 4205, need 24, pool 52, clique 23 (exact)  -> backbone dead
+  t=142000  best cost=16  55.4s  5.25e+06 moves/s
+  t=150000  best cost=26  57.5s  5.34e+06 moves/s
+  t=158000  best cost=30  59.5s  5.44e+06 moves/s
+  dcore stages: copy 0.021s, elite+freq 0.014s, backbone 0.008s, pool enum 3.765s
+  dcore stages: quick exact check 0.0859s, budget hit
+  dcore 63.9s: theta 0.999, backbone 4179, need 50, pool 158: GPU pool search found it  -> CODE COMPLETED
+verified, written to /home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-2/trials/old233_63_10_8/seed1/dcore/raw.positions
+gpu: FOUND, 2048 walks x 160000 moves, 63.94s, 5.12e+06 moves/s
+CHECKPOINT work_done=160000 search_seconds=63.944439824 exhausted=0
+RESULT found=1 best=32 bestEver=1 moves=160000 secs=63.94 walk_cost=32 walks=2048 dcore_rounds=8 (completed by difference core)

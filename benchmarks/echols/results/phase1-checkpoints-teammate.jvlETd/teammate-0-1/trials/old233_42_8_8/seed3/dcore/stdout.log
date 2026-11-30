@@ -1,0 +1,474 @@
+n=42 d=8 w=8 M=5137 iters/walk=2147483615 T0=1 T1=0.05 seed=3
+fixed work: iters=2147483615 dcore_interval=20000 pool_moves=5000 mis_iterations=100
+seed: 5136 words from /home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_42_8_8.txt, keeping 5136, adding 1
+  t=16000  best cost=39  2.0s  1.61e+07 moves/s
+  dcore stages: copy 0.026s, elite+freq 0.013s, backbone 0.013s, pool enum 0.101s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 2.6s (started 2.5s): theta 0.900, 845 elite (best 1..2), backbone 5136, need 1, pool 0, clique 0 (exact)  -> backbone dead
+  t=36000  best cost=40  4.2s  1.75e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.013s, pool enum 0.101s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 4.8s (started 4.7s): theta 0.950, 1024 elite (best 1..2), backbone 5136, need 1, pool 0, clique 0 (exact)  -> backbone dead
+  t=56000  best cost=42  6.4s  1.8e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 6.9s (started 6.8s): theta 0.975, 1024 elite (best 1..2), backbone 5135, need 2, pool 2, clique 1 (exact)  -> backbone dead
+  t=76000  best cost=37  8.6s  1.82e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 9.1s (started 9.0s): theta 0.988, 1024 elite (best 1..2), backbone 5132, need 5, pool 10, clique 4 (exact)  -> backbone dead
+  t=96000  best cost=36  10.7s  1.83e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 11.3s (started 11.2s): theta 0.994, 1024 elite (best 1..2), backbone 5130, need 7, pool 15, clique 6 (exact)  -> backbone dead
+  t=116000  best cost=40  12.9s  1.84e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 13.5s (started 13.3s): theta 0.997, 1024 elite (best 1..2), backbone 5125, need 12, pool 25, clique 11 (exact)  -> backbone dead
+  t=136000  best cost=41  15.1s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 15.6s (started 15.5s): theta 0.998, 1024 elite (best 1..2), backbone 5115, need 22, pool 47, clique 21 (exact)  -> backbone dead
+  t=156000  best cost=37  17.3s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 17.8s (started 17.7s): theta 0.999, 1024 elite (best 1..2), backbone 5095, need 42, pool 85, clique 41 (exact)  -> backbone dead
+  t=172000  best cost=34  19.4s  1.82e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 20.3s (started 20.2s): theta 1.000, 1024 elite (best 1..2), backbone 5094, need 43, pool 87, clique 42 (exact)  -> backbone dead
+  t=192000  best cost=34  21.5s  1.83e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 22.5s (started 22.4s): theta 1.000, 1024 elite (best 1..2), backbone 5099, need 38, pool 78, clique 37 (exact)  -> backbone dead
+  t=212000  best cost=37  23.7s  1.83e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 24.7s (started 24.6s): theta 1.000, 1024 elite (best 1..2), backbone 5099, need 38, pool 79, clique 37 (exact)  -> backbone dead
+  t=232000  best cost=34  25.9s  1.84e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 26.8s (started 26.7s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 83, clique 39 (exact)  -> backbone dead
+  t=252000  best cost=36  28.1s  1.84e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 29.0s (started 28.9s): theta 1.000, 1024 elite (best 1..1), backbone 5095, need 42, pool 87, clique 41 (exact)  -> backbone dead
+  t=272000  best cost=35  30.2s  1.84e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 31.2s (started 31.1s): theta 1.000, 1024 elite (best 1..1), backbone 5095, need 42, pool 87, clique 41 (exact)  -> backbone dead
+  t=292000  best cost=36  32.4s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 33.4s (started 33.2s): theta 1.000, 1024 elite (best 1..1), backbone 5094, need 43, pool 89, clique 42 (exact)  -> backbone dead
+  t=312000  best cost=36  34.6s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 35.5s (started 35.4s): theta 1.000, 1024 elite (best 1..1), backbone 5094, need 43, pool 89, clique 42 (exact)  -> backbone dead
+  t=328000  best cost=34  36.7s  1.83e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 38.0s (started 37.9s): theta 1.000, 1024 elite (best 1..1), backbone 5094, need 43, pool 89, clique 42 (exact)  -> backbone dead
+  t=348000  best cost=33  38.9s  1.83e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 40.2s (started 40.1s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 85, clique 40 (exact)  -> backbone dead
+  t=368000  best cost=28  41.0s  1.84e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 42.4s (started 42.3s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 85, clique 40 (exact)  -> backbone dead
+  t=388000  best cost=29  43.2s  1.84e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 44.6s (started 44.4s): theta 1.000, 1024 elite (best 1..1), backbone 5095, need 42, pool 87, clique 41 (exact)  -> backbone dead
+  t=408000  best cost=34  45.4s  1.84e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 46.7s (started 46.6s): theta 1.000, 1024 elite (best 1..1), backbone 5094, need 43, pool 89, clique 42 (exact)  -> backbone dead
+  t=428000  best cost=32  47.6s  1.84e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 48.9s (started 48.8s): theta 1.000, 1024 elite (best 1..1), backbone 5094, need 43, pool 89, clique 42 (exact)  -> backbone dead
+  t=448000  best cost=34  49.7s  1.84e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 51.1s (started 51.0s): theta 1.000, 1024 elite (best 1..1), backbone 5094, need 43, pool 89, clique 42 (exact)  -> backbone dead
+  t=468000  best cost=31  51.9s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 53.3s (started 53.1s): theta 1.000, 1024 elite (best 1..1), backbone 5095, need 42, pool 87, clique 41 (exact)  -> backbone dead
+  t=486000  best cost=32  54.1s  1.84e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 55.8s (started 55.6s): theta 1.000, 1024 elite (best 1..1), backbone 5095, need 42, pool 87, clique 41 (exact)  -> backbone dead
+  t=504000  best cost=27  56.2s  1.84e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 57.9s (started 57.8s): theta 1.000, 1024 elite (best 1..1), backbone 5095, need 42, pool 87, clique 41 (exact)  -> backbone dead
+  t=524000  best cost=26  58.4s  1.84e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 60.1s (started 60.0s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 85, clique 40 (exact)  -> backbone dead
+  t=544000  best cost=25  60.5s  1.84e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 62.3s (started 62.2s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 85, clique 40 (exact)  -> backbone dead
+  t=564000  best cost=28  62.7s  1.84e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 64.4s (started 64.3s): theta 1.000, 1024 elite (best 1..1), backbone 5095, need 42, pool 87, clique 41 (exact)  -> backbone dead
+  t=584000  best cost=24  64.9s  1.84e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 66.6s (started 66.5s): theta 1.000, 1024 elite (best 1..1), backbone 5095, need 42, pool 87, clique 41 (exact)  -> backbone dead
+  t=604000  best cost=26  67.0s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 68.8s (started 68.7s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 85, clique 40 (exact)  -> backbone dead
+  t=624000  best cost=28  69.2s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 71.0s (started 70.9s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 83, clique 39 (exact)  -> backbone dead
+  t=644000  best cost=23  71.4s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 73.5s (started 73.3s): theta 1.000, 1024 elite (best 1..1), backbone 5098, need 39, pool 81, clique 38 (exact)  -> backbone dead
+  t=662000  best cost=21  73.7s  1.84e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 75.6s (started 75.5s): theta 1.000, 1024 elite (best 1..1), backbone 5098, need 39, pool 81, clique 38 (exact)  -> backbone dead
+  t=682000  best cost=22  75.9s  1.84e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 77.8s (started 77.7s): theta 1.000, 1024 elite (best 1..1), backbone 5098, need 39, pool 81, clique 38 (exact)  -> backbone dead
+  t=702000  best cost=21  78.0s  1.84e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 80.0s (started 79.9s): theta 1.000, 1024 elite (best 1..1), backbone 5098, need 39, pool 81, clique 38 (exact)  -> backbone dead
+  t=722000  best cost=20  80.2s  1.84e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 82.2s (started 82.1s): theta 1.000, 1024 elite (best 1..1), backbone 5098, need 39, pool 81, clique 38 (exact)  -> backbone dead
+  t=742000  best cost=22  82.4s  1.84e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 84.3s (started 84.2s): theta 1.000, 1024 elite (best 1..1), backbone 5098, need 39, pool 81, clique 38 (exact)  -> backbone dead
+  t=762000  best cost=20  84.6s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 86.5s (started 86.4s): theta 1.000, 1024 elite (best 1..1), backbone 5098, need 39, pool 81, clique 38 (exact)  -> backbone dead
+  t=782000  best cost=23  86.7s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 88.7s (started 88.6s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 83, clique 39 (exact)  -> backbone dead
+  t=802000  best cost=20  88.9s  1.85e+07 moves/s
+  t=820000  best cost=41  91.0s  1.84e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 91.2s (started 91.1s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 83, clique 39 (exact)  -> backbone dead
+  t=840000  best cost=40  93.2s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 93.4s (started 93.2s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 83, clique 39 (exact)  -> backbone dead
+  t=860000  best cost=40  95.4s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 95.5s (started 95.4s): theta 1.000, 1024 elite (best 1..1), backbone 5098, need 39, pool 81, clique 38 (exact)  -> backbone dead
+  t=880000  best cost=39  97.5s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 97.7s (started 97.6s): theta 1.000, 1024 elite (best 1..1), backbone 5098, need 39, pool 81, clique 38 (exact)  -> backbone dead
+  t=900000  best cost=40  99.7s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 99.9s (started 99.8s): theta 1.000, 1024 elite (best 1..1), backbone 5098, need 39, pool 81, clique 38 (exact)  -> backbone dead
+  t=920000  best cost=40  101.9s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 102.0s (started 101.9s): theta 1.000, 1024 elite (best 1..1), backbone 5098, need 39, pool 81, clique 38 (exact)  -> backbone dead
+  t=940000  best cost=38  104.1s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 104.2s (started 104.1s): theta 1.000, 1024 elite (best 1..1), backbone 5098, need 39, pool 81, clique 38 (exact)  -> backbone dead
+  t=960000  best cost=39  106.2s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 106.4s (started 106.3s): theta 1.000, 1024 elite (best 1..1), backbone 5098, need 39, pool 81, clique 38 (exact)  -> backbone dead
+  t=976000  best cost=39  108.3s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 108.9s (started 108.8s): theta 1.000, 1024 elite (best 1..1), backbone 5098, need 39, pool 81, clique 38 (exact)  -> backbone dead
+  t=996000  best cost=40  110.5s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 111.1s (started 110.9s): theta 1.000, 1024 elite (best 1..1), backbone 5098, need 39, pool 81, clique 38 (exact)  -> backbone dead
+  t=1016000  best cost=38  112.7s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 113.2s (started 113.1s): theta 1.000, 1024 elite (best 1..1), backbone 5098, need 39, pool 81, clique 38 (exact)  -> backbone dead
+  t=1036000  best cost=40  114.9s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 115.4s (started 115.3s): theta 1.000, 1024 elite (best 1..1), backbone 5098, need 39, pool 81, clique 38 (exact)  -> backbone dead
+  t=1056000  best cost=38  117.0s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 117.6s (started 117.5s): theta 1.000, 1024 elite (best 1..1), backbone 5098, need 39, pool 81, clique 38 (exact)  -> backbone dead
+  t=1076000  best cost=41  119.2s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 119.7s (started 119.6s): theta 1.000, 1024 elite (best 1..1), backbone 5098, need 39, pool 81, clique 38 (exact)  -> backbone dead
+  t=1096000  best cost=39  121.4s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 121.9s (started 121.8s): theta 1.000, 1024 elite (best 1..1), backbone 5098, need 39, pool 81, clique 38 (exact)  -> backbone dead
+  t=1116000  best cost=38  123.5s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 124.1s (started 124.0s): theta 1.000, 1024 elite (best 1..1), backbone 5098, need 39, pool 81, clique 38 (exact)  -> backbone dead
+  t=1134000  best cost=38  125.7s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0005s, settled, GPU pool search skipped
+  dcore 126.6s (started 126.5s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 83, clique 39 (exact)  -> backbone dead
+  t=1152000  best cost=37  127.8s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0005s, settled, GPU pool search skipped
+  dcore 128.8s (started 128.6s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 83, clique 39 (exact)  -> backbone dead
+  t=1172000  best cost=34  130.0s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0005s, settled, GPU pool search skipped
+  dcore 130.9s (started 130.8s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 83, clique 39 (exact)  -> backbone dead
+  t=1192000  best cost=37  132.2s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0005s, settled, GPU pool search skipped
+  dcore 133.1s (started 133.0s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 83, clique 39 (exact)  -> backbone dead
+  t=1212000  best cost=37  134.3s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0005s, settled, GPU pool search skipped
+  dcore 135.3s (started 135.2s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 83, clique 39 (exact)  -> backbone dead
+  t=1232000  best cost=38  136.5s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0005s, settled, GPU pool search skipped
+  dcore 137.5s (started 137.3s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 85, clique 40 (exact)  -> backbone dead
+  t=1252000  best cost=32  138.7s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0005s, settled, GPU pool search skipped
+  dcore 139.6s (started 139.5s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 85, clique 40 (exact)  -> backbone dead
+  t=1272000  best cost=38  140.9s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0006s, settled, GPU pool search skipped
+  dcore 141.8s (started 141.7s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 85, clique 40 (exact)  -> backbone dead
+  t=1292000  best cost=38  143.0s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.157s
+  dcore stages: quick exact check 0.0006s, settled, GPU pool search skipped
+  dcore 144.0s (started 143.9s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 85, clique 40 (exact)  -> backbone dead
+  t=1308000  best cost=33  145.1s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0005s, settled, GPU pool search skipped
+  dcore 146.5s (started 146.4s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 85, clique 40 (exact)  -> backbone dead
+  t=1328000  best cost=33  147.3s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 148.6s (started 148.5s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 82, clique 39 (exact)  -> backbone dead
+  t=1348000  best cost=33  149.5s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 150.8s (started 150.7s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 82, clique 39 (exact)  -> backbone dead
+  t=1368000  best cost=30  151.6s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 153.0s (started 152.9s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 82, clique 39 (exact)  -> backbone dead
+  t=1388000  best cost=33  153.8s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 155.2s (started 155.0s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 82, clique 39 (exact)  -> backbone dead
+  t=1408000  best cost=33  156.0s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 157.3s (started 157.2s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 82, clique 39 (exact)  -> backbone dead
+  t=1428000  best cost=33  158.2s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 159.5s (started 159.4s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 82, clique 39 (exact)  -> backbone dead
+  t=1448000  best cost=34  160.3s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 161.7s (started 161.6s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 82, clique 39 (exact)  -> backbone dead
+  t=1468000  best cost=33  162.5s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 164.2s (started 164.1s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 82, clique 39 (exact)  -> backbone dead
+  t=1484000  best cost=25  164.6s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 166.3s (started 166.2s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 82, clique 39 (exact)  -> backbone dead
+  t=1504000  best cost=22  166.8s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 168.5s (started 168.4s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 82, clique 39 (exact)  -> backbone dead
+  t=1524000  best cost=28  168.9s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 170.7s (started 170.6s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 82, clique 39 (exact)  -> backbone dead
+  t=1544000  best cost=27  171.1s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 172.9s (started 172.8s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 82, clique 39 (exact)  -> backbone dead
+  t=1564000  best cost=28  173.3s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 175.0s (started 174.9s): theta 1.000, 1024 elite (best 1..1), backbone 5097, need 40, pool 82, clique 39 (exact)  -> backbone dead
+  t=1584000  best cost=25  175.5s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 177.2s (started 177.1s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=1604000  best cost=27  177.6s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 179.4s (started 179.3s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=1624000  best cost=26  179.8s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.112s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 181.9s (started 181.8s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=1642000  best cost=22  182.1s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 184.1s (started 183.9s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=1662000  best cost=22  184.3s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 186.2s (started 186.1s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=1682000  best cost=21  186.5s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 188.4s (started 188.3s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=1702000  best cost=21  188.6s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.101s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 190.6s (started 190.5s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=1722000  best cost=22  190.8s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 192.7s (started 192.6s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=1742000  best cost=22  193.0s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 194.9s (started 194.8s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=1762000  best cost=20  195.1s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 197.1s (started 197.0s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=1782000  best cost=19  197.3s  1.85e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.100s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 199.3s (started 199.1s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=1802000  best cost=24  199.5s  1.85e+07 moves/s
+  t=1814000  best cost=39  201.7s  1.84e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.214s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 203.3s (started 203.1s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=1822000  best cost=22  203.8s  1.83e+07 moves/s
+  t=1832000  best cost=35  205.9s  1.82e+07 moves/s
+  dcore stages: copy 0.026s, elite+freq 0.015s, backbone 0.012s, pool enum 0.212s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 207.9s (started 207.7s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=1842000  best cost=25  208.4s  1.81e+07 moves/s
+  t=1852000  best cost=35  210.6s  1.8e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.215s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 212.6s (started 212.4s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=1862000  best cost=22  213.1s  1.79e+07 moves/s
+  t=1872000  best cost=34  215.2s  1.78e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.212s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 217.2s (started 217.0s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=1882000  best cost=23  217.7s  1.77e+07 moves/s
+  t=1892000  best cost=33  219.9s  1.76e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.212s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 221.9s (started 221.7s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=1902000  best cost=18  222.4s  1.75e+07 moves/s
+  t=1912000  best cost=38  224.5s  1.74e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.210s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 226.5s (started 226.3s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=1922000  best cost=24  227.0s  1.73e+07 moves/s
+  t=1932000  best cost=34  229.2s  1.73e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.214s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 231.2s (started 230.9s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=1942000  best cost=22  231.7s  1.72e+07 moves/s
+  t=1952000  best cost=38  233.8s  1.71e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.212s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 235.8s (started 235.6s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=1962000  best cost=21  236.3s  1.7e+07 moves/s
+  t=1972000  best cost=36  238.5s  1.69e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.209s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 240.5s (started 240.2s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=1982000  best cost=17  241.0s  1.68e+07 moves/s
+  t=1992000  best cost=35  243.1s  1.68e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.212s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 245.1s (started 244.9s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=2002000  best cost=20  245.6s  1.67e+07 moves/s
+  t=2012000  best cost=34  247.8s  1.66e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.215s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 249.7s (started 249.5s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=2022000  best cost=19  250.3s  1.65e+07 moves/s
+  t=2032000  best cost=35  252.4s  1.65e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.213s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 254.4s (started 254.2s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=2042000  best cost=20  254.9s  1.64e+07 moves/s
+  t=2052000  best cost=33  257.1s  1.63e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.212s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 259.0s (started 258.8s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=2062000  best cost=20  259.5s  1.63e+07 moves/s
+  t=2072000  best cost=31  261.7s  1.62e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.208s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 263.7s (started 263.5s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=2082000  best cost=18  264.2s  1.61e+07 moves/s
+  t=2092000  best cost=36  266.4s  1.61e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.215s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 268.3s (started 268.1s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=2102000  best cost=16  268.8s  1.6e+07 moves/s
+  t=2112000  best cost=36  271.0s  1.6e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.210s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 273.0s (started 272.8s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=2122000  best cost=22  273.5s  1.59e+07 moves/s
+  t=2132000  best cost=36  275.7s  1.58e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.213s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 277.7s (started 277.4s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=2142000  best cost=22  278.2s  1.58e+07 moves/s
+  t=2152000  best cost=31  280.3s  1.57e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.214s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 282.3s (started 282.1s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=2162000  best cost=20  282.8s  1.57e+07 moves/s
+  t=2172000  best cost=34  285.0s  1.56e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.215s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 287.0s (started 286.7s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=2182000  best cost=20  287.5s  1.55e+07 moves/s
+  t=2192000  best cost=37  289.6s  1.55e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.211s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 291.6s (started 291.4s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=2202000  best cost=19  292.1s  1.54e+07 moves/s
+  t=2212000  best cost=38  294.3s  1.54e+07 moves/s
+  dcore stages: copy 0.025s, elite+freq 0.015s, backbone 0.012s, pool enum 0.215s
+  dcore stages: quick exact check 0.0002s, settled, GPU pool search skipped
+  dcore 296.3s (started 296.0s): theta 1.000, 1024 elite (best 1..1), backbone 5096, need 41, pool 84, clique 40 (exact)  -> backbone dead
+  t=2222000  best cost=20  296.8s  1.53e+07 moves/s
+  t=2232000  best cost=35  298.9s  1.53e+07 moves/s
+gpu: not found, 2048 walks x 2238000 moves, 300.23s, 1.53e+07 moves/s
+CHECKPOINT work_done=2238000 search_seconds=300.229911721 exhausted=0
+RESULT found=0 best=36 bestEver=1 moves=2238000 secs=300.23 walk_cost=36 walks=2048 dcore_rounds=111

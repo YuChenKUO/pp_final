@@ -1,0 +1,1315 @@
+n=59 d=10 w=6 M=100 iters/walk=2147483615 T0=1 T1=0.05 seed=1
+fixed work: iters=2147483615 dcore_interval=20000 pool_moves=5000 mis_iterations=100
+seed: 99 words from /home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_59_10_6.txt, keeping 99, adding 1
+  dcore stages: copy 0.001s, elite+freq 0.001s, backbone 0.000s, pool enum 0.001s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 0.8s (started 0.8s): theta 0.900, 1024 elite (best 2..3), backbone 98, need 2, pool 4, clique 1 (exact)  -> backbone dead
+  dcore stages: copy 0.000s, elite+freq 0.000s, backbone 0.000s, pool enum 0.001s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 1.6s (started 1.6s): theta 0.950, 1024 elite (best 2..3), backbone 91, need 9, pool 66, clique 8 (exact)  -> backbone dead
+  t=52000  best cost=5  2.0s  5.29e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.000s, backbone 0.000s, pool enum 0.001s
+  dcore 2.3s: theta 0.975, backbone 76, pool 5629 too large for exact clique, reseeding
+  dcore 2.3s: reseed walks from backbone 76
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 3.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 3.0s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.001s
+  dcore 3.8s: theta 0.975, backbone 76, pool 5698 too large for exact clique, reseeding
+  dcore 3.8s: reseed walks from backbone 76
+  t=106000  best cost=4  4.0s  5.39e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 4.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 4.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.001s
+  dcore 5.5s: theta 0.975, backbone 73, pool 9038 too large for exact clique, reseeding
+  dcore 5.5s: reseed walks from backbone 73
+  t=154000  best cost=5  6.1s  5.2e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 6.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 6.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.001s
+  dcore 7.0s: theta 0.975, backbone 76, pool 5698 too large for exact clique, reseeding
+  dcore 7.0s: reseed walks from backbone 76
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 7.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 7.8s: reseed walks from backbone 59
+  t=208000  best cost=6  8.1s  5.27e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.001s
+  dcore 8.5s: theta 0.975, backbone 73, pool 9038 too large for exact clique, reseeding
+  dcore 8.5s: reseed walks from backbone 73
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 9.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 9.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.001s
+  dcore 10.0s: theta 0.975, backbone 73, pool 9038 too large for exact clique, reseeding
+  dcore 10.0s: reseed walks from backbone 73
+  t=262000  best cost=5  10.1s  5.3e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 10.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 10.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.001s
+  dcore 11.5s: theta 0.975, backbone 73, pool 9038 too large for exact clique, reseeding
+  dcore 11.5s: reseed walks from backbone 73
+  t=316000  best cost=4  12.1s  5.33e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 12.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 12.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.001s
+  dcore 13.0s: theta 0.975, backbone 71, pool 13623 too large for exact clique, reseeding
+  dcore 13.0s: reseed walks from backbone 71
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 13.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 13.8s: reseed walks from backbone 59
+  t=370000  best cost=6  14.2s  5.35e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.001s
+  dcore 14.5s: theta 0.975, backbone 73, pool 9038 too large for exact clique, reseeding
+  dcore 14.5s: reseed walks from backbone 73
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 15.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 15.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.001s
+  dcore 16.0s: theta 0.975, backbone 71, pool 12539 too large for exact clique, reseeding
+  dcore 16.0s: reseed walks from backbone 71
+  t=424000  best cost=4  16.2s  5.36e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 16.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 16.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.002s
+  dcore 17.5s: theta 0.975, backbone 65, pool 36463 too large for exact clique, reseeding
+  dcore 17.5s: reseed walks from backbone 65
+  t=472000  best cost=5  18.2s  5.3e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 18.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 18.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.002s
+  dcore 19.3s: theta 0.975, backbone 64, pool 41288 too large for exact clique, reseeding
+  dcore 19.3s: reseed walks from backbone 64
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 20.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 20.1s: reseed walks from backbone 59
+  t=526000  best cost=5  20.3s  5.31e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.001s
+  dcore 20.8s: theta 0.975, backbone 69, pool 18938 too large for exact clique, reseeding
+  dcore 20.8s: reseed walks from backbone 69
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 21.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 21.6s: reseed walks from backbone 59
+  t=580000  best cost=7  22.3s  5.32e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.001s
+  dcore 22.3s: theta 0.975, backbone 69, pool 18938 too large for exact clique, reseeding
+  dcore 22.3s: reseed walks from backbone 69
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 23.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 23.1s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.001s
+  dcore 23.8s: theta 0.975, backbone 69, pool 18938 too large for exact clique, reseeding
+  dcore 23.8s: reseed walks from backbone 69
+  t=634000  best cost=5  24.4s  5.33e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 24.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 24.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.002s
+  dcore 25.4s: theta 0.975, backbone 65, pool 37144 too large for exact clique, reseeding
+  dcore 25.4s: reseed walks from backbone 65
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 26.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 26.1s: reseed walks from backbone 59
+  t=688000  best cost=6  26.4s  5.33e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.002s
+  dcore 26.9s: theta 0.975, backbone 67, pool 26353 too large for exact clique, reseeding
+  dcore 26.9s: reseed walks from backbone 67
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 27.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 27.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.002s
+  dcore 28.4s: theta 0.975, backbone 67, pool 26353 too large for exact clique, reseeding
+  dcore 28.4s: reseed walks from backbone 67
+  t=742000  best cost=5  28.5s  5.34e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 29.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 29.1s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.003s
+  dcore 29.9s: theta 0.975, backbone 61, pool 65904 too large for exact clique, reseeding
+  dcore 29.9s: reseed walks from backbone 61
+  t=796000  best cost=5  30.5s  5.34e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.005s
+  dcore 30.7s: theta 0.975, backbone 66, pool 31921 too large for exact clique, reseeding
+  dcore 30.7s: reseed walks from backbone 66
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.007s
+  dcore 32.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 32.1s: reseed walks from backbone 59
+  t=826000  best cost=6  32.5s  5.2e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 33.5s: theta 0.975, backbone 64, pool 43110 too large for exact clique, reseeding
+  dcore 33.5s: reseed walks from backbone 64
+  t=856000  best cost=5  34.6s  5.06e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.008s
+  dcore 34.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 34.9s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.002s
+  dcore 36.0s: theta 0.975, backbone 64, pool 43110 too large for exact clique, reseeding
+  dcore 36.0s: reseed walks from backbone 64
+  t=896000  best cost=6  36.7s  5e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 36.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 36.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.003s
+  dcore 37.7s: theta 0.975, backbone 61, pool 67826 too large for exact clique, reseeding
+  dcore 37.7s: reseed walks from backbone 61
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 38.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 38.6s: reseed walks from backbone 59
+  t=944000  best cost=6  38.7s  4.99e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.002s
+  dcore 39.4s: theta 0.975, backbone 64, pool 43110 too large for exact clique, reseeding
+  dcore 39.4s: reseed walks from backbone 64
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 40.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 40.3s: reseed walks from backbone 59
+  t=992000  best cost=6  40.8s  4.98e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.003s
+  dcore 41.1s: theta 0.975, backbone 60, pool 75983 too large for exact clique, reseeding
+  dcore 41.1s: reseed walks from backbone 60
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 42.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 42.0s: reseed walks from backbone 59
+  t=1040000  best cost=6  42.8s  4.97e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 42.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 42.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 43.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 43.7s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.003s
+  dcore 44.5s: theta 0.975, backbone 61, pool 68735 too large for exact clique, reseeding
+  dcore 44.5s: reseed walks from backbone 61
+  t=1088000  best cost=6  44.8s  4.97e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 45.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 45.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.003s
+  dcore 46.0s: theta 0.975, backbone 61, pool 68735 too large for exact clique, reseeding
+  dcore 46.0s: reseed walks from backbone 61
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 46.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 46.8s: reseed walks from backbone 59
+  t=1142000  best cost=6  46.9s  4.99e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 47.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 47.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.003s
+  dcore 48.3s: theta 0.975, backbone 61, pool 68735 too large for exact clique, reseeding
+  dcore 48.3s: reseed walks from backbone 61
+  t=1196000  best cost=6  48.9s  5e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 49.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 49.1s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.003s
+  dcore 49.9s: theta 0.975, backbone 61, pool 68735 too large for exact clique, reseeding
+  dcore 49.9s: reseed walks from backbone 61
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 50.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 50.6s: reseed walks from backbone 59
+  t=1250000  best cost=5  51.0s  5.02e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.003s
+  dcore 51.4s: theta 0.975, backbone 61, pool 68735 too large for exact clique, reseeding
+  dcore 51.4s: reseed walks from backbone 61
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 52.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 52.2s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 52.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 52.9s: reseed walks from backbone 59
+  t=1304000  best cost=7  53.1s  5.03e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 53.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 53.7s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.003s
+  dcore 54.5s: theta 0.975, backbone 61, pool 68735 too large for exact clique, reseeding
+  dcore 54.5s: reseed walks from backbone 61
+  t=1358000  best cost=6  55.1s  5.04e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 55.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 55.2s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.003s
+  dcore 56.0s: theta 0.975, backbone 61, pool 68735 too large for exact clique, reseeding
+  dcore 56.0s: reseed walks from backbone 61
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 56.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 56.7s: reseed walks from backbone 59
+  t=1412000  best cost=7  57.2s  5.06e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 57.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 57.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 58.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 58.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 59.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 59.0s: reseed walks from backbone 59
+  t=1466000  best cost=7  59.3s  5.07e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 59.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 59.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 60.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 60.6s: reseed walks from backbone 59
+  t=1520000  best cost=6  61.3s  5.08e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 61.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 61.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 62.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 62.1s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 62.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 62.8s: reseed walks from backbone 59
+  t=1574000  best cost=7  63.4s  5.09e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 63.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 63.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 64.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 64.4s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 65.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 65.1s: reseed walks from backbone 59
+  t=1628000  best cost=5  65.4s  5.09e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 65.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 65.9s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 66.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 66.7s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 67.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 67.4s: reseed walks from backbone 59
+  t=1682000  best cost=5  67.5s  5.1e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 68.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 68.2s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 69.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 69.0s: reseed walks from backbone 59
+  t=1736000  best cost=7  69.6s  5.11e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 69.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 69.7s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 70.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 70.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 71.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 71.3s: reseed walks from backbone 59
+  t=1790000  best cost=7  71.6s  5.12e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 72.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 72.0s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 72.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 72.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 73.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 73.5s: reseed walks from backbone 59
+  t=1844000  best cost=6  73.7s  5.12e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 74.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 74.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 75.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 75.1s: reseed walks from backbone 59
+  t=1898000  best cost=6  75.8s  5.13e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 75.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 75.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 76.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 76.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 77.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 77.4s: reseed walks from backbone 59
+  t=1952000  best cost=6  77.8s  5.14e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 78.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 78.1s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 78.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 78.9s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 79.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 79.7s: reseed walks from backbone 59
+  t=2006000  best cost=5  79.9s  5.14e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 80.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 80.4s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 81.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 81.2s: reseed walks from backbone 59
+  t=2060000  best cost=6  81.9s  5.15e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 81.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 81.9s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 82.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 82.7s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 83.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 83.5s: reseed walks from backbone 59
+  t=2114000  best cost=6  84.0s  5.15e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 84.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 84.2s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 85.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 85.0s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 85.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 85.8s: reseed walks from backbone 59
+  t=2168000  best cost=6  86.1s  5.16e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 86.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 86.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 87.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 87.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 88.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 88.0s: reseed walks from backbone 59
+  t=2222000  best cost=6  88.1s  5.16e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 88.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 88.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 89.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 89.6s: reseed walks from backbone 59
+  t=2276000  best cost=5  90.2s  5.17e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 90.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 90.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 91.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 91.1s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 91.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 91.9s: reseed walks from backbone 59
+  t=2330000  best cost=6  92.3s  5.17e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 92.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 92.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 93.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 93.4s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 94.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 94.2s: reseed walks from backbone 59
+  t=2384000  best cost=7  94.3s  5.18e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 94.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 94.9s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 95.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 95.7s: reseed walks from backbone 59
+  t=2438000  best cost=6  96.4s  5.18e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 96.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 96.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 97.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 97.2s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 98.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 98.0s: reseed walks from backbone 59
+  t=2492000  best cost=7  98.5s  5.18e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 98.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 98.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 99.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 99.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 100.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 100.3s: reseed walks from backbone 59
+  t=2546000  best cost=6  100.5s  5.19e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 101.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 101.0s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 101.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 101.8s: reseed walks from backbone 59
+  t=2600000  best cost=6  102.6s  5.19e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 102.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 102.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 103.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 103.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 104.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 104.1s: reseed walks from backbone 59
+  t=2654000  best cost=5  104.6s  5.19e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 104.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 104.9s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 105.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 105.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 106.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 106.4s: reseed walks from backbone 59
+  t=2708000  best cost=7  106.7s  5.2e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 107.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 107.2s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 107.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 107.9s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 108.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 108.7s: reseed walks from backbone 59
+  t=2762000  best cost=5  108.7s  5.2e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 109.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 109.4s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 110.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 110.2s: reseed walks from backbone 59
+  t=2816000  best cost=6  110.8s  5.2e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 111.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 111.0s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 111.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 111.7s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 112.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 112.5s: reseed walks from backbone 59
+  t=2870000  best cost=6  112.9s  5.21e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 113.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 113.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 114.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 114.0s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 114.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 114.8s: reseed walks from backbone 59
+  t=2924000  best cost=7  114.9s  5.21e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 115.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 115.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 116.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 116.3s: reseed walks from backbone 59
+  t=2978000  best cost=6  117.0s  5.21e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 117.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 117.1s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 117.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 117.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 118.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 118.6s: reseed walks from backbone 59
+  t=3032000  best cost=6  119.1s  5.22e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 119.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 119.4s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 120.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 120.1s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 120.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 120.9s: reseed walks from backbone 59
+  t=3086000  best cost=6  121.1s  5.22e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 121.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 121.7s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 122.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 122.4s: reseed walks from backbone 59
+  t=3140000  best cost=6  123.2s  5.22e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 123.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 123.2s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 124.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 124.0s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 124.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 124.7s: reseed walks from backbone 59
+  t=3194000  best cost=4  125.2s  5.22e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 125.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 125.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 126.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 126.2s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 127.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 127.0s: reseed walks from backbone 59
+  t=3248000  best cost=5  127.3s  5.22e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 127.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 127.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 128.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 128.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 129.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 129.3s: reseed walks from backbone 59
+  t=3302000  best cost=7  129.4s  5.23e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 130.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 130.1s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 130.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 130.8s: reseed walks from backbone 59
+  t=3356000  best cost=6  131.4s  5.23e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 131.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 131.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 132.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 132.4s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 133.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 133.1s: reseed walks from backbone 59
+  t=3410000  best cost=6  133.5s  5.23e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 133.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 133.9s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 134.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 134.7s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 135.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 135.4s: reseed walks from backbone 59
+  t=3464000  best cost=6  135.6s  5.23e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 136.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 136.2s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 136.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 136.9s: reseed walks from backbone 59
+  t=3518000  best cost=6  137.6s  5.24e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 137.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 137.7s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 138.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 138.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 139.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 139.2s: reseed walks from backbone 59
+  t=3572000  best cost=5  139.7s  5.24e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 140.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 140.0s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 140.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 140.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 141.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 141.5s: reseed walks from backbone 59
+  t=3626000  best cost=6  141.7s  5.24e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 142.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 142.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 143.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 143.0s: reseed walks from backbone 59
+  t=3680000  best cost=6  143.8s  5.24e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 143.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 143.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 144.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 144.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 145.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 145.3s: reseed walks from backbone 59
+  t=3734000  best cost=7  145.9s  5.24e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 146.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 146.1s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 146.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 146.9s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 147.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 147.6s: reseed walks from backbone 59
+  t=3788000  best cost=5  147.9s  5.24e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 148.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 148.4s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 149.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 149.2s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 149.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 149.9s: reseed walks from backbone 59
+  t=3842000  best cost=7  150.0s  5.25e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 150.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 150.7s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 151.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 151.5s: reseed walks from backbone 59
+  t=3896000  best cost=5  152.1s  5.25e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 152.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 152.2s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 153.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 153.0s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 153.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 153.8s: reseed walks from backbone 59
+  t=3950000  best cost=6  154.1s  5.25e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 154.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 154.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 155.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 155.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 156.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 156.0s: reseed walks from backbone 59
+  t=4004000  best cost=6  156.2s  5.25e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 156.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 156.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 157.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 157.6s: reseed walks from backbone 59
+  t=4058000  best cost=6  158.3s  5.25e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 158.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 158.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 159.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 159.1s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 159.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 159.9s: reseed walks from backbone 59
+  t=4112000  best cost=5  160.3s  5.25e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 160.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 160.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 161.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 161.4s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 162.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 162.2s: reseed walks from backbone 59
+  t=4166000  best cost=7  162.4s  5.25e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 162.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 162.9s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 163.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 163.7s: reseed walks from backbone 59
+  t=4220000  best cost=6  164.4s  5.26e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 164.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 164.4s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 165.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 165.2s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 166.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 166.0s: reseed walks from backbone 59
+  t=4274000  best cost=6  166.5s  5.26e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 166.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 166.7s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 167.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 167.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 168.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 168.3s: reseed walks from backbone 59
+  t=4328000  best cost=7  168.6s  5.26e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 169.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 169.0s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 169.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 169.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 170.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 170.6s: reseed walks from backbone 59
+  t=4382000  best cost=6  170.6s  5.26e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 171.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 171.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 172.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 172.1s: reseed walks from backbone 59
+  t=4436000  best cost=6  172.7s  5.26e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 172.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 172.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 173.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 173.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 174.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 174.4s: reseed walks from backbone 59
+  t=4490000  best cost=5  174.7s  5.26e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 175.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 175.1s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 175.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 175.9s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 176.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 176.7s: reseed walks from backbone 59
+  t=4544000  best cost=6  176.8s  5.26e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 177.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 177.4s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 178.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 178.2s: reseed walks from backbone 59
+  t=4598000  best cost=6  178.9s  5.26e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 179.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 179.0s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 179.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 179.7s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 180.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 180.5s: reseed walks from backbone 59
+  t=4652000  best cost=6  180.9s  5.27e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 181.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 181.2s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 182.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 182.0s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 182.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 182.8s: reseed walks from backbone 59
+  t=4706000  best cost=7  183.0s  5.27e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 183.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 183.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 184.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 184.3s: reseed walks from backbone 59
+  t=4760000  best cost=6  185.1s  5.27e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 185.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 185.1s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 185.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 185.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 186.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 186.6s: reseed walks from backbone 59
+  t=4814000  best cost=6  187.1s  5.27e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 187.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 187.4s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 188.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 188.1s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 188.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 188.9s: reseed walks from backbone 59
+  t=4868000  best cost=6  189.2s  5.27e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 189.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 189.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 190.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 190.4s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 191.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 191.2s: reseed walks from backbone 59
+  t=4922000  best cost=8  191.3s  5.27e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 191.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 191.9s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 192.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 192.7s: reseed walks from backbone 59
+  t=4976000  best cost=5  193.3s  5.27e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 193.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 193.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 194.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 194.2s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 195.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 195.0s: reseed walks from backbone 59
+  t=5030000  best cost=6  195.4s  5.27e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 195.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 195.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 196.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 196.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 197.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 197.3s: reseed walks from backbone 59
+  t=5084000  best cost=6  197.4s  5.27e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 198.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 198.0s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 198.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 198.8s: reseed walks from backbone 59
+  t=5138000  best cost=6  199.5s  5.27e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 199.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 199.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 200.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 200.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 201.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 201.1s: reseed walks from backbone 59
+  t=5192000  best cost=6  201.6s  5.28e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 201.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 201.9s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 202.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 202.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 203.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 203.4s: reseed walks from backbone 59
+  t=5246000  best cost=6  203.6s  5.28e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 204.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 204.2s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 204.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 204.9s: reseed walks from backbone 59
+  t=5300000  best cost=7  205.7s  5.28e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 205.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 205.7s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 206.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 206.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 207.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 207.2s: reseed walks from backbone 59
+  t=5354000  best cost=6  207.8s  5.28e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 208.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 208.0s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 208.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 208.7s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 209.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 209.5s: reseed walks from backbone 59
+  t=5408000  best cost=6  209.8s  5.28e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 210.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 210.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 211.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 211.0s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 211.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 211.8s: reseed walks from backbone 59
+  t=5462000  best cost=7  211.9s  5.28e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 212.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 212.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 213.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 213.3s: reseed walks from backbone 59
+  t=5516000  best cost=6  213.9s  5.28e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 214.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 214.1s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 214.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 214.9s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 215.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 215.6s: reseed walks from backbone 59
+  t=5570000  best cost=5  216.0s  5.28e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 216.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 216.4s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 217.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 217.2s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 217.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 217.9s: reseed walks from backbone 59
+  t=5624000  best cost=5  218.1s  5.28e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 218.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 218.7s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 219.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 219.4s: reseed walks from backbone 59
+  t=5678000  best cost=7  220.1s  5.28e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 220.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 220.2s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 221.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 221.0s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 221.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 221.7s: reseed walks from backbone 59
+  t=5732000  best cost=6  222.2s  5.28e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 222.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 222.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 223.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 223.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 224.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 224.0s: reseed walks from backbone 59
+  t=5786000  best cost=7  224.3s  5.28e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 224.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 224.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 225.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 225.6s: reseed walks from backbone 59
+  t=5840000  best cost=7  226.3s  5.28e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 226.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 226.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 227.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 227.1s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 227.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 227.9s: reseed walks from backbone 59
+  t=5894000  best cost=6  228.4s  5.29e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 228.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 228.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 229.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 229.4s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 230.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 230.2s: reseed walks from backbone 59
+  t=5948000  best cost=6  230.5s  5.29e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 230.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 230.9s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 231.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 231.7s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 232.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 232.4s: reseed walks from backbone 59
+  t=6002000  best cost=7  232.5s  5.29e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 233.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 233.2s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 234.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 234.0s: reseed walks from backbone 59
+  t=6056000  best cost=6  234.6s  5.29e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 234.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 234.7s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 235.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 235.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 236.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 236.3s: reseed walks from backbone 59
+  t=6110000  best cost=6  236.6s  5.29e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 237.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 237.0s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 237.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 237.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 238.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 238.6s: reseed walks from backbone 59
+  t=6164000  best cost=7  238.7s  5.29e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 239.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 239.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 240.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 240.1s: reseed walks from backbone 59
+  t=6218000  best cost=6  240.8s  5.29e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 240.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 240.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 241.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 241.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 242.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 242.4s: reseed walks from backbone 59
+  t=6272000  best cost=6  242.8s  5.29e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 243.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 243.1s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 243.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 243.9s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 244.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 244.7s: reseed walks from backbone 59
+  t=6326000  best cost=6  244.9s  5.29e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 245.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 245.4s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 246.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 246.2s: reseed walks from backbone 59
+  t=6380000  best cost=6  247.0s  5.29e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 247.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 247.0s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 247.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 247.7s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 248.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 248.5s: reseed walks from backbone 59
+  t=6434000  best cost=7  249.0s  5.29e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 249.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 249.2s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 250.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 250.0s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 250.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 250.8s: reseed walks from backbone 59
+  t=6488000  best cost=6  251.1s  5.29e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 251.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 251.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 252.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 252.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 253.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 253.1s: reseed walks from backbone 59
+  t=6542000  best cost=7  253.2s  5.29e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 253.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 253.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 254.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 254.6s: reseed walks from backbone 59
+  t=6596000  best cost=6  255.2s  5.29e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 255.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 255.4s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 256.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 256.1s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 256.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 256.9s: reseed walks from backbone 59
+  t=6650000  best cost=7  257.3s  5.29e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 257.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 257.7s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 258.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 258.4s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 259.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 259.2s: reseed walks from backbone 59
+  t=6704000  best cost=6  259.3s  5.29e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 259.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 259.9s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 260.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 260.7s: reseed walks from backbone 59
+  t=6758000  best cost=6  261.4s  5.29e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 261.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 261.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 262.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 262.2s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 263.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 263.0s: reseed walks from backbone 59
+  t=6812000  best cost=7  263.5s  5.3e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 263.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 263.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 264.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 264.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 265.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 265.3s: reseed walks from backbone 59
+  t=6866000  best cost=6  265.5s  5.3e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 266.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 266.1s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 266.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 266.8s: reseed walks from backbone 59
+  t=6920000  best cost=7  267.6s  5.3e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 267.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 267.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 268.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 268.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 269.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 269.1s: reseed walks from backbone 59
+  t=6974000  best cost=6  269.6s  5.3e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 269.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 269.9s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 270.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 270.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 271.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 271.4s: reseed walks from backbone 59
+  t=7028000  best cost=5  271.7s  5.3e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 272.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 272.2s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 272.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 272.9s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 273.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 273.7s: reseed walks from backbone 59
+  t=7082000  best cost=8  273.8s  5.3e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 274.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 274.4s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 275.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 275.2s: reseed walks from backbone 59
+  t=7136000  best cost=6  275.8s  5.3e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 276.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 276.0s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 276.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 276.7s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 277.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 277.5s: reseed walks from backbone 59
+  t=7190000  best cost=6  277.9s  5.3e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 278.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 278.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 279.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 279.0s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 279.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 279.8s: reseed walks from backbone 59
+  t=7244000  best cost=7  279.9s  5.3e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 280.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 280.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 281.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 281.3s: reseed walks from backbone 59
+  t=7298000  best cost=7  282.0s  5.3e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 282.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 282.1s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 282.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 282.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 283.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 283.6s: reseed walks from backbone 59
+  t=7352000  best cost=6  284.1s  5.3e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 284.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 284.4s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 285.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 285.1s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 285.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 285.9s: reseed walks from backbone 59
+  t=7406000  best cost=7  286.1s  5.3e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 286.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 286.7s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 287.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 287.4s: reseed walks from backbone 59
+  t=7460000  best cost=6  288.2s  5.3e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 288.2s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 288.2s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 289.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 289.0s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 289.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 289.7s: reseed walks from backbone 59
+  t=7514000  best cost=6  290.3s  5.3e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 290.5s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 290.5s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 291.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 291.3s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 292.0s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 292.0s: reseed walks from backbone 59
+  t=7568000  best cost=6  292.3s  5.3e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 292.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 292.8s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 293.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 293.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 294.3s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 294.3s: reseed walks from backbone 59
+  t=7622000  best cost=6  294.4s  5.3e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 295.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 295.1s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 295.8s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 295.8s: reseed walks from backbone 59
+  t=7676000  best cost=6  296.5s  5.3e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 296.6s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 296.6s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 297.4s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 297.4s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 298.1s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 298.1s: reseed walks from backbone 59
+  t=7730000  best cost=7  298.5s  5.3e+07 moves/s
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 298.9s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 298.9s: reseed walks from backbone 59
+  dcore stages: copy 0.000s, elite+freq 0.001s, backbone 0.000s, pool enum 0.004s
+  dcore 299.7s: theta 0.975, backbone 59, pool 86885 too large for exact clique, reseeding
+  dcore 299.7s: reseed walks from backbone 59
+gpu: not found, 2048 walks x 7770000 moves, 300.04s, 5.3e+07 moves/s
+CHECKPOINT work_done=7770000 search_seconds=300.041800265 exhausted=0
+RESULT found=0 best=5 bestEver=2 moves=7770000 secs=300.04 walk_cost=5 walks=2048 dcore_rounds=388

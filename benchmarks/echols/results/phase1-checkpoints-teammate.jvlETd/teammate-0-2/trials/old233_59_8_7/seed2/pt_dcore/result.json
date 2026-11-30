@@ -1,0 +1,146 @@
+{
+  "case": "old233_59_8_7",
+  "suite": "old233_d8_d10",
+  "method": "pt_dcore",
+  "seed": 2,
+  "seconds": 300,
+  "target": 6367,
+  "input_sha256": "2f45d2f32e0ce5d781f0224f06a76dfbec475ecbab4649c09a4401b78928787c",
+  "status": "NOT_FOUND",
+  "elapsed_seconds": 300.12350871390663,
+  "success_seconds": null,
+  "device": "gpu",
+  "cpu_workers": 0,
+  "host_cpus": [
+    2
+  ],
+  "walks": 2048,
+  "attempts": [
+    {
+      "worker": 0,
+      "attempt": 0,
+      "rng_seed": 2,
+      "command": [
+        "/home/yuchenkuo/pp_final/bin/cwsa",
+        "59",
+        "8",
+        "7",
+        "6367",
+        "-pt",
+        "0.3",
+        "3.0",
+        "-dcore-iters",
+        "20000",
+        "-pool-iters",
+        "5000",
+        "-init",
+        "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-2/inputs/old233_59_8_7.txt",
+        "-keep",
+        "6366",
+        "-seed",
+        "2",
+        "-walks",
+        "2048",
+        "-deterministic",
+        "-checkpoint-iters",
+        "100000",
+        "-checkpoint-seconds",
+        "300",
+        "-restart",
+        "20000",
+        "-o",
+        "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-2/trials/old233_59_8_7/seed2/pt_dcore/raw.positions"
+      ],
+      "cwd": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-2/trials/old233_59_8_7/seed2/pt_dcore",
+      "log": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-2/trials/old233_59_8_7/seed2/pt_dcore/stdout.log",
+      "started_seconds": 0.0010137339122593403,
+      "pid": 3846436,
+      "returncode": 1,
+      "finished_seconds": 300.1233330259565
+    }
+  ],
+  "checkpoint_iters": 100000,
+  "returncode": 1,
+  "search_seconds": 300.123495135922,
+  "wall_seconds": 300.12350871390663,
+  "cleanup_seconds": 1.3577984645962715e-05,
+  "monitor": {
+    "elapsed_seconds": 300.12602998898365,
+    "assigned_cpus": [
+      2
+    ],
+    "own_cpu_seconds": 300.0613450000019,
+    "effective_cpu_utilization": 0.9997844739125622,
+    "assigned_cpu_busy_seconds": 300.09999999999127,
+    "foreign_cpu_fraction": 0.00012879589281474451,
+    "sibling_cpus": [
+      3
+    ],
+    "harness_on_sibling_cpus": false,
+    "foreign_sibling_cpu_fraction": 0.0,
+    "loadavg_start": [
+      4.70458984375,
+      4.109375,
+      3.89501953125
+    ],
+    "loadavg_end": [
+      4.4208984375,
+      4.16015625,
+      3.97216796875
+    ],
+    "gpu": {
+      "status": "interference",
+      "reasons": [
+        "foreign GPU process(es) [3845696, 3849018]"
+      ],
+      "samples": 301,
+      "expected_samples": 300.12602998898365,
+      "sample_interval_seconds": 1.0,
+      "samplers": {
+        "gpu_samples": {
+          "alive": true,
+          "returncode": null,
+          "reaped": true
+        },
+        "gpu_apps": {
+          "alive": true,
+          "returncode": null,
+          "reaped": true
+        }
+      },
+      "sampler_stderr": {},
+      "util_mean": 99.9700996677741,
+      "memory_used_max_mib": 1831.0,
+      "power_mean_w": 317.6039534883721,
+      "sm_clock_median_mhz": 2760.0,
+      "sm_clock_min_mhz": 2760.0,
+      "temperature_max_c": 69.0,
+      "compute_pids_seen": [
+        3845696,
+        3846436,
+        3849018
+      ],
+      "foreign_pids": [
+        3845696,
+        3849018
+      ]
+    }
+  },
+  "interference_status": "interference",
+  "interference": [
+    "foreign GPU process(es) [3845696, 3849018]"
+  ],
+  "monitor_unknown": [],
+  "moves_per_second": 12800000.0,
+  "moves": 1870000,
+  "final_best_cost": 2,
+  "best_ever": 2,
+  "completed_by_core": false,
+  "dcore_rounds": 93,
+  "checkpoint_work_done": 1870000,
+  "checkpoint_search_seconds": 300.046150294,
+  "checkpoint_exhausted": false,
+  "validation_seconds": 5.769543349742889e-07,
+  "work_result": "NOT_FOUND",
+  "time_result": "NOT_FOUND"
+}

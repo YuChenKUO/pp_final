@@ -1,0 +1,147 @@
+{
+  "case": "old233_36_10_7",
+  "suite": "old233_d8_d10",
+  "method": "pt_dcore",
+  "seed": 3,
+  "seconds": 300,
+  "target": 117,
+  "input_sha256": "924cc73c9a1178736bd2d5f8274e1f34e953a5d132b5719b3dc7c5013249f3eb",
+  "status": "SUCCESS",
+  "elapsed_seconds": 236.94471099600196,
+  "success_seconds": 236.89330410957336,
+  "device": "gpu",
+  "cpu_workers": 0,
+  "host_cpus": [
+    2
+  ],
+  "walks": 2048,
+  "attempts": [
+    {
+      "worker": 0,
+      "attempt": 0,
+      "rng_seed": 3,
+      "command": [
+        "/home/yuchenkuo/pp_final/bin/cwsa",
+        "36",
+        "10",
+        "7",
+        "117",
+        "-pt",
+        "0.3",
+        "3.0",
+        "-dcore-iters",
+        "20000",
+        "-pool-iters",
+        "5000",
+        "-init",
+        "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-2/inputs/old233_36_10_7.txt",
+        "-keep",
+        "116",
+        "-seed",
+        "3",
+        "-walks",
+        "2048",
+        "-deterministic",
+        "-checkpoint-iters",
+        "100000",
+        "-checkpoint-seconds",
+        "300",
+        "-restart",
+        "20000",
+        "-o",
+        "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-2/trials/old233_36_10_7/seed3/pt_dcore/raw.positions"
+      ],
+      "cwd": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-2/trials/old233_36_10_7/seed3/pt_dcore",
+      "log": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-2/trials/old233_36_10_7/seed3/pt_dcore/stdout.log",
+      "started_seconds": 0.0009057668503373861,
+      "pid": 115980,
+      "returncode": 0,
+      "finished_seconds": 236.94466088386253
+    }
+  ],
+  "checkpoint_iters": 100000,
+  "search_seconds": 236.94469415606,
+  "wall_seconds": 236.94471099600196,
+  "cleanup_seconds": 1.683994196355343e-05,
+  "monitor": {
+    "elapsed_seconds": 236.94725515018217,
+    "assigned_cpus": [
+      2
+    ],
+    "own_cpu_seconds": 236.89988900000753,
+    "effective_cpu_utilization": 0.9998000983377309,
+    "assigned_cpu_busy_seconds": 236.90999999998894,
+    "foreign_cpu_fraction": 4.267194391004239e-05,
+    "sibling_cpus": [
+      3
+    ],
+    "harness_on_sibling_cpus": false,
+    "foreign_sibling_cpu_fraction": 0.0,
+    "loadavg_start": [
+      4.322265625,
+      4.3056640625,
+      4.17919921875
+    ],
+    "loadavg_end": [
+      4.41796875,
+      4.36767578125,
+      4.228515625
+    ],
+    "gpu": {
+      "status": "interference",
+      "reasons": [
+        "foreign GPU process(es) [114892, 118307]"
+      ],
+      "samples": 237,
+      "expected_samples": 236.94725515018217,
+      "sample_interval_seconds": 1.0,
+      "samplers": {
+        "gpu_samples": {
+          "alive": true,
+          "returncode": null,
+          "reaped": true
+        },
+        "gpu_apps": {
+          "alive": true,
+          "returncode": null,
+          "reaped": true
+        }
+      },
+      "sampler_stderr": {},
+      "util_mean": 99.73839662447257,
+      "memory_used_max_mib": 1019.0,
+      "power_mean_w": 291.05514767932493,
+      "sm_clock_median_mhz": 2775.0,
+      "sm_clock_min_mhz": 2775.0,
+      "temperature_max_c": 65.0,
+      "compute_pids_seen": [
+        114892,
+        115980,
+        118307
+      ],
+      "foreign_pids": [
+        114892,
+        118307
+      ]
+    }
+  },
+  "interference_status": "interference",
+  "interference": [
+    "foreign GPU process(es) [114892, 118307]"
+  ],
+  "monitor_unknown": [],
+  "moves_per_second": 455000000.0,
+  "moves": 52624000,
+  "final_best_cost": 0,
+  "best_ever": 0,
+  "completed_by_core": false,
+  "dcore_rounds": 2631,
+  "checkpoint_work_done": 52624000,
+  "checkpoint_search_seconds": 236.893032818,
+  "checkpoint_exhausted": false,
+  "certificate": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-2/trials/old233_36_10_7/seed3/pt_dcore/certificate.positions",
+  "certificate_sha256": "7afd9e328c4cc92292b76ccd60c17724a1338c9f64a1aeb2c7627f4f43644094",
+  "validation_seconds": 0.023325375048443675,
+  "work_result": "NOT_FOUND",
+  "time_result": "SUCCESS"
+}

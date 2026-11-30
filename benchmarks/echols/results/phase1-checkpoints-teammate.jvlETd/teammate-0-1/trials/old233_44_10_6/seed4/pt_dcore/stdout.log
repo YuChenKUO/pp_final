@@ -1,0 +1,141 @@
+n=44 d=10 w=6 M=57 iters/walk=2147483615 T0=1 T1=0.05 seed=4
+fixed work: iters=2147483615 dcore_interval=20000 pool_moves=5000 mis_iterations=100
+seed: 56 words from /home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_44_10_6.txt, keeping 56, adding 1
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.004s
+  dcore stages: quick exact check 0.0000s, settled, GPU pool search skipped
+  dcore 0.2s (started 0.2s): theta 0.900, 173 elite (best 2..3), backbone 53, need 4, pool 26, clique 3 (exact)  -> backbone dead
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.004s
+  dcore stages: quick exact check 0.0001s, settled, GPU pool search skipped
+  dcore 0.3s (started 0.3s): theta 0.950, 173 elite (best 2..3), backbone 47, need 10, pool 139, clique 9 (exact)  -> backbone dead
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.003s
+  dcore stages: quick exact check 0.1600s, budget hit
+  dcore 0.8s: GPU pool search (3s) best cost 2 for need 19 of pool 1723; MCQ on host
+  dcore 17.1s (started 0.4s): theta 0.975, 173 elite (best 2..3), backbone 38, need 19, pool 1723, clique 18 (budget hit, lower bound)
+  dcore 17.1s: reseed walks from backbone 38
+  t=62000  best cost=2  17.1s  7.43e+06 moves/s
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.005s
+  dcore stages: quick exact check 0.1695s, budget hit
+  dcore 17.6s: GPU pool search (3s) best cost 2 for need 19 of pool 1723; MCQ on host
+  dcore 33.9s (started 17.2s): theta 0.975, 172 elite (best 2..3), backbone 38, need 19, pool 1723, clique 18 (budget hit, lower bound)
+  dcore 33.9s: reseed walks from backbone 38
+  t=82000  best cost=2  34.0s  4.95e+06 moves/s
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.004s
+  dcore stages: quick exact check 0.1607s, budget hit
+  dcore 34.5s: GPU pool search (3s) best cost 1 for need 19 of pool 1723; MCQ on host
+  dcore 50.2s (started 34.0s): theta 0.975, 172 elite (best 2..3), backbone 38, need 19, pool 1723, clique 18 (budget hit, lower bound)
+  dcore 50.2s: reseed walks from backbone 38
+  t=102000  best cost=2  50.3s  4.16e+06 moves/s
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.004s
+  dcore stages: quick exact check 0.1640s, budget hit
+  dcore 50.8s: GPU pool search (3s) best cost 2 for need 19 of pool 1723; MCQ on host
+  dcore 67.0s (started 50.3s): theta 0.975, 170 elite (best 2..3), backbone 38, need 19, pool 1723, clique 18 (budget hit, lower bound)
+  dcore 67.0s: reseed walks from backbone 38
+  t=122000  best cost=4  67.0s  3.73e+06 moves/s
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.004s
+  dcore stages: quick exact check 0.1694s, budget hit
+  dcore 67.5s: GPU pool search (3s) best cost 2 for need 19 of pool 1723; MCQ on host
+  dcore 83.9s (started 67.1s): theta 0.975, 169 elite (best 2..3), backbone 38, need 19, pool 1723, clique 18 (budget hit, lower bound)
+  dcore 83.9s: reseed walks from backbone 38
+  t=142000  best cost=2  84.0s  3.46e+06 moves/s
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.004s
+  dcore stages: quick exact check 0.1688s, budget hit
+  dcore 84.5s: GPU pool search (3s) best cost 2 for need 19 of pool 1723; MCQ on host
+  dcore 100.8s (started 84.0s): theta 0.975, 168 elite (best 2..3), backbone 38, need 19, pool 1723, clique 18 (budget hit, lower bound)
+  dcore 100.8s: reseed walks from backbone 38
+  t=162000  best cost=4  100.8s  3.29e+06 moves/s
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.004s
+  dcore stages: quick exact check 0.1658s, budget hit
+  dcore 101.4s: GPU pool search (3s) best cost 2 for need 19 of pool 1723; MCQ on host
+  dcore 117.7s (started 100.9s): theta 0.975, 166 elite (best 2..3), backbone 38, need 19, pool 1723, clique 18 (budget hit, lower bound)
+  dcore 117.7s: reseed walks from backbone 38
+  t=182000  best cost=4  117.7s  3.17e+06 moves/s
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.004s
+  dcore stages: quick exact check 0.1642s, budget hit
+  dcore 118.2s: GPU pool search (3s) best cost 2 for need 19 of pool 1723; MCQ on host
+  dcore 134.4s (started 117.8s): theta 0.975, 164 elite (best 2..3), backbone 38, need 19, pool 1723, clique 18 (budget hit, lower bound)
+  dcore 134.4s: reseed walks from backbone 38
+  t=202000  best cost=4  134.4s  3.08e+06 moves/s
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.004s
+  dcore stages: quick exact check 0.1594s, budget hit
+  dcore 134.9s: GPU pool search (3s) best cost 1 for need 19 of pool 1723; MCQ on host
+  dcore 150.7s (started 134.4s): theta 0.975, 162 elite (best 2..3), backbone 38, need 19, pool 1723, clique 18 (budget hit, lower bound)
+  dcore 150.7s: reseed walks from backbone 38
+  t=222000  best cost=4  150.7s  3.02e+06 moves/s
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.005s
+  dcore stages: quick exact check 0.1666s, budget hit
+  dcore 151.3s: GPU pool search (3s) best cost 2 for need 19 of pool 1723; MCQ on host
+  dcore 167.8s (started 150.8s): theta 0.975, 161 elite (best 2..3), backbone 38, need 19, pool 1723, clique 18 (budget hit, lower bound)
+  dcore 167.8s: reseed walks from backbone 38
+  t=242000  best cost=4  167.8s  2.95e+06 moves/s
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.005s
+  dcore 167.9s: theta 0.975, backbone 36, pool 3101 too large for exact clique, reseeding
+  dcore 167.9s: reseed walks from backbone 36
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.004s
+  dcore 167.9s: theta 0.975, backbone 36, pool 3101 too large for exact clique, reseeding
+  dcore 167.9s: reseed walks from backbone 36
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.005s
+  dcore 168.0s: theta 0.975, backbone 36, pool 3101 too large for exact clique, reseeding
+  dcore 168.0s: reseed walks from backbone 36
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.005s
+  dcore 168.1s: theta 0.975, backbone 36, pool 3101 too large for exact clique, reseeding
+  dcore 168.1s: reseed walks from backbone 36
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.004s
+  dcore 168.2s: theta 0.975, backbone 36, pool 3101 too large for exact clique, reseeding
+  dcore 168.2s: reseed walks from backbone 36
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.005s
+  dcore 168.3s: theta 0.975, backbone 36, pool 3101 too large for exact clique, reseeding
+  dcore 168.3s: reseed walks from backbone 36
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.004s
+  dcore 168.4s: theta 0.975, backbone 37, pool 2328 too large for exact clique, reseeding
+  dcore 168.4s: reseed walks from backbone 37
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.004s
+  dcore stages: quick exact check 0.1644s, budget hit
+  dcore 168.9s: GPU pool search (3s) best cost 2 for need 19 of pool 1723; MCQ on host
+  dcore 185.2s (started 168.5s): theta 0.975, 141 elite (best 2..3), backbone 38, need 19, pool 1723, clique 18 (budget hit, lower bound)
+  dcore 185.2s: reseed walks from backbone 38
+  t=402000  best cost=4  185.2s  4.45e+06 moves/s
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.004s
+  dcore stages: quick exact check 0.1591s, budget hit
+  dcore 185.7s: GPU pool search (3s) best cost 2 for need 19 of pool 1723; MCQ on host
+  dcore 201.6s (started 185.2s): theta 0.975, 140 elite (best 2..3), backbone 38, need 19, pool 1723, clique 18 (budget hit, lower bound)
+  dcore 201.6s: reseed walks from backbone 38
+  t=422000  best cost=4  201.6s  4.29e+06 moves/s
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.004s
+  dcore stages: quick exact check 0.1645s, budget hit
+  dcore 202.1s: GPU pool search (3s) best cost 2 for need 19 of pool 1723; MCQ on host
+  dcore 218.2s (started 201.7s): theta 0.975, 139 elite (best 2..3), backbone 38, need 19, pool 1723, clique 18 (budget hit, lower bound)
+  dcore 218.2s: reseed walks from backbone 38
+  t=442000  best cost=4  218.3s  4.15e+06 moves/s
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.004s
+  dcore stages: quick exact check 0.1651s, budget hit
+  dcore 218.8s: GPU pool search (3s) best cost 2 for need 19 of pool 1723; MCQ on host
+  dcore 235.0s (started 218.3s): theta 0.975, 138 elite (best 2..3), backbone 38, need 19, pool 1723, clique 18 (budget hit, lower bound)
+  dcore 235.0s: reseed walks from backbone 38
+  t=462000  best cost=4  235.0s  4.03e+06 moves/s
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.004s
+  dcore stages: quick exact check 0.1663s, budget hit
+  dcore 235.5s: GPU pool search (3s) best cost 2 for need 19 of pool 1723; MCQ on host
+  dcore 251.4s (started 235.0s): theta 0.975, 138 elite (best 2..3), backbone 38, need 19, pool 1723, clique 18 (budget hit, lower bound)
+  dcore 251.4s: reseed walks from backbone 38
+  t=482000  best cost=4  251.4s  3.93e+06 moves/s
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.004s
+  dcore stages: quick exact check 0.1650s, budget hit
+  dcore 251.9s: GPU pool search (3s) best cost 2 for need 19 of pool 1723; MCQ on host
+  dcore 268.0s (started 251.4s): theta 0.975, 136 elite (best 2..3), backbone 38, need 19, pool 1723, clique 18 (budget hit, lower bound)
+  dcore 268.0s: reseed walks from backbone 38
+  t=502000  best cost=4  268.0s  3.84e+06 moves/s
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.004s
+  dcore stages: quick exact check 0.1592s, budget hit
+  dcore 268.6s: GPU pool search (3s) best cost 1 for need 19 of pool 1723; MCQ on host
+  dcore 284.6s (started 268.1s): theta 0.975, 134 elite (best 2..3), backbone 38, need 19, pool 1723, clique 18 (budget hit, lower bound)
+  dcore 284.6s: reseed walks from backbone 38
+  t=522000  best cost=4  284.7s  3.76e+06 moves/s
+  dcore stages: copy 0.002s, elite+freq 0.000s, backbone 0.000s, pool enum 0.004s
+  dcore stages: quick exact check 0.1658s, budget hit
+  dcore 285.2s: GPU pool search (3s) best cost 2 for need 19 of pool 1723; MCQ on host
+  dcore 301.4s (started 284.7s): theta 0.975, 133 elite (best 2..3), backbone 38, need 19, pool 1723, clique 18 (budget hit, lower bound)
+  dcore 301.4s: reseed walks from backbone 38
+pt: 64 ladders of 32, T 0.3..3, swap acceptance 62.9%
+gpu: not found, 2048 walks x 540000 moves, 301.38s, 3.67e+06 moves/s
+CHECKPOINT work_done=540000 search_seconds=301.379113940 exhausted=0
+RESULT found=0 best=4 bestEver=2 moves=540000 secs=301.38 walk_cost=4 walks=2048 dcore_rounds=27

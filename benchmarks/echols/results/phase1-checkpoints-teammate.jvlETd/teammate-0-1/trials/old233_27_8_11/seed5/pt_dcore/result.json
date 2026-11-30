@@ -1,0 +1,146 @@
+{
+  "case": "old233_27_8_11",
+  "suite": "old233_d8_d10",
+  "method": "pt_dcore",
+  "seed": 5,
+  "seconds": 300,
+  "target": 2422,
+  "input_sha256": "9ee8fc1c9030067da9de44a44e677e5d9292c6fcdd460ca7f8012e856431f7bd",
+  "status": "NOT_FOUND",
+  "elapsed_seconds": 300.1139795319177,
+  "success_seconds": null,
+  "device": "gpu",
+  "cpu_workers": 0,
+  "host_cpus": [
+    0
+  ],
+  "walks": 2048,
+  "attempts": [
+    {
+      "worker": 0,
+      "attempt": 0,
+      "rng_seed": 5,
+      "command": [
+        "/home/yuchenkuo/pp_final/bin/cwsa",
+        "27",
+        "8",
+        "11",
+        "2422",
+        "-pt",
+        "0.3",
+        "3.0",
+        "-dcore-iters",
+        "20000",
+        "-pool-iters",
+        "5000",
+        "-init",
+        "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_27_8_11.txt",
+        "-keep",
+        "2421",
+        "-seed",
+        "5",
+        "-walks",
+        "2048",
+        "-deterministic",
+        "-checkpoint-iters",
+        "100000",
+        "-checkpoint-seconds",
+        "300",
+        "-restart",
+        "20000",
+        "-o",
+        "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/trials/old233_27_8_11/seed5/pt_dcore/raw.positions"
+      ],
+      "cwd": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/trials/old233_27_8_11/seed5/pt_dcore",
+      "log": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/trials/old233_27_8_11/seed5/pt_dcore/stdout.log",
+      "started_seconds": 0.0009791050106287003,
+      "pid": 4053007,
+      "returncode": 1,
+      "finished_seconds": 300.1137313169893
+    }
+  ],
+  "checkpoint_iters": 100000,
+  "returncode": 1,
+  "search_seconds": 300.11396580189466,
+  "wall_seconds": 300.1139795319177,
+  "cleanup_seconds": 1.3730023056268692e-05,
+  "monitor": {
+    "elapsed_seconds": 300.1165665059816,
+    "assigned_cpus": [
+      0
+    ],
+    "own_cpu_seconds": 300.04576700000325,
+    "effective_cpu_utilization": 0.9997640933094677,
+    "assigned_cpu_busy_seconds": 300.0899999999965,
+    "foreign_cpu_fraction": 0.00014738606571514857,
+    "sibling_cpus": [
+      1
+    ],
+    "harness_on_sibling_cpus": false,
+    "foreign_sibling_cpu_fraction": 0.0027989124685104763,
+    "loadavg_start": [
+      3.763671875,
+      4.1669921875,
+      4.25244140625
+    ],
+    "loadavg_end": [
+      2.884765625,
+      3.814453125,
+      4.1123046875
+    ],
+    "gpu": {
+      "status": "interference",
+      "reasons": [
+        "foreign GPU process(es) [4052625, 4053079]"
+      ],
+      "samples": 301,
+      "expected_samples": 300.1165665059816,
+      "sample_interval_seconds": 1.0,
+      "samplers": {
+        "gpu_samples": {
+          "alive": true,
+          "returncode": null,
+          "reaped": true
+        },
+        "gpu_apps": {
+          "alive": true,
+          "returncode": null,
+          "reaped": true
+        }
+      },
+      "sampler_stderr": {},
+      "util_mean": 99.6312292358804,
+      "memory_used_max_mib": 1111.0,
+      "power_mean_w": 389.0779069767442,
+      "sm_clock_median_mhz": 2760.0,
+      "sm_clock_min_mhz": 2760.0,
+      "temperature_max_c": 74.0,
+      "compute_pids_seen": [
+        4052625,
+        4053007,
+        4053079
+      ],
+      "foreign_pids": [
+        4052625,
+        4053079
+      ]
+    }
+  },
+  "interference_status": "interference",
+  "interference": [
+    "foreign GPU process(es) [4052625, 4053079]"
+  ],
+  "monitor_unknown": [],
+  "moves_per_second": 52500000.0,
+  "moves": 7694000,
+  "final_best_cost": 1,
+  "best_ever": 1,
+  "completed_by_core": false,
+  "dcore_rounds": 384,
+  "checkpoint_work_done": 7694000,
+  "checkpoint_search_seconds": 300.050382978,
+  "checkpoint_exhausted": false,
+  "validation_seconds": 5.818437784910202e-07,
+  "work_result": "NOT_FOUND",
+  "time_result": "NOT_FOUND"
+}

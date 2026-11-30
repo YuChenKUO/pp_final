@@ -1,0 +1,3977 @@
+{
+  "arguments": {
+    "manifest": "/home/yuchenkuo/pp_final/data/datasets/old_codes/phase1_candidates.json",
+    "suite": "all",
+    "cases": null,
+    "assignment": "teammate:0:1",
+    "assignments": "/home/yuchenkuo/pp_final/docs/phase1_gpu_assignments.csv",
+    "methods": "gpu_tabu,dcore,pt,pt_dcore,lns",
+    "seeds": "1,2,3,4,5",
+    "seconds": 300,
+    "iters": null,
+    "checkpoint_iters": 100000,
+    "dcore_iters": 20000,
+    "pool_iters": 5000,
+    "cpu_workers": 1,
+    "cpus": "0",
+    "walks": 2048,
+    "cpu_walks": null,
+    "gpu": "0",
+    "echols_bin": "/home/yuchenkuo/pp_final/bin/echols_seed",
+    "ours_bin": "/home/yuchenkuo/pp_final/bin/cwsa",
+    "ours_cpu_bin": "/home/yuchenkuo/pp_final/bin/cwsa_cpu",
+    "monitor_interval": 1.0,
+    "max_foreign_cpu": 0.1,
+    "slow_fraction": 0.9,
+    "allow_unavailable": false,
+    "reap_seconds": 10.0,
+    "out": "benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1",
+    "dry_run": false,
+    "report": null
+  },
+  "cases": [
+    {
+      "id": "old233_39_8_5",
+      "suite": "old233_d8_d10",
+      "n": 39,
+      "d": 8,
+      "w": 5,
+      "initial": 68,
+      "target": 69,
+      "input": "codes/old233_39_8_5.txt",
+      "raw": "raw/old233_39_8_5.txt",
+      "sha256": "fe6af4e03add2ed771fec9ddac12893b5137afb8f9b447bc3606bd91461f0936",
+      "source_sha256": "9b57070ef87af2a1487dbe09285b262299757bae7332a5ad3b49f8dbd8c5382d",
+      "provenance": "https://aeb.win.tue.nl/codes/cwc/d8/a39.8.5.68",
+      "actual_min_distance": 8,
+      "echols_distance_compatible": true,
+      "source_kind": "historical_snapshot_link",
+      "selected_candidate": "candidate_0426",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 69,
+      "current_sha256": "52f8aec9af164294bb8eb6c7c9d79a68fda607a8c5b42f26a612c3c50bc39150",
+      "gap_to_current": 1,
+      "strictly_smaller_than_current": true,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "smaller_available_code",
+      "source_claimed_upper_bound": 70,
+      "target_exceeds_source_claimed_upper_bound": false,
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_39_8_5.txt"
+    },
+    {
+      "id": "old233_29_8_6",
+      "suite": "old233_d8_d10",
+      "n": 29,
+      "d": 8,
+      "w": 6,
+      "initial": 132,
+      "target": 133,
+      "input": "codes/old233_29_8_6.txt",
+      "raw": "raw/old233_29_8_6.txt",
+      "sha256": "a0a41aaef4da594b3958f2a44e6f789c2d88567c3a5d9508c58b3cbdd3def9e9",
+      "source_sha256": "a0a41aaef4da594b3958f2a44e6f789c2d88567c3a5d9508c58b3cbdd3def9e9",
+      "provenance": "https://github.com/williamechols/cwc-seeded-tabu-search/blob/4f0bf18b094fb15c3634001ea8aed847e8353d1c/codes/29_8_6_132.txt",
+      "actual_min_distance": 8,
+      "echols_distance_compatible": true,
+      "source_kind": "pinned_echols_certificate",
+      "selected_candidate": "candidate_0346",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 137,
+      "current_sha256": "da272473cf84f20e11353fbe3bc1e5bad591a86fe9aa5a8ef7a5e99c7f843a55",
+      "gap_to_current": 5,
+      "strictly_smaller_than_current": true,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "smaller_available_code",
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_29_8_6.txt"
+    },
+    {
+      "id": "old233_30_8_7",
+      "suite": "old233_d8_d10",
+      "n": 30,
+      "d": 8,
+      "w": 7,
+      "initial": 404,
+      "target": 405,
+      "input": "codes/old233_30_8_7.txt",
+      "raw": "raw/old233_30_8_7.txt",
+      "sha256": "b1a99bdb4e33554329bb02a35ceafdf04704d2c839c6b760517cbccc61977dee",
+      "source_sha256": "2247f7524af6738fea0bb18d9efb50d6a53a5a36598346deba0cf5493508094d",
+      "provenance": "https://aeb.win.tue.nl/codes/cwc/d8/a30.8.7.404H",
+      "actual_min_distance": 8,
+      "echols_distance_compatible": true,
+      "source_kind": "historical_archive",
+      "selected_candidate": "candidate_0027",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 406,
+      "current_sha256": "8cbaf2c94e6b5b97121010d6814db3ca3312964ac51cb737fa6262fdf524a613",
+      "gap_to_current": 2,
+      "strictly_smaller_than_current": true,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "smaller_available_code",
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_30_8_7.txt"
+    },
+    {
+      "id": "old233_31_8_7",
+      "suite": "old233_d8_d10",
+      "n": 31,
+      "d": 8,
+      "w": 7,
+      "initial": 475,
+      "target": 476,
+      "input": "codes/old233_31_8_7.txt",
+      "raw": "raw/old233_31_8_7.txt",
+      "sha256": "d347f577b3049c97fab0fa9668222eb27064e8503de11397a46befa55f230fa8",
+      "source_sha256": "315f45a7d5cc694237101c9f762eff04cd42d09344816779e5bbcabfd68262fb",
+      "provenance": "https://aeb.win.tue.nl/codes/cwc/d8/a31.8.7.475H",
+      "actual_min_distance": 8,
+      "echols_distance_compatible": true,
+      "source_kind": "historical_archive",
+      "selected_candidate": "candidate_0030",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 480,
+      "current_sha256": "f03677798274429e0b72038db940a6cc1d67e1d1e5cc89fd776670dfc76381f6",
+      "gap_to_current": 5,
+      "strictly_smaller_than_current": true,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "smaller_available_code",
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_31_8_7.txt"
+    },
+    {
+      "id": "old233_45_8_7",
+      "suite": "old233_d8_d10",
+      "n": 45,
+      "d": 8,
+      "w": 7,
+      "initial": 1885,
+      "target": 1886,
+      "input": "codes/old233_45_8_7.txt",
+      "raw": "raw/old233_45_8_7.txt",
+      "sha256": "f0eb16ee42653cea00dae84ece40a27e46443f5b4e0440feef6af8af782a9733",
+      "source_sha256": "f0eb16ee42653cea00dae84ece40a27e46443f5b4e0440feef6af8af782a9733",
+      "provenance": "https://github.com/williamechols/cwc-seeded-tabu-search/blob/4f0bf18b094fb15c3634001ea8aed847e8353d1c/codes/45_8_7_1885.txt",
+      "actual_min_distance": 8,
+      "echols_distance_compatible": true,
+      "source_kind": "pinned_echols_certificate",
+      "selected_candidate": "candidate_0385",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 1914,
+      "current_sha256": "3f8b3c83ed45d48b87fb054f75a29cdfebded31c918abc9e4fc4b675f2b27bbd",
+      "gap_to_current": 29,
+      "strictly_smaller_than_current": true,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "smaller_available_code",
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_45_8_7.txt"
+    },
+    {
+      "id": "old233_52_8_7",
+      "suite": "old233_d8_d10",
+      "n": 52,
+      "d": 8,
+      "w": 7,
+      "initial": 3796,
+      "target": 3797,
+      "input": "codes/old233_52_8_7.txt",
+      "raw": "raw/old233_52_8_7.txt",
+      "sha256": "1f4e9f37571289f7c98ca68083839167cb76cb5f914e735c22a3dabcb903b2f6",
+      "source_sha256": "1f4e9f37571289f7c98ca68083839167cb76cb5f914e735c22a3dabcb903b2f6",
+      "provenance": "https://github.com/williamechols/cwc-seeded-tabu-search/blob/4f0bf18b094fb15c3634001ea8aed847e8353d1c/codes/52_8_7_3796.txt",
+      "actual_min_distance": 8,
+      "echols_distance_compatible": true,
+      "source_kind": "pinned_echols_certificate",
+      "selected_candidate": "candidate_0399",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 3825,
+      "current_sha256": "00f05596405c22656fffeab7c02202d4b5317260d012b8dd32bc65f8f0f9918b",
+      "gap_to_current": 29,
+      "strictly_smaller_than_current": true,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "smaller_available_code",
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_52_8_7.txt"
+    },
+    {
+      "id": "old233_54_8_7",
+      "suite": "old233_d8_d10",
+      "n": 54,
+      "d": 8,
+      "w": 7,
+      "initial": 4172,
+      "target": 4173,
+      "input": "codes/old233_54_8_7.txt",
+      "raw": "raw/old233_54_8_7.txt",
+      "sha256": "b39bcaeb006173ec6794f2ec2e4a875ce3da793b0fe2e2375234de0d86809864",
+      "source_sha256": "b39bcaeb006173ec6794f2ec2e4a875ce3da793b0fe2e2375234de0d86809864",
+      "provenance": "https://github.com/williamechols/cwc-seeded-tabu-search/blob/4f0bf18b094fb15c3634001ea8aed847e8353d1c/codes/54_8_7_4172.txt",
+      "actual_min_distance": 8,
+      "echols_distance_compatible": true,
+      "source_kind": "pinned_echols_certificate",
+      "selected_candidate": "candidate_0402",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 4768,
+      "current_sha256": "8500e8b41494f4ab9eae4b3b6900e374ae907d5e180b5dd5c80e8ad7bcf91e53",
+      "gap_to_current": 596,
+      "strictly_smaller_than_current": true,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "smaller_available_code",
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_54_8_7.txt"
+    },
+    {
+      "id": "old233_55_8_7",
+      "suite": "old233_d8_d10",
+      "n": 55,
+      "d": 8,
+      "w": 7,
+      "initial": 4386,
+      "target": 4387,
+      "input": "codes/old233_55_8_7.txt",
+      "raw": "raw/old233_55_8_7.txt",
+      "sha256": "72f300c1c9a4b002fd061d0a3b3c3992ebf519ac2570c0cab7304fddfb6c5787",
+      "source_sha256": "72f300c1c9a4b002fd061d0a3b3c3992ebf519ac2570c0cab7304fddfb6c5787",
+      "provenance": "https://github.com/williamechols/cwc-seeded-tabu-search/blob/4f0bf18b094fb15c3634001ea8aed847e8353d1c/codes/55_8_7_4386.txt",
+      "actual_min_distance": 8,
+      "echols_distance_compatible": true,
+      "source_kind": "pinned_echols_certificate",
+      "selected_candidate": "candidate_0404",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 5262,
+      "current_sha256": "2664c073feac8a900c86e60c0661442473c193ef1b13485f478e08112c8ec438",
+      "gap_to_current": 876,
+      "strictly_smaller_than_current": true,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "smaller_available_code",
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_55_8_7.txt"
+    },
+    {
+      "id": "old233_64_8_7",
+      "suite": "old233_d8_d10",
+      "n": 64,
+      "d": 8,
+      "w": 7,
+      "initial": 10508,
+      "target": 10509,
+      "input": "codes/old233_64_8_7.txt",
+      "raw": "raw/old233_64_8_7.txt",
+      "sha256": "7306470151f07e33d1ce46f086041c9edaff44afa05d4e2bcd11c2464eb169d1",
+      "source_sha256": "eb56221b4fe03b990ed40e6bbd0b38b86d6ba17c148c8b3bcb796880f949014b",
+      "provenance": "https://aeb.win.tue.nl/codes/cwc/d8/a64.8.7.10508H",
+      "actual_min_distance": 8,
+      "echols_distance_compatible": true,
+      "source_kind": "historical_snapshot_link",
+      "selected_candidate": "candidate_0436",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 10515,
+      "current_sha256": "3c75e9329b3da05785406cab12500496f7fa10147ce4717380ab862d3f92cd5a",
+      "gap_to_current": 7,
+      "strictly_smaller_than_current": true,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "smaller_available_code",
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_64_8_7.txt"
+    },
+    {
+      "id": "old233_35_8_8",
+      "suite": "old233_d8_d10",
+      "n": 35,
+      "d": 8,
+      "w": 8,
+      "initial": 2157,
+      "target": 2158,
+      "input": "codes/old233_35_8_8.txt",
+      "raw": "raw/old233_35_8_8.txt",
+      "sha256": "d9c89e504de783e90bcfd29866ea08b62f14f4f832bedcaab0597eb7d8064883",
+      "source_sha256": "fc21b39f060de2435a547ef31a069ccd0cf3d3c16b9f4b79b7222133a6f9ebc8",
+      "provenance": "https://aeb.win.tue.nl/codes/cwc/d8/a35.8.8.2157H",
+      "actual_min_distance": 8,
+      "echols_distance_compatible": true,
+      "source_kind": "historical_archive",
+      "selected_candidate": "candidate_0043",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 2202,
+      "current_sha256": "3674cb564dbea2e169a3c9337af3b277248ade3a1223354218c74c3ece450d27",
+      "gap_to_current": 45,
+      "strictly_smaller_than_current": true,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "smaller_available_code",
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_35_8_8.txt"
+    },
+    {
+      "id": "old233_42_8_8",
+      "suite": "old233_d8_d10",
+      "n": 42,
+      "d": 8,
+      "w": 8,
+      "initial": 5136,
+      "target": 5137,
+      "input": "codes/old233_42_8_8.txt",
+      "raw": "raw/old233_42_8_8.txt",
+      "sha256": "009d9c4e91ccf38496b39890681f7e27a4d4453bf7e21812746d6acc3070f814",
+      "source_sha256": "1be19c5ea343e62a59976b625fb9e5f01450d60d33f4a820b50924f2bf09813f",
+      "provenance": "https://aeb.win.tue.nl/codes/cwc/d8/a42.8.8.5136H",
+      "actual_min_distance": 8,
+      "echols_distance_compatible": true,
+      "source_kind": "historical_snapshot_link",
+      "selected_candidate": "candidate_0427",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 5350,
+      "current_sha256": "e05eb111dba1fe5fa9e559d0988e6dfe24fd2ec9e38b43cc185072ddb3548493",
+      "gap_to_current": 214,
+      "strictly_smaller_than_current": true,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "smaller_available_code",
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_42_8_8.txt"
+    },
+    {
+      "id": "old233_27_8_10",
+      "suite": "old233_d8_d10",
+      "n": 27,
+      "d": 8,
+      "w": 10,
+      "initial": 1704,
+      "target": 1705,
+      "input": "codes/old233_27_8_10.txt",
+      "raw": "raw/old233_27_8_10.txt",
+      "sha256": "e037685eac0c0d4783ef5eaf82eaae17b0faba90c6b5cd92eeff57a562372ad5",
+      "source_sha256": "756a190feee561ca5ee5a7f06fe352641778bd664ec249b8e5b2ed588e6af585",
+      "provenance": "https://aeb.win.tue.nl/codes/cwc/d8/a27.8.10.1704H",
+      "actual_min_distance": 8,
+      "echols_distance_compatible": true,
+      "source_kind": "current_archive",
+      "selected_candidate": "candidate_0230",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 1762,
+      "current_sha256": "a17dccedc551a5921f68000265bc2fb41dd66812ca24b6d2bec3b8df9ae116c1",
+      "gap_to_current": 58,
+      "strictly_smaller_than_current": true,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "smaller_available_code",
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_27_8_10.txt"
+    },
+    {
+      "id": "old233_28_8_10",
+      "suite": "old233_d8_d10",
+      "n": 28,
+      "d": 8,
+      "w": 10,
+      "initial": 2028,
+      "target": 2029,
+      "input": "codes/old233_28_8_10.txt",
+      "raw": "raw/old233_28_8_10.txt",
+      "sha256": "c13cb58c71e438a9686e8a1a19c78f19cf93aa5cf0afc19388ea7f351d1b8726",
+      "source_sha256": "1773ee39dda607ce43ed88614e7511565ae4337b5675e345d596463f17c303cc",
+      "provenance": "https://aeb.win.tue.nl/codes/cwc/d8/a28.8.10.2028H",
+      "actual_min_distance": 8,
+      "echols_distance_compatible": true,
+      "source_kind": "current_archive",
+      "selected_candidate": "candidate_0232",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 2159,
+      "current_sha256": "0f372702a7b587bfb06796aad9b595a6ef830055105a26f0a75836ca5ffcf5db",
+      "gap_to_current": 131,
+      "strictly_smaller_than_current": true,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "smaller_available_code",
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_28_8_10.txt"
+    },
+    {
+      "id": "old233_27_8_11",
+      "suite": "old233_d8_d10",
+      "n": 27,
+      "d": 8,
+      "w": 11,
+      "initial": 2421,
+      "target": 2422,
+      "input": "codes/old233_27_8_11.txt",
+      "raw": "raw/old233_27_8_11.txt",
+      "sha256": "9ee8fc1c9030067da9de44a44e677e5d9292c6fcdd460ca7f8012e856431f7bd",
+      "source_sha256": "a5fe0bd1affc6ae7d5bb46c40bd708115f2cdca20ee184cac1f76439b5162a0a",
+      "provenance": "https://aeb.win.tue.nl/codes/cwc/d8/a27.8.11.2421H",
+      "actual_min_distance": 8,
+      "echols_distance_compatible": true,
+      "source_kind": "historical_snapshot_link",
+      "selected_candidate": "candidate_0421",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 2458,
+      "current_sha256": "d69a615e3c093a29e0da2b7473e8383c465c3f60da689711a67e8148750c001c",
+      "gap_to_current": 37,
+      "strictly_smaller_than_current": true,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "smaller_available_code",
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_27_8_11.txt"
+    },
+    {
+      "id": "old233_26_8_12",
+      "suite": "old233_d8_d10",
+      "n": 26,
+      "d": 8,
+      "w": 12,
+      "initial": 3070,
+      "target": 3071,
+      "input": "codes/old233_26_8_12.txt",
+      "raw": "raw/old233_26_8_12.txt",
+      "sha256": "908f4150ef0389eac03e85b5c9837c9729f3a91f0e43b32175588a4181253b22",
+      "source_sha256": "4ca68448c33beb5999611d3fac1f47d3f26d517559ac532b171cf98d3f9d2b66",
+      "provenance": "https://aeb.win.tue.nl/codes/cwc/d8/a26.8.12.3070H",
+      "actual_min_distance": 8,
+      "echols_distance_compatible": true,
+      "source_kind": "historical_snapshot_link",
+      "selected_candidate": "candidate_0419",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 3074,
+      "current_sha256": "fe19f6047e0770b40d404d07f344364d2d2593a941ced020732ff6dc278d1fdc",
+      "gap_to_current": 4,
+      "strictly_smaller_than_current": true,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "smaller_available_code",
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_26_8_12.txt"
+    },
+    {
+      "id": "old233_28_8_14",
+      "suite": "old233_d8_d10",
+      "n": 28,
+      "d": 8,
+      "w": 14,
+      "initial": 6359,
+      "target": 6360,
+      "input": "codes/old233_28_8_14.txt",
+      "raw": "raw/old233_28_8_14.txt",
+      "sha256": "77afc1ea9c55aea5959794c5a2531100fb950d929583fc6e9f607b578d4f4d83",
+      "source_sha256": "1e562b3401459948186c33df39bd65270e3dc89a1b385d49d218766e405b4c9d",
+      "provenance": "https://aeb.win.tue.nl/codes/cwc/d8/a28.8.14.6359H",
+      "actual_min_distance": 8,
+      "echols_distance_compatible": true,
+      "source_kind": "historical_snapshot_link",
+      "selected_candidate": "candidate_0425",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 6392,
+      "current_sha256": "0661ecfb623ace3e0b0261ece4bc264af72aff0d3fa236bae9dcf72e5f4fdedf",
+      "gap_to_current": 33,
+      "strictly_smaller_than_current": true,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "smaller_available_code",
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_28_8_14.txt"
+    },
+    {
+      "id": "old233_44_10_6",
+      "suite": "old233_d8_d10",
+      "n": 44,
+      "d": 10,
+      "w": 6,
+      "initial": 56,
+      "target": 57,
+      "input": "codes/old233_44_10_6.txt",
+      "raw": "raw/old233_44_10_6.txt",
+      "sha256": "88d0bdb3541b3e36c7c9e0763fb6c788369a848cffc9fe6274c2f17735bf9888",
+      "source_sha256": "3ca70be23f1d9533d3004b100c35e55ba0987ef49665bd9636d5eb9b95467302",
+      "provenance": "https://aeb.win.tue.nl/codes/cwc/d10/a44.10.6.56",
+      "actual_min_distance": 10,
+      "echols_distance_compatible": true,
+      "source_kind": "historical_archive",
+      "selected_candidate": "candidate_0068",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 58,
+      "current_sha256": "a2043dc4a6cd8d281dffee5f174cf81ed1f6ea1c5da121a4cd39e75eecc5ae21",
+      "gap_to_current": 2,
+      "strictly_smaller_than_current": true,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "smaller_available_code",
+      "source_claimed_upper_bound": 58,
+      "target_exceeds_source_claimed_upper_bound": false,
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_44_10_6.txt"
+    },
+    {
+      "id": "old233_59_10_6",
+      "suite": "old233_d8_d10",
+      "n": 59,
+      "d": 10,
+      "w": 6,
+      "initial": 99,
+      "target": 100,
+      "input": "codes/old233_59_10_6.txt",
+      "raw": "raw/old233_59_10_6.txt",
+      "sha256": "9928ecac74ba8334047cead6331c131cdc4b526f78e5414e9c3e79de5245330a",
+      "source_sha256": "9928ecac74ba8334047cead6331c131cdc4b526f78e5414e9c3e79de5245330a",
+      "provenance": "https://aeb.win.tue.nl/codes/cwc/d10/a59.10.6.99",
+      "actual_min_distance": 10,
+      "echols_distance_compatible": true,
+      "source_kind": "historical_archive",
+      "selected_candidate": "candidate_0128",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 100,
+      "current_sha256": "639d47a4d59671b2632897621fe6fa1dacc29085a2427add0643c6718fdba5b5",
+      "gap_to_current": 1,
+      "strictly_smaller_than_current": true,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "smaller_available_code",
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_59_10_6.txt"
+    },
+    {
+      "id": "old233_52_10_7",
+      "suite": "old233_d8_d10",
+      "n": 52,
+      "d": 10,
+      "w": 7,
+      "initial": 420,
+      "target": 421,
+      "input": "codes/old233_52_10_7.txt",
+      "raw": "raw/old233_52_10_7.txt",
+      "sha256": "d4fb4f4ab6e1501cc37bef33d98a9665dcce8ef0e2711fbab54801ad6a429674",
+      "source_sha256": "d4fb4f4ab6e1501cc37bef33d98a9665dcce8ef0e2711fbab54801ad6a429674",
+      "provenance": "https://github.com/williamechols/cwc-seeded-tabu-search/blob/4f0bf18b094fb15c3634001ea8aed847e8353d1c/codes/52_10_7_420.txt",
+      "actual_min_distance": 10,
+      "echols_distance_compatible": true,
+      "source_kind": "pinned_echols_certificate",
+      "selected_candidate": "candidate_0397",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 437,
+      "current_sha256": "bc3720e85a92f2e108a6ce8b55e940eb8349ef77f74abeebb2c2fe56228f463a",
+      "gap_to_current": 17,
+      "strictly_smaller_than_current": true,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "smaller_available_code",
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_52_10_7.txt"
+    },
+    {
+      "id": "old233_64_10_8",
+      "suite": "old233_d8_d10",
+      "n": 64,
+      "d": 10,
+      "w": 8,
+      "initial": 4779,
+      "target": 4780,
+      "input": "codes/old233_64_10_8.txt",
+      "raw": "raw/old233_64_10_8.txt",
+      "sha256": "edda3710e85a5d1ba703b8884bdba90a3258464ecce158253efe33a669154207",
+      "source_sha256": "6b314d6e0a2bc2eedbc23f56fe368af9dcdf85be043749cc30b14bcf4db3c0df",
+      "provenance": "https://aeb.win.tue.nl/codes/cwc/d10/a64.10.8.4779H",
+      "actual_min_distance": 10,
+      "echols_distance_compatible": true,
+      "source_kind": "historical_snapshot_link",
+      "selected_candidate": "candidate_0417",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 4798,
+      "current_sha256": "414ae7353217ed1981b4ef6f849d713dedba1a0d9f837fe91622f9a8407031b5",
+      "gap_to_current": 19,
+      "strictly_smaller_than_current": true,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "smaller_available_code",
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_64_10_8.txt"
+    },
+    {
+      "id": "old233_32_10_9",
+      "suite": "old233_d8_d10",
+      "n": 32,
+      "d": 10,
+      "w": 9,
+      "initial": 305,
+      "target": 306,
+      "input": "codes/old233_32_10_9.txt",
+      "raw": "raw/old233_32_10_9.txt",
+      "sha256": "57700629d629231ab587a1a5d262906f8e4d7c1c23e294d11c43d68778db17c7",
+      "source_sha256": "57700629d629231ab587a1a5d262906f8e4d7c1c23e294d11c43d68778db17c7",
+      "provenance": "https://github.com/williamechols/cwc-seeded-tabu-search/blob/4f0bf18b094fb15c3634001ea8aed847e8353d1c/codes/32_10_9_305.txt",
+      "actual_min_distance": 10,
+      "echols_distance_compatible": true,
+      "source_kind": "pinned_echols_certificate",
+      "selected_candidate": "candidate_0354",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 307,
+      "current_sha256": "9f3ef9011d1cadce016f78d052aafea59b5c57f0eb3700083e2f8af6b908d9cf",
+      "gap_to_current": 2,
+      "strictly_smaller_than_current": true,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "smaller_available_code",
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_32_10_9.txt"
+    },
+    {
+      "id": "old233_27_8_12",
+      "suite": "old233_d8_d10",
+      "n": 27,
+      "d": 8,
+      "w": 12,
+      "initial": 3337,
+      "target": 3338,
+      "input": "codes/old233_27_8_12.txt",
+      "raw": "raw/old233_27_8_12.txt",
+      "sha256": "ae843b0615fbe7307322f1235ebf9c19d10ac577252871ab637daf847b4d14b6",
+      "source_sha256": "de0a0b111cd975ae5d549ae6f78a2559bba89934c19d2b0c99010f56607044eb",
+      "provenance": "https://aeb.win.tue.nl/codes/cwc/d8/a27.8.12.3337H",
+      "actual_min_distance": 8,
+      "echols_distance_compatible": true,
+      "source_kind": "current_archive",
+      "selected_candidate": "candidate_0242",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 3337,
+      "current_sha256": "ae843b0615fbe7307322f1235ebf9c19d10ac577252871ab637daf847b4d14b6",
+      "gap_to_current": 0,
+      "strictly_smaller_than_current": false,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "no_smaller_code_found",
+      "known_feasible_witness": {
+        "path": "results/found/a27.8.12.3375",
+        "commit": "16e6d26a554f57333aab77299d2d6b9df7df0de8",
+        "sha256": "87b1ba2e6051c043cd003e99f38a750720542c5df799d077a17a662a59906822",
+        "size": 3375,
+        "actual_min_distance": 8
+      },
+      "prior_exposure": {
+        "team_searched": true,
+        "evidence": "results/found/a27.8.12.3375"
+      },
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_27_8_12.txt"
+    },
+    {
+      "id": "old233_43_8_8",
+      "suite": "old233_d8_d10",
+      "n": 43,
+      "d": 8,
+      "w": 8,
+      "initial": 6421,
+      "target": 6422,
+      "input": "codes/old233_43_8_8.txt",
+      "raw": "raw/old233_43_8_8.txt",
+      "sha256": "bf2ba9985a192bf49341ba3153afee4cd4af6e7800f9a0d3aaca6e2a7896eec4",
+      "source_sha256": "d19b0b9e8953051e6683209863950dcf4f6cafab294edf7a99dfc2739391a813",
+      "provenance": "https://aeb.win.tue.nl/codes/cwc/d8/a43.8.8.6421H",
+      "actual_min_distance": 8,
+      "echols_distance_compatible": true,
+      "source_kind": "current_archive",
+      "selected_candidate": "candidate_0211",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 6421,
+      "current_sha256": "bf2ba9985a192bf49341ba3153afee4cd4af6e7800f9a0d3aaca6e2a7896eec4",
+      "gap_to_current": 0,
+      "strictly_smaller_than_current": false,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "no_smaller_code_found",
+      "known_feasible_witness": {
+        "path": "results/found/a43.8.8.6422",
+        "commit": "16e6d26a554f57333aab77299d2d6b9df7df0de8",
+        "sha256": "377c2438ab53f0f48c733c407eda6a760654d19e28e8310c4de38279f41827d3",
+        "size": 6422,
+        "actual_min_distance": 8
+      },
+      "prior_exposure": {
+        "team_searched": true,
+        "evidence": "results/found/a43.8.8.6422"
+      },
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_43_8_8.txt"
+    },
+    {
+      "id": "old233_44_8_8",
+      "suite": "old233_d8_d10",
+      "n": 44,
+      "d": 8,
+      "w": 8,
+      "initial": 7738,
+      "target": 7739,
+      "input": "codes/old233_44_8_8.txt",
+      "raw": "raw/old233_44_8_8.txt",
+      "sha256": "2ba94923216312360030ca43ba712cf0f85d3528ad7803b79768a027f6596d21",
+      "source_sha256": "0f2be8a5a3fa1e4b3e1bb6e6cd4f9201bfb7d101e63ac787d08c9f1505284f7a",
+      "provenance": "https://aeb.win.tue.nl/codes/cwc/d8/a44.8.8.7738H",
+      "actual_min_distance": 8,
+      "echols_distance_compatible": true,
+      "source_kind": "current_archive",
+      "selected_candidate": "candidate_0212",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 7738,
+      "current_sha256": "2ba94923216312360030ca43ba712cf0f85d3528ad7803b79768a027f6596d21",
+      "gap_to_current": 0,
+      "strictly_smaller_than_current": false,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "no_smaller_code_found",
+      "known_feasible_witness": {
+        "path": "results/found/a44.8.8.7739",
+        "commit": "16e6d26a554f57333aab77299d2d6b9df7df0de8",
+        "sha256": "fc34377a7adb40877fcc440637919fe6e9de815f0255f125b1b33079866c6e19",
+        "size": 7739,
+        "actual_min_distance": 8
+      },
+      "prior_exposure": {
+        "team_searched": true,
+        "evidence": "results/found/a44.8.8.7739"
+      },
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_44_8_8.txt"
+    },
+    {
+      "id": "old233_48_8_8",
+      "suite": "old233_d8_d10",
+      "n": 48,
+      "d": 8,
+      "w": 8,
+      "initial": 12647,
+      "target": 12648,
+      "input": "codes/old233_48_8_8.txt",
+      "raw": "raw/old233_48_8_8.txt",
+      "sha256": "6bf019841b4c2a1919991cf5c3527042c1d9fed995aa95371dce937806cecbe9",
+      "source_sha256": "30fe7b272b7e5a5bf7bdf2c0200ade330ad973eac114eac0acd0f02678c7b0bc",
+      "provenance": "https://aeb.win.tue.nl/codes/cwc/d8/a48.8.8.12647H",
+      "actual_min_distance": 8,
+      "echols_distance_compatible": true,
+      "source_kind": "current_archive",
+      "selected_candidate": "candidate_0216",
+      "selection_rule": "minimum initial, then provenance URL, then raw SHA-256",
+      "current_initial": 12647,
+      "current_sha256": "6bf019841b4c2a1919991cf5c3527042c1d9fed995aa95371dce937806cecbe9",
+      "gap_to_current": 0,
+      "strictly_smaller_than_current": false,
+      "known_feasible": true,
+      "synthetic": false,
+      "version_status": "no_smaller_code_found",
+      "known_feasible_witness": {
+        "path": "results/found/a48.8.8.12648",
+        "commit": "16e6d26a554f57333aab77299d2d6b9df7df0de8",
+        "sha256": "9878423b06b85fd40258f546e725b476934b2ffcde42e10a04515e65198f4129",
+        "size": 12648,
+        "actual_min_distance": 8
+      },
+      "prior_exposure": {
+        "team_searched": true,
+        "evidence": "results/found/a48.8.8.12648"
+      },
+      "path": "/home/yuchenkuo/pp_final/benchmarks/echols/results/phase1-checkpoints-teammate.jvlETd/teammate-0-1/inputs/old233_48_8_8.txt"
+    }
+  ],
+  "plan": [
+    {
+      "case": "old233_39_8_5",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_39_8_5",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_29_8_6",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_30_8_7",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_31_8_7",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_45_8_7",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_52_8_7",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_54_8_7",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_55_8_7",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_64_8_7",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_35_8_8",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_42_8_8",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_27_8_10",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_28_8_10",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_27_8_11",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_26_8_12",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_28_8_14",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_44_10_6",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_59_10_6",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_52_10_7",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_64_10_8",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_32_10_9",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_27_8_12",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_43_8_8",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 5,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_44_8_8",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 1,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 1,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 1,
+      "method": "pt"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 1,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 1,
+      "method": "lns"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 2,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 2,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 2,
+      "method": "lns"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 2,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 2,
+      "method": "pt"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 3,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 3,
+      "method": "lns"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 3,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 3,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 3,
+      "method": "pt"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 4,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 4,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 4,
+      "method": "pt"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 4,
+      "method": "gpu_tabu"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 4,
+      "method": "lns"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 5,
+      "method": "lns"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 5,
+      "method": "pt_dcore"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 5,
+      "method": "pt"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 5,
+      "method": "dcore"
+    },
+    {
+      "case": "old233_48_8_8",
+      "seed": 5,
+      "method": "gpu_tabu"
+    }
+  ],
+  "allowed_cpus": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+  ],
+  "assigned_cpus": [
+    0
+  ],
+  "assigned_smt_siblings": [],
+  "harness_cpus": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+  ],
+  "harness_shares_solver_physical_cores": false,
+  "cpu_model": "13th Gen Intel(R) Core(TM) i7-13700",
+  "cpu_count": 24,
+  "gpu_info": "NVIDIA GeForce RTX 4090, GPU-36beb689-5db7-25a7-824f-22b17dec71d2, 595.99.02",
+  "gpu_details": "memory.total [MiB], power.limit [W], clocks.max.sm [MHz], pcie.link.gen.current, pcie.link.width.current\n24564 MiB, 450.00 W, 3105 MHz, 4, 16",
+  "availability": {
+    "gpu_tabu": null,
+    "dcore": null,
+    "pt": null,
+    "pt_dcore": null,
+    "lns": null
+  },
+  "hostname": "sslab-rtx4090.sslab.lan",
+  "python": "3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]",
+  "repo_commit": "f4db43ad53115e93edcaabff05d1f9fcc9954ef1",
+  "repo_changes": "",
+  "manifest_sha256": "75db7c1304473fbeb5bf30b2feb0586b85b6ed7a407614e25f641f9e278bf50f",
+  "assignments_sha256": "248632189b9c272f2fe7bf19d17269bd720505eda84a1f3d3291adf9d0f98fcf",
+  "upstream_expected": {
+    "url": "https://github.com/williamechols/cwc-seeded-tabu-search.git",
+    "commit": "4f0bf18b094fb15c3634001ea8aed847e8353d1c",
+    "license": "MIT (program), CC0 (code certificates)",
+    "path": "third_party/cwc-seeded-tabu-search"
+  },
+  "upstream_actual": "4f0bf18b094fb15c3634001ea8aed847e8353d1c",
+  "upstream_tracked_changes": "",
+  "hashes": {
+    "bin/echols_seed": "7c7c18411eeaf52ed222829146a2b2b9fc506e21ff3e3917def431e32d391600",
+    "bin/cwsa": "0dc33461689641de800f9cfae7a4758464265616eaf5e9fed555894b2b7f9665",
+    "bin/cwsa_cpu": "f4eda5c7d94c6f8e02db9b205b0e5f75cae3a7a9d77174be96ee724a609780ac",
+    "src/cwsa.cu": "ab100e788f94baed6b17e23eee73e337d3d46428abc4bc13300e374539a6cdb4",
+    "src/cwsa_cpu.cpp": "fb2b393d43a9500f19dfc205ab2b3acfd6d4fe2e87e9085c2ced367b43371b3e",
+    "src/code_io.h": "79f70c2393dd5536e484f105acb801aa6ffa7a284d0bb0aab3e1ddcf706a5bfe",
+    "Makefile": "307cc477336217f571ae2e1ca3699f279c7c907f463fab2b74dcbbd69f4f1276",
+    "benchmarks/echols/benchmark.py": "854518e6873f45db100bedd8ee2c18f484d44a435ba28ff7bbd94eae5a0824ee",
+    "benchmarks/echols/common.py": "49939de99d9e9f8affe37815e8a2e3bf7a8d05f7f10be74c4ec705e7017603f0",
+    "benchmarks/echols/seed_driver.c": "9b8b6bd5cb56d919ae9fd1ed66e9a7e6010eb8574bf964dd4ba330072a9d2ccf",
+    "benchmarks/echols/monitor.py": "b8ff67b6775d49c277c46afc66ce05d9d7e2829c65c5f4b66102c1cb141d49a6"
+  }
+}
