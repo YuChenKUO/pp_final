@@ -1,0 +1,67 @@
+{
+  "snapshot_utc": "2026-11-30T16:33:36Z",
+  "phase2_source_replay": {
+    "planned": 125,
+    "processed": 41,
+    "matched_pairs": 25,
+    "both": 6,
+    "mixed_only": 2,
+    "single_only": 1,
+    "neither": 16,
+    "skipped": 16
+  },
+  "phase2_frontier": [
+    {
+      "repetition": 1,
+      "arm": "enabled",
+      "allocated_gpu_seconds": 3600,
+      "total_gain": 0,
+      "improved_instances": 0,
+      "completion_attempts": 34
+    },
+    {
+      "repetition": 1,
+      "arm": "disabled",
+      "allocated_gpu_seconds": 3600,
+      "total_gain": 0,
+      "improved_instances": 0,
+      "completion_attempts": 0
+    },
+    {
+      "repetition": 2,
+      "arm": "enabled",
+      "allocated_gpu_seconds": 3600,
+      "total_gain": 0,
+      "improved_instances": 0,
+      "completion_attempts": 33
+    },
+    {
+      "repetition": 2,
+      "arm": "disabled",
+      "allocated_gpu_seconds": 3600,
+      "total_gain": 0,
+      "improved_instances": 0,
+      "completion_attempts": 0
+    }
+  ],
+  "phase2_known_feasible_toggle": {
+    "planned": 125,
+    "processed": 5,
+    "outcomes": {
+      "both": 2,
+      "neither": 3
+    },
+    "enabled_completion_attempts": 6
+  },
+  "phase3_known_feasible_schedule": {
+    "planned": 125,
+    "processed": 2,
+    "outcomes": {
+      "neither": 2
+    },
+    "gain": {
+      "thompson": 0,
+      "rotation": 0
+    }
+  }
+}

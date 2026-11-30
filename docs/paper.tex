@@ -1,76 +1,378 @@
-\documentclass[11pt]{article}
-\usepackage[T1]{fontenc}
-\usepackage{amsmath}
-\usepackage{hyperref}
+\documentclass[sigplan,10pt,review,anonymous]{acmart}
 
-\title{GPU-Parallel Consensus Search for Binary Constant-Weight Codes\\[0.4em]
-\large Consensus Completion with Tabu and Parallel Tempering}
-\author{}
-\date{}
+\settopmatter{printfolios=true,printccs=false,printacmref=false}
+\setcopyright{none}
+\acmConference[PPoPP '26]{ACM SIGPLAN Annual Symposium on Principles and Practice of Parallel Programming}
+  {January 31--February 4, 2026}{Sydney, Australia}
+\acmYear{2026}
+\acmISBN{}
+\acmDOI{}
+\startPage{1}
+\bibliographystyle{ACM-Reference-Format}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
 
 \begin{document}
-\maketitle
+\title{GPU Consensus Completion for Extending Binary Constant-Weight Codes}
 
 \begin{abstract}
-We study the extension of an existing binary constant-weight code by at least one codeword under a fixed time budget. Our GPU search system combines multiple search trajectories with a consensus-based difference-core completion step. We evaluate tabu search and parallel tempering as alternative sources of candidate solutions, and use large neighborhood search as a single-code repair comparator. The central question is whether cross-trajectory consensus identifies useful local completion problems. Existing results are retrospective observations on previously solved targets; a separate archive of smaller inputs supports the next benchmark selection. These observations do not establish general superiority or causal synergy.
+We present a GPU search for extending binary constant-weight codes. The search uses words shared by elite trajectories to build a compatible backbone, enumerates candidates on the GPU, and solves a bounded clique problem to complete the code. The project yields verified constructions that improve historical lower bounds for 56 distinct parameter triples. On 125 known-feasible targets with five seeds each, adding difference-core completion to parallel tempering increases success from 25.4\% to 32.3\% at a fixed walk budget and from 41.3\% to 47.0\% within 300 seconds. For tabu search, success is nearly unchanged at the work checkpoint and decreases within 300 seconds. Plain GPU tabu solves 283 of 510 trials in a fully matched comparison with the eight-worker Echols baseline, which solves 164 trials and uniquely solves three targets. These results show where the completion pipeline helps and how the search engines differ in coverage.
 \end{abstract}
 
-\paragraph{Draft status.}
-The current research scope and evaluation design are described in this draft and the repository README. The new benchmark is not frozen, and its principal comparison has not been run. Earlier Set A measurements are labeled as retrospective evidence.
+\maketitle
 
-\section{Problem and research question}
-A binary constant-weight code contains words of length $n$ and weight $w$, with pairwise Hamming distance at least $d$. A legal code of size $M$ certifies $A(n,d,w)\ge M$. Starting from a legal input of size $L$, our task is to find a legal code of size at least $L+1$. Seeded tabu search provides an external reference~\cite{rosin2026,echols2026}.
+\section{Introduction}
 
-The design narrative starts with GPU seeded tabu, adds consensus completion, and then evaluates parallel tempering as an alternative search engine. It is not a claim that each component improves every target. The main question concerns cross-walk consensus, rather than sustained progress beyond every current record or a CPU-versus-GPU speedup claim.
+The maximum size \(A(n,d,w)\) of a binary constant-weight code is the largest number of length-\(n\) words of weight \(w\) whose pairwise Hamming distances are at least \(d\). Exact values remain unknown for many triples. A list of legal codewords provides a constructive lower bound, which can be checked independently of the search that produced it~\cite{brouwer_table,rosin2026,echols2026}. Given a legal code of size \(L\), we seek a legal code of size \(L+1\) within a fixed time. The new code can replace any of the original words.
 
-\section{Search and completion}
-\subsection{Tabu and parallel tempering}
-For an indexed candidate $C=(c_1,\ldots,c_M)$ of $M=L+1$ words, define
+A GPU can run many local-search trajectories from the same input. Even when these trajectories do not reach a legal code, they often retain a common subset of words. We use those words to build a compatible backbone and concentrate the remaining search on replacing or completing the rest. This follows the difference-core idea from concurrent iterated local search~\cite{grossmann2025}. Constant-weight codes admit a specific completion procedure. A GPU can enumerate compatible words from the combinatorial space of weight-\(w\) masks. On the resulting candidate set, a clique of a prescribed size yields a certificate.
+
+We make two contributions.
+\begin{itemize}
+  \item We design and implement GPU consensus completion for extending binary constant-weight codes. We evaluate it with tabu search and parallel tempering (PT), using paired work and wall-clock budgets. Our implementation also supports large neighborhood repair, reuse of verified codes across search batches, and scheduling of repeated extensions.
+  \item Our codes raise lower bounds for 56 distinct triples. Appendix~\ref{app:bounds} gives the certified sizes and historical reference bounds.
+\end{itemize}
+
+The constructions summarize what the search system found over time. The controlled experiments address whether completion, reuse, or scheduling makes a difference at a specified budget. We give each claim a fixed starting point and report its evidence at the corresponding level.
+
+\section{Parallel search and consensus completion}
+\label{sec:method}
+
+\subsection{Search space and walk engines}
+
+Let \(M=L+1\) and let \(C=(c_1,\ldots,c_M)\) be an indexed candidate. We minimize
 \[
-\operatorname{cost}(C)=\sum_{1\le i<j\le M}\frac{\max(0,d-d_H(c_i,c_j))}{2}.
+ F(C)=\sum_{i<j} \max\{0,(d-d_H(c_i,c_j))/2\}.
 \]
-The evaluated distances are even. Cost zero identifies a legal code. Bit-swaps preserve weight. Our tabu engine evaluates candidate swaps around selected conflicting words and uses recent-move prohibitions with aspiration. PT uses Metropolis acceptance across temperature ladders and exchanges temperature labels. Both can leave local optima. Our GPU tabu is our implementation; the external Echols baseline uses the unchanged pinned CPU search functions through an explicit-distance input driver.
+For even \(d\), zero cost certifies that all pairs satisfy the distance constraint. Words are represented by 64-bit masks. Swapping a one and a zero in a word preserves its weight. The search uses \(L\) input words to seed a candidate of size \(M\).
 
-\subsection{Cross-walk difference core}
-The difference-core idea~\cite{grossmann2025} is adapted to an implicit global compatibility graph. Elite historical snapshots supply frequently shared codewords, greedily assembled into a compatible backbone $B$. GPU enumeration constructs the compatible pool. Completion seeks $M-|B|$ mutually compatible additions, using a GPU heuristic followed, for suitable pools, by a budgeted host clique solver~\cite{tomita2003}. The host search is asynchronous. Exhausting its budget is not an infeasibility proof. The backbone is fixed for completion, while reseeded walks may modify its words.
+Tabu search examines swaps around conflicting words. Recent moves are prohibited unless they satisfy an aspiration criterion. A near list holds the words that can affect a swap's penalty. The kernel packs their contributions into bit masks so that one population count evaluates multiple comparisons. Shared memory holds the common case, and larger near lists spill to global memory. A separate per-walk tabu table stores move prohibitions.
 
-The harness label \texttt{dcore} denotes \emph{tabu+D-core}; \texttt{pt\_dcore} denotes PT+D-core. Higher PT+D-core success would not alone establish better backbone quality, since search throughput and restart policies also differ.
+In PT~\cite{hukushima1996}, Metropolis moves update the walks. The system groups walks into ladders of up to 32 replicas and exchanges neighboring temperature assignments. Exchanging labels keeps the walk states in place on the device. The CUDA implementation uses a warp per walk for small codes and a block per walk when evaluating a proposal requires more parallel work.
 
-\subsection{LNS comparator}
-LNS starts from a single legal code. Candidate conflict sets guide a removal region $R$ of at most $K$ words. The pool includes $R$ itself and profiled words whose conflicts lie entirely in $R$. Budgeted clique search seeks more than $|R|$ compatible words; removed words may be selected again. Unsuccessful repairs leave the input unchanged.
+\subsection{From near-solutions to a completion instance}
 
-D-core and LNS share local completion but select regions differently. They use the same exact clique solver, pool-size limit and node budget, but still differ in candidate enumeration, and only D-core runs a GPU pool heuristic before the exact solver. This is therefore a comparison of complete methods, not an isolated causal test of region selection. Integrating LNS into a new PT+D-core hybrid is outside the current study.
+At each difference-core round, the system reads the best stored candidate from each walk and ranks elite snapshots by cost. The support of a word is the fraction of elite snapshots containing it. The system considers words of support at least \(\theta\) in decreasing order of support and greedily retains each word that is compatible with those already selected. The resulting backbone \(B\) is itself a legal code even if its source snapshots contain conflicts.
 
-\section{Evaluation design}
-The main methods are GPU tabu, tabu+D-core, PT, PT+D-core and LNS. An equal-total-time PT/tabu+D-core portfolio tests independent allocation; log-derived portfolios must be labeled virtual and omit a second startup. Echols is an external system baseline, while our \texttt{std::thread} CPU port supports hardware analysis.
+For a fixed \(B\), let \(U_w\) be the set of weight-\(w\) binary words of length \(n\). Define
+\[
+ P(B)=\{x\in U_w\setminus B : d_H(x,b)\ge d\ \text{for all } b\in B\}.
+\]
+A completion of size \(M\) exists if and only if the compatibility graph on \(P(B)\) contains a clique of size \(M-|B|\). An edge indicates distance at least \(d\). Thus the GPU can form the candidate pool by testing weight-\(w\) words against \(B\), and the completion solver considers compatibility among the candidates it returns.
 
-The smaller-input archive has 233 parameter groups matching the $d=8,10$ table snapshot. Of these, 117 have a strictly smaller available authentic code. The Phase 1 candidate list retains all 117, including the four historical pilot parameters, and adds eight snapshot inputs with larger verified certificates in the repository archive. This gives 125 known-feasible candidates, of which 74 have $d=8$ and 51 have $d=10$. The inputs come from mixed historical sources, include previously searched targets, and remain provisional. GPU tabu supports global-memory overflow for near lists, so eligibility no longer uses the former target-size cutoff of 3750. Executable capacity depends on the method, settings and GPU memory and must be checked before freezing eligibility.
+\begin{algorithm}[t]
+\caption{One consensus completion round}
+\label{alg:core}
+\begin{algorithmic}[1]
+\Require Target \(M\), elite snapshots \(S\), threshold \(\theta\)
+\State \(B\gets\varnothing\)
+\For{words \(x\) with support in \(S\) at least \(\theta\)}
+  \Comment{High support first}
+  \If{\(x\) is compatible with every word in \(B\)}
+    \State \(B\gets B\cup\{x\}\)
+  \EndIf
+\EndFor
+\If{\(|B|\ge M\)}
+  \State \Return \(M\) words from \(B\)
+\EndIf
+\State \(P\gets\Call{EnumerateOnGPU}{B}\)
+\State \(k\gets M-|B|\)
+\If{enumeration completed within the limits}
+  \State \(Q,\mathrm{proof}\gets\Call{FindClique}{P,k}\)
+  \If{\(|Q|\ge k\)}
+    \State \Return \(B\) with \(k\) words from \(Q\)
+  \ElsIf{\(\mathrm{proof}\) rules out a clique of size \(k\)}
+    \State \Return fixed backbone infeasible
+  \EndIf
+\EndIf
+\State \Return unresolved, with \(B\) available for reseeding
+\end{algorithmic}
+\end{algorithm}
 
-Before new measurements, fix eligibility, prior-exposure handling, all exclusions, parameters and analysis. Do not select by solver outcomes. Use the same legal input and target for each method, with five seeds. Deterministic GPU trials stop on success or after reaching both 100,000 moves per walk (repair attempts for LNS) and 300 seconds. Record the success outcome at each checkpoint separately. The 300-second observations include initialization, profiling, enumeration and search and supply TTS and PAR-2. Echols uses the 300-second budget. Repetitions within a target are not independent benchmark problems. Record backbone sizes, pool sizes, repair outcomes and stage times to investigate mechanism hypotheses.
+Algorithm~\ref{alg:core} describes the round. For suitable pools, we use a GPU clique heuristic and a budgeted coloring-based host clique search~\cite{tomita2003}. A short exact check can settle small pools and skip the GPU heuristic. In wall-clock mode, the host search can overlap local walks. In deterministic work mode, each scheduled round finishes before the walks resume. Selected walks can restart from an unresolved backbone and are free to change its words. A completed exact search can rule out an extension containing a particular \(B\). Pool limits and exhausted budgets leave that question unresolved.
 
-\section{Retrospective evidence and limitations}
-Set A contains 28 targets selected from entries previously improved by our methods, with five seeds per target. All six runs below are complete.
+\subsection{Repair from one code}
 
-\begin{center}
-\begin{tabular}{lr}
-\hline
-Method & Successful trials \\
-\hline
-GPU tabu & 73/140 \\
-GPU tabu+D-core & 85/140 \\
-GPU PT & 69/140 \\
-GPU PT+D-core & 98/140 \\
-Echols seeded tabu & 42/140 \\
-CPU PT+D-core & 51/140 \\
-\hline
+Large neighborhood search (LNS) profiles which words conflict with a given legal code. A repair removes a small region \(R\) of at most six codewords. The candidates are the removed words and profiled words whose conflicts all lie in \(R\). A compatible subset of size \(|R|+1\) extends the code, and a removed word can be selected again. The repair uses the same bounded host clique solver for its local subproblem. LNS provides a single-code reference when comparing search engines and their sources of completion structure.
+
+\section{Reuse and scheduling of extensions}
+
+\paragraph{Cross-batch completion.}
+A search batch maintains a solution pool of verified complete codes. To exploit another batch's result, we take distinct near-size codes and construct a backbone from their shared words. In the paired experiments the backbone is their intersection, and the enabled treatment requires a distinct code from another lineage. The candidate pool then holds individual words compatible with that backbone. This gives two uses of the same completion primitive. Walk snapshots propose backbones within one search, and complete codes from separate batches propose backbones across searches.
+
+Diverse Adaptive Bulk Search (DABS) uses genetic operations and multiple solution pools for QUBO~\cite{nakano2023}. Its Xrossover operation uses parents from neighboring pools to generate an input to another local search. In our extension setting the shared words constrain a bounded compatibility problem, and a completed code can be accepted immediately after verification.
+
+\paragraph{Choice of the next method.}
+Each lineage starts with PT+D-core. A success becomes the input to a new target, and the scheduler retains the successful method if it remains eligible. A failure triggers either fixed rotation or a weighted Thompson draw~\cite{thompson1933}. For a method \(m\), the draw uses success and failure counts for the current instance and for its \((d,w)\) class. Let \(W_{i,m},F_{i,m}\) denote instance counts and \(W_{c,m},F_{c,m}\) class counts, with \(c=(d,w)\). The score is a draw from
+\[
+ \operatorname{Beta}(1+W_{i,m}+W_{c,m},\ 1+F_{i,m}+F_{c,m}),
+\]
+discounted by \(0.5\) for the last failed method. The instance contributes to its class and receives extra weight through the instance counts. Histories stay separate across the compared policies.
+
+\begin{algorithm}[t]
+\caption{One scheduled attempt in a repeated-extension run}
+\label{alg:schedule}
+\begin{algorithmic}[1]
+\Require Lineage code \(C\), pools, policy, remaining budget
+\State \(A\gets\{\text{PT+D-core},\text{tabu+D-core}\}\)
+\If{an eligible cross-batch backbone exists}
+  \State Add completion to \(A\)
+\EndIf
+\If{this is the first attempt in the lineage}
+  \State \(m\gets\) PT+D-core
+\ElsIf{the last method succeeded and remains in \(A\)}
+  \State \(m\gets\) last method
+\Else
+  \State \(m\gets\Call{Select}{\text{policy}, A, \text{history}}\)
+\EndIf
+\State \(C'\gets\Call{TryExtension}{m,C,|C|+1,\text{slice}}\)
+\If{\(C'\) is verified at size \(|C|+1\) within budget}
+  \State Replace \(C\) with \(C'\), update pool, and record success
+\ElsIf{the attempt finishes without a valid extension}
+  \State Record the miss and retain any verified elite code
+\EndIf
+\State Log the method, elapsed time, and outcome
+\end{algorithmic}
+\end{algorithm}
+
+Algorithm~\ref{alg:schedule} shows the methods used in the current schedule comparison. Each arm keeps its own states and alternates between two lineages. Trial directories are unique so a method receives credit only for a certificate from its own attempt.
+
+\section{Experimental design}
+\label{sec:design}
+
+\subsection{Datasets and comparisons}
+
+\paragraph{Known feasible.}
+We use a fixed set of 125 triples, with 74 at \(d=8\) and 51 at \(d=10\). The input for each triple is a verified code of size \(L\). A larger reference code establishes feasibility of \(L+1\) and stays outside the search inputs. We use these historical starts for the single-extension benchmark, the pool tests, and the scheduling comparison. The same \(L\) also defines the gain in the scheduling comparison. Further extensions \(L+2,L+3,\ldots\) have to be found by the search.
+
+\paragraph{Frontier.}
+A separate pool test uses 24 triples selected from the 233 entries with linked codes at \(d=8\) or \(d=10\) in the 26 November 2026 Brouwer snapshot. Each instance starts from the larger certificate available in that snapshot or a frozen internal archive. The screen limits code size to 4,000 words and the weight-\(w\) space to at most \(2^{23}\) candidates, then samples by distance, weight, and starting size. The first extension may have no known certificate at these starting sizes. We use the frontier test to measure gains from stronger starts.
+
+\subsection{Single extensions}
+
+We run five seeds per input and method. GPU tabu and PT use 2,048 walks. Tabu can restart a stagnant walk after 20,000 moves. PT uses temperatures from \(0.3\) to \(3.0\). In the deterministic runs, D-core starts every 20,000 moves per walk with initial threshold \(0.9\) and a pool-search budget of 5,000 moves per walk. LNS starts from the same legal code and counts repair attempts.
+
+We use the same deterministic configuration for both checkpoints. Each GPU job stops at success or after reaching both checkpoints. The work checkpoint is 100,000 moves per walk for tabu and PT and 100,000 repair attempts for LNS. This controls the outer search effort within each engine. D-core can spend additional work on enumeration and clique search. The 300-second checkpoint includes setup, profiling, candidate generation, and search. Independent certificate verification is timed separately. For the CPU comparison, Echols runs seeded bit-swap tabu with eight workers and a 300-second budget~\cite{echols2026}.
+
+Following DABS's reporting of time to solution (TTS), we report successful-run times alongside the fraction of runs that succeed within budget~\cite{nakano2023}. All observed timeouts remain in the denominator. PAR-2 charges 600 seconds for a miss at 300 seconds and the observed TTS for a success. For D-core, we report the paired difference in success rate and a percentile interval from 20,000 bootstrap resamples of instances, keeping each instance's five seeds together. The six-system table additionally requires all seeds from all methods and matches the input hash, target size, and seed label.
+
+\subsection{Pool and schedule comparisons}
+
+\paragraph{Switching the pool on and off.}
+For each known-feasible start, both arms get 300 seconds to reach the same \(L+1\) target, with 15-second slices and two lineages. Each starts from the same legal code and uses a fixed rotation with PT+D-core and tabu+D-core. The comparison replaces an eligible completion slot in the enabled arm with PT+D-core in the disabled arm. PT+D-core is also the fallback if completion is unavailable. The arms take turns on one RTX 4090 and alternate order across instances. They stop on the first verified extension. In the separate frontier comparison, both arms can continue beyond the first extension. Its rotation also includes LNS, and each arm receives one GPU hour per repetition. We swap the two RTX 4090 assignments for the second repetition.
+
+\paragraph{Diversity of source methods.}
+Both source groups start from the same size-\((L-6)\) subset and target size \(L\). The mixed group runs one PT+D-core and one tabu+D-core attempt. The other group runs two PT+D-core attempts. Each source attempt receives 60 seconds. After source generation, we check whether each group has two distinct size-\(L\) codes. A valid pair then receives the same completion solver and 300-second budget for each group's intersected backbone. We report pair coverage over the entire dataset alongside the outcomes of completed pairs.
+
+\paragraph{Repeated extensions under two scheduling policies.}
+Thompson sampling and fixed rotation start from the same 125 historical codes and use the same two-lineage pool policy and candidate methods. Each arm receives 300 seconds per instance with 15-second slices. The two arms take turns on a single RTX 3090 and alternate order across instances. After verifying \(L+1\), each arm logs the first success and continues until its deadline. The primary metric is
+\[
+  G=\sum_i \bigl(M_i^{\mathrm{verified}}-L_i\bigr),
+\]
+where \(M_i^{\mathrm{verified}}\) is the largest size an arm certifies on instance \(i\), or \(L_i\) if it certifies no extension. We also report gain per allocated GPU hour, first-extension success and TTS, PAR-2, and the number of instances in which a failure led to a method switch. Following DABS's attribution analysis, we record method selections, time, verified wins, and which method first reached the final verified size~\cite{nakano2023}. Historical starting sizes remain the reference for \(G\).
+
+\section{Certified lower-bound improvements}
+\label{sec:bounds}
+
+Across the construction archive, 56 distinct \((n,d,w)\) triples have a verified code larger than the corresponding historical reference bound in the Brouwer tables~\cite{brouwer_table}. We count each triple once and retain the largest archived construction and the reference bound used for that construction. The count comprises 36 triples at \(d=8\), 17 at \(d=10\), and one each at \(d=6,12,14\).
+
+For example, our constructions raise the archived reference bounds from 9,875 to 10,002 for \(A(46,8,8)\), from 10,672 to 10,750 for \(A(47,8,8)\), and from 8,192 to 8,258 for \(A(45,8,8)\). Appendix~\ref{app:bounds} lists all 56 comparisons. The controlled experiments in Section~\ref{sec:results} measure extensions from prescribed starting codes under fixed budgets.
+
+\section{Controlled results}
+\label{sec:results}
+
+\subsection{D-core has different effects on PT and tabu}
+
+The GPU comparison covers all 125 instances and 625 trials per method. The 75-instance and 50-instance batches use the same protocol on RTX 4090 GPUs. We replace 41 allocation errors with reruns using the same instance, input code, target, seed, and method. The monitor flags 2,210 of 3,125 trials for interference, mostly from concurrent activity, and classifies 545 as unknown. Table~\ref{tab:phase1} gives the observed checkpoint results across all trials.
+
+\begin{table}[t]
+\caption{Verified extensions across all 125 GPU instances. Each method has 625 trials.}
+\label{tab:phase1}
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Method & Work checkpoint & 300 s & PAR-2 (s) \\
+\midrule
+Tabu        & 261 & 354 & 273.9 \\
+Tabu+D-core & 260 & 321 & 296.7 \\
+PT          & 159 & 258 & 360.4 \\
+PT+D-core   & 202 & 294 & 330.0 \\
+LNS         & 199 & 271 & 357.9 \\
+\bottomrule
 \end{tabular}
-\end{center}
+\end{table}
 
-These runs used different time windows and contain interference flags. They support further study, not general superiority, equal-hardware acceleration or statistical significance. No matched LNS result is present in these six runs, and the new archive has no completed formal comparison. Historical lower-bound certificates were obtained with multiple methods and are separate from evidence for consensus. Current world-record or acceptance status is not inferred from historical counts.
+At the work checkpoint, adding D-core to PT turns 45 misses into successes and two successes into misses in the paired comparison. The net change is \(+6.9\) percentage points with a 95\% interval of \([3.8,10.4]\). At 300 seconds, the net change is \(+5.8\) points with an interval of \([0.5,11.0]\). The fixed-work result is the primary evidence because the time checkpoint is subject to contention. For tabu, the corresponding changes are \(-0.2\) points at fixed work and \(-5.3\) points at 300 seconds, with intervals of \([-1.8,1.4]\) and \([-9.9,-0.8]\). Restricting the tabu comparison to the 603 pairs with two original runs gives a timed difference of \(-4.5\) points.
 
-\section{Next evaluation}
-Freeze the benchmark and analysis, perform the principal method and portfolio comparisons, and then test explanations with repair statistics and reseed/pool ablations. New SAT backends, explicit sharing frameworks and repeated mixed-method record pushing remain separate future work.
+Within 300 seconds, the solver attributes 101 of the 294 PT+D-core successes and 56 of the 321 tabu+D-core successes directly to the completion routine. These counts identify how the successful code was produced. The paired comparison estimates the effect of enabling the full pipeline, including candidate generation, clique search, and reseeding.
 
-\bibliographystyle{plain}
+\paragraph{Coverage across targets.}
+Counting a target as solved when any of its five seeds succeeds by 300 seconds, plain tabu and PT+D-core each solve 79 targets. Both solve 67 targets, each alone solves 12, and neither solves 34. Their combined coverage is 91 targets across separate runs. The distinct targets solved by the two methods motivate the shared-budget scheduling comparison.
+
+\subsection{Comparison with CPU Echols}
+
+The complete matched subset has 102 instances and 510 trials per system. Table~\ref{tab:echols} compares the six systems under the same 300-second limit. Its TTS column averages over successes. Figure~\ref{fig:success} includes all matched trials in the denominator. The comparison measures these systems under their respective hardware configurations.
+
+\begin{table}[t]
+\caption{Six-system comparison on 102 matched instances. TTS is the mean among successes within 300 seconds.}
+\label{tab:echols}
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+System & Solved & Rate & TTS (s) & PAR-2 (s) \\
+\midrule
+GPU tabu        & 283 & 55.5\% & 26.20 & 281.6 \\
+GPU tabu+D-core & 250 & 49.0\% &  8.95 & 310.3 \\
+GPU PT+D-core   & 236 & 46.3\% & 23.70 & 333.3 \\
+GPU PT          & 214 & 42.0\% & 20.03 & 356.6 \\
+GPU LNS         & 212 & 41.6\% & 31.18 & 363.5 \\
+CPU Echols      & 164 & 32.2\% & 65.35 & 428.1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/phase1-success.pdf}
+\caption{Cumulative verified success on the 510 matched trials per system. The denominator includes timeouts.}
+\Description{Six cumulative curves compare the GPU methods and eight-worker CPU Echols on a logarithmic time axis. GPU tabu has the highest overall success rate at 300 seconds.}
+\label{fig:success}
+\end{figure}
+
+GPU tabu succeeds in 145 paired trials where Echols times out. Echols succeeds in 26 paired trials missed by GPU tabu. At the target level, Echols alone solves three instances across the six methods. All six methods solve 17 common instances.
+
+\subsection{Cross-batch completion can extend a code}
+
+A historical run for \(A(55,8,7)\) intersected three size-5,274 codes from different batches. Their intersection contained 5,127 words. The GPU enumerated 562 compatible candidates and found the 148 additional words needed for a size-5,275 certificate in 1.03 seconds. Every input pool code was smaller than the target. This is a direct example of a verified extension from distinct batches.
+
+The completed frontier comparison found zero improvements in either arm. On its 24 instances and two one-hour repetitions, the enabled arm executed 67 cross-batch completions, all unsuccessful. The two arms therefore have equal measured gain of zero from those stronger starting codes.
+
+The known-feasible pool tests have partial results. In the source replay, 41 instances have been processed and 25 form matched pairs. Both groups solve six of those, the mixed group alone solves two, the single-method group alone solves one, and both groups miss 16. Insufficient distinct sources prevent 16 other instances from forming pairs. In the pool-toggle experiment, both arms solve two of the first five instances and neither arm solves the other three. The enabled arm runs six cross-batch completion attempts in this prefix. These are the logged prefixes at the snapshot and do not estimate a final pool effect.
+
+\subsection{Progress across repeated extensions}
+
+The current 125-instance schedule comparison has two completed pairs at the data snapshot. Neither arm extends either start within its budget. Table~\ref{tab:pending} records the coverage of the unfinished comparisons. Appendix~\ref{app:pilot} reports the earlier scheduling pilot separately and gives the method-level attribution measures used in the new run.
+
+\begin{table}[t]
+\caption{Coverage at the 30 November 2026, 16:33 UTC snapshot. Empty cells reserve the final paired comparison.}
+\label{tab:pending}
+\centering
+\begin{tabular}{lrr}
+\toprule
+Known-feasible experiment & Processed & Final effect \\
+\midrule
+Pool source replay & 41/125 & \\
+Pool toggle       & 5/125 & \\
+Schedule          & 2/125 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{GPU performance}
+
+We separate kernel throughput from the end-to-end probability of finding an extension. Table~\ref{tab:gpu} reports single-run fixed-work measurements on an RTX 4090 with 2,048 walks. Tabu's shared-memory near-list cap, bit-sliced scan, and tuned block size together raise throughput from 2.7 to 18.1 million steps per second at \(M=3731\). At that size, the block PT layout evaluates 78 million proposals per second versus 53 for the warp layout. At \(M=353\), the warp layout reaches 554 million proposals per second versus 394 for the block layout. A tabu step evaluates many possible swaps, whereas PT counts individual proposals.
+
+\begin{table}[t]
+\caption{Fixed-work measurements in millions of steps or proposals per second.}
+\label{tab:gpu}
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Engine & \(M\) & Earlier or alternate & Selected \\
+\midrule
+Tabu & 353  & 31.8 & 63.3 \\
+Tabu & 3731 &  2.7 & 18.1 \\
+PT   & 353  &  394 &  554 \\
+PT   & 3731 &   53 &   78 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Completion also has measurable overhead. In one enumeration workload with \(n=62,w=8\), testing the most recent rejecting word first reduces the scan from 1.38 to 1.16 seconds. In a small-pool diagnostic, a short exact check settles all 25 observed rounds in at most 0.6 milliseconds per round and bypasses the GPU heuristic, which previously reserved up to three seconds per round. These timings characterize particular workloads. The single-extension experiment includes these costs alongside search, which helps explain why kernel throughput and completeness of the completion pipeline matter separately. The stage measurements follow the approach of GPU clique work that analyzes the costs of individual kernels~\cite{almasri2023}.
+
+\section{Related work and limitations}
+
+Seeded tabu search has improved bounds for constant-weight codes~\cite{rosin2026,echols2026}. Our evaluation uses Echols as an external baseline. CHILS identifies common structure among search trajectories in a maximum-weight independent set problem~\cite{grossmann2025}. Our construction adds an explicit GPU enumeration over weight-\(w\) words and a target clique of size \(M-|B|\). LNS uses a related repair strategy at the level of one complete code~\cite{shaw1998,pisinger2010}. DABS motivates tracking which search operations are selected and which reach the best solution~\cite{nakano2023}. Our scheduler uses whole extension attempts and verifies each resulting code.
+
+Phase 1 uses known-feasible historical starts, some of which the project had searched before. The fixed-work comparison controls the number of outer search moves. Shared hardware can change the wall-clock cost of the completion pipeline. Isolating the effect of consensus requires comparing backbones from one trajectory and from multiple trajectories with the same completion solver and budget. The kernel timings are single-run measurements on representative cases. The cumulative certificates establish improved bounds against historical references. They come from a search campaign with multiple methods and revisions.
+
+\section{Conclusion}
+
+Across 125 known-feasible targets, D-core completion improves PT at both checkpoints. The tabu comparison shows a similar success rate at fixed work and a lower rate at 300 seconds when completion is enabled. Plain tabu and PT+D-core also solve different targets. Over the project, the search produces independently verified lower-bound improvements for 56 distinct parameter triples.
+
 \bibliography{references}
+
+\clearpage
+\appendix
+\section{Certificate list}
+\label{app:bounds}
+
+Table~\ref{tab:all-bounds} gives one construction per triple. Prior is the lower bound in the archived public table used to evaluate the retained construction. Size is the number of words in that construction and the lower bound it certifies. Each file is named \texttt{aN.D.W.M} for parameters \(N,D,W\) and size \(M\). The verifier checks the number and uniqueness of the words, their lengths and weights, and all pairwise distances.
+
+\begin{table}[H]
+\caption{Cumulative lower-bound improvements over the corresponding archived reference bounds.}
+\label{tab:all-bounds}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}rrrrr@{\quad}rrrrr@{}}
+\toprule
+\(n\) & \(d\) & \(w\) & Prior & Size &
+\(n\) & \(d\) & \(w\) & Prior & Size \\
+\midrule
+36 & 6 & 5 & 628 & 631 & 52 & 8 & 6 & 828 & 829 \\
+27 & 8 & 8 & 775 & 776 & 52 & 8 & 7 & 3825 & 3828 \\
+29 & 8 & 7 & 351 & 352 & 53 & 8 & 7 & 4254 & 4256 \\
+29 & 8 & 8 & 1068 & 1069 & 55 & 8 & 7 & 5273 & 5279 \\
+30 & 8 & 7 & 404 & 405 & 56 & 8 & 7 & 5913 & 5915 \\
+30 & 8 & 8 & 1168 & 1169 & 58 & 8 & 6 & 1231 & 1232 \\
+31 & 8 & 7 & 475 & 476 & 58 & 8 & 7 & 6238 & 6246 \\
+31 & 8 & 8 & 1352 & 1353 & 59 & 8 & 7 & 6503 & 6512 \\
+33 & 8 & 7 & 557 & 558 & 63 & 8 & 6 & 1598 & 1599 \\
+34 & 8 & 7 & 603 & 604 & 49 & 10 & 8 & 1036 & 1038 \\
+38 & 8 & 6 & 303 & 305 & 50 & 10 & 8 & 1192 & 1193 \\
+40 & 8 & 6 & 337 & 338 & 51 & 10 & 8 & 1376 & 1386 \\
+40 & 8 & 7 & 1230 & 1231 & 52 & 10 & 8 & 1579 & 1590 \\
+41 & 8 & 7 & 1294 & 1295 & 54 & 10 & 8 & 2102 & 2108 \\
+42 & 8 & 8 & 5350 & 5391 & 55 & 10 & 8 & 2424 & 2432 \\
+43 & 8 & 8 & 6421 & 6447 & 56 & 10 & 8 & 2794 & 2797 \\
+44 & 8 & 8 & 7738 & 7752 & 57 & 10 & 8 & 2864 & 2872 \\
+45 & 8 & 6 & 492 & 493 & 58 & 10 & 8 & 2927 & 2936 \\
+45 & 8 & 8 & 8192 & 8258 & 59 & 10 & 8 & 3011 & 3013 \\
+46 & 8 & 6 & 526 & 527 & 60 & 10 & 7 & 638 & 639 \\
+46 & 8 & 8 & 9875 & 10002 & 60 & 10 & 8 & 3088 & 3098 \\
+47 & 8 & 7 & 2517 & 2518 & 61 & 10 & 8 & 3313 & 3316 \\
+47 & 8 & 8 & 10672 & 10750 & 62 & 10 & 8 & 3741 & 3743 \\
+48 & 8 & 6 & 671 & 672 & 63 & 10 & 7 & 836 & 837 \\
+48 & 8 & 8 & 12647 & 12662 & 63 & 10 & 8 & 4230 & 4232 \\
+49 & 8 & 6 & 740 & 741 & 64 & 10 & 8 & 4798 & 4800 \\
+50 & 8 & 6 & 768 & 769 & 29 & 12 & 12 & 120 & 121 \\
+51 & 8 & 6 & 791 & 793 & 40 & 14 & 14 & 492 & 494 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Earlier scheduling pilot}
+\label{app:pilot}
+
+An earlier pilot used 40 frontier instances and allowed PT+D-core, tabu+D-core, and LNS. Each policy received 1.5 GPU hours in each repetition, and the GPU assignments were swapped. Thompson sampling obtained gains of 31 and 31, while rotation obtained 21 and 28. The two policies improved 7 and 8 instances in the first repetition and 9 and 8 in the second. Other GPU processes were visible at the start of 25 of 114 Thompson attempts and 58 of 104 rotation attempts in the first repetition. In the second repetition the counts were 0 of 117 and 19 of 110. The pilot had a different method set, starting pool protocol, and contention pattern from the current 125-instance experiment.
+
+\begin{table}[H]
+\caption{Pilot attribution pooled over both repetitions. First credits the method that first reached an improved instance's final size in each repetition.}
+\centering
+\begin{tabular}{llrrrr}
+\toprule
+Policy & Method & Picks & Min & Wins & First \\
+\midrule
+Thompson & PT+D-core   & 31.2\% & 59.3 & 19 & 11 \\
+         & Tabu+D-core & 39.8\% & 59.7 & 34 & 4 \\
+         & LNS         & 29.0\% & 60.3 &  9 & 1 \\
+\midrule
+Rotation & PT+D-core   & 60.3\% & 97.8 & 44 & 14 \\
+         & Tabu+D-core &  9.3\% & 18.3 &  2 & 1 \\
+         & LNS         & 30.4\% & 63.2 &  3 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \end{document}
