@@ -27,7 +27,11 @@
 //            walk snapshots, e.g. as a new starting code for -lns
 //   no walks: [-complete (with -init backbone: pool enumeration + clique/MIS completion to M)] [-scan]
 //   [-exchange] [-lns K]
-//   fixed work: [-deterministic] [-dcore-iters N] [-pool-iters N] [-mis-iters N]
+//   fixed work: [-deterministic] [-dcore-iters N] [-pool-iters N] [-mis-iters N] [-dcore-overlap]
+//            -dcore-overlap: the host clique/MWIS of a round runs beside the walks and its result is
+//            applied at the next D-core trigger (waiting there if needed), so runs stay repeatable
+//   [-clique-budget N] node budget of D-core's host clique search (default 1e7); also prints the
+//            nodes each round used
 //   dual checkpoints: -deterministic -checkpoint-iters N -checkpoint-seconds S
 // RESULT includes walk_cost, completion_deficit or code_size, depending on the search mode.
 // best and bestEver are retained for legacy consumers.
@@ -1520,6 +1524,7 @@ struct CoreResult {  // one difference-core round, solved on a host thread
     double misBuild = 0;
     double t = 0, theta = 0;
     int ne = 0, c0 = 0, c1 = 0;
+    long long nodes = -1;  // ColorClique nodes used, printed with -clique-budget
 };
 
 enum class PoolScan { complete, spaceLimit, poolLimit, timeLimit };
@@ -1619,7 +1624,8 @@ struct SearchOptions {
     bool check = false, slice = true, dquick = true;
     double dperiod = 0, dtheta = 0.9, dgpu = 3, mwis = 0;
     int mwisCap = 60000;
-    bool pt = false, noreseed = false, adaptiveCore = false;
+    long long cliqueBudget = 0;  // 0: the default 1e7 nodes, without printing nodes per round
+    bool pt = false, noreseed = false, adaptiveCore = false, dcoreOverlap = false;
     float ptMin = 0.1f, ptMax = 1.5f;
     const char* out = "code.txt";
     const char* init = nullptr;
@@ -1758,6 +1764,10 @@ static bool parseSearchOptions(int argc, char** argv, SearchOptions& options) {
             options.check = true;
         else if (!strcmp(argv[a], "-noreseed"))
             options.noreseed = true;
+        else if (!strcmp(argv[a], "-dcore-overlap"))
+            options.dcoreOverlap = true;
+        else if (!strcmp(argv[a], "-clique-budget"))
+            options.cliqueBudget = parseWorkCount(argv[++a]);
         else if (!strcmp(argv[a], "-dcore-adaptive"))
             options.adaptiveCore = true;
         else if (!strcmp(argv[a], "-pt")) {
@@ -1796,6 +1806,14 @@ static bool parseSearchOptions(int argc, char** argv, SearchOptions& options) {
     if (options.pt) options.tabu = false;  // -pt -dcore: PT walks with the difference core on top
     if (options.work.deterministic && (timeOption || options.dperiod != 0)) {
         fprintf(stderr, "-deterministic uses -iters and -dcore-iters instead of -time and -dcore\n");
+        return false;
+    }
+    if (options.cliqueBudget < 0) {
+        fprintf(stderr, "-clique-budget needs a positive node count\n");
+        return false;
+    }
+    if (options.dcoreOverlap && !options.work.deterministic) {
+        fprintf(stderr, "-dcore-overlap needs -deterministic (timed D-core rounds already overlap)\n");
         return false;
     }
     if (checkpointOption) {
@@ -2457,6 +2475,7 @@ static int runWalkSearch(const SearchOptions& options, const SearchTimer& secs) 
                 got >= need ? "  -> CODE COMPLETED"
                 : dead      ? "  -> backbone dead"
                             : "");
+            if (options.cliqueBudget > 0 && R.nodes >= 0) printf("  dcore clique nodes %lld\n", R.nodes);
             if (R.mis)
                 printf("  dcore mwis: graph build %.2fs, %lld ILS iterations\n", R.misBuild, R.misIters);
             fflush(stdout);
@@ -2529,12 +2548,20 @@ static int runWalkSearch(const SearchOptions& options, const SearchTimer& secs) 
                 fflush(stdout);
             }
             if ((options.tabu || options.pt) && useCore && f < 0) {
-                if (coreJob.valid() && coreJob.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+                if (!work.deterministic && coreJob.valid() &&
+                    coreJob.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
                     applyCoreResult(coreJob.get(), !gStop);
                 // In time mode, leave room for the next uninterruptible pool enumeration.
                 bool coreDue = work.deterministic
                                    ? work.coreDue(t)
                                    : secs() - lastCore > options.dperiod && secs() + lastEnum < options.limit;
+                if (work.deterministic && coreDue && coreJob.valid()) {
+                    // -dcore-overlap: the previous round's result is due now, at a fixed step.
+                    double tw = secs();
+                    CoreResult due = coreJob.get();
+                    printf("  dcore wait %.3fs\n", secs() - tw);
+                    applyCoreResult(due, !gStop);
+                }
                 if (!coreJob.valid() && coreCode.empty() && !gStop && coreDue) {
                     ++dcoreRounds;
                     lastCore = secs();
@@ -2594,7 +2621,8 @@ static int runWalkSearch(const SearchOptions& options, const SearchTimer& secs) 
                                quick ? "settled, GPU pool search skipped" : "budget hit");
                     }
                     // Iteration-based rounds run to completion before the next walk batch.
-                    auto launch = work.deterministic ? std::launch::deferred : std::launch::async;
+                    auto launch = work.deterministic && !options.dcoreOverlap ? std::launch::deferred
+                                                                              : std::launch::async;
                     uint64_t roundSeed =
                         options.seed +
                         static_cast<uint64_t>(work.deterministic ? t : static_cast<long long>(secs() * 1000));
@@ -2622,10 +2650,12 @@ static int runWalkSearch(const SearchOptions& options, const SearchTimer& secs) 
                                 secs(), options.dgpu, gbest, needN, R.pool.size());
                         fflush(stdout);
                         int d = p.d;
-                        coreJob = std::async(launch, [R, d, coreDeadline]() mutable {
-                            ColorClique cq(R.pool, d, 10000000, coreDeadline);
+                        long long budget = options.cliqueBudget > 0 ? options.cliqueBudget : 10000000;
+                        coreJob = std::async(launch, [R, d, coreDeadline, budget]() mutable {
+                            ColorClique cq(R.pool, d, budget, coreDeadline);
                             R.clique = cq.best;
                             R.exact = cq.budget >= 0 && !cq.expired();
+                            R.nodes = budget - std::max(0ll, cq.budget);
                             R.finishedAt = SearchClock::now();
                             return R;
                         });
@@ -2657,7 +2687,8 @@ static int runWalkSearch(const SearchOptions& options, const SearchTimer& secs) 
                                 options.noreseed ? "no reseed" : "reseeding");
                         if (!R.B.empty() && !options.noreseed) reseed(R.B);
                     }
-                    if (work.deterministic && coreJob.valid()) applyCoreResult(coreJob.get(), !gStop);
+                    if (work.deterministic && !options.dcoreOverlap && coreJob.valid())
+                        applyCoreResult(coreJob.get(), !gStop);
                 }
             }
         }
@@ -2665,8 +2696,12 @@ static int runWalkSearch(const SearchOptions& options, const SearchTimer& secs) 
         const auto stoppedAt = SearchClock::now();
         const auto coreCutoff = std::min(stoppedAt, coreDeadline);
         gStop = true;
-        if (auto last = collectCoreAtCutoff(coreJob, coreCutoff); last && f < 0 && coreCode.empty())
+        if (work.deterministic && options.dcoreOverlap) {
+            // A pending round would only apply at the next trigger, which never comes.
+            if (coreJob.valid()) coreJob.get();
+        } else if (auto last = collectCoreAtCutoff(coreJob, coreCutoff); last && f < 0 && coreCode.empty()) {
             applyCoreResult(*last, false);
+        }
         double el = std::chrono::duration<double>(stoppedAt - secs.start).count();
         CK(cudaMemcpy(hc.data(), cost, sizeof(int) * walks, cudaMemcpyDeviceToHost));
         int best = hc[0];
