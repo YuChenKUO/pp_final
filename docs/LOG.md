@@ -17,3 +17,6 @@
 - B2 實驗：`~/cw-b2/run_b2.sh`，(10,8) 19 題分兩半 × PT/tabu，與完整 D-core 同卡配對，5 seeds、300 秒。
 - Slot J 補跑：`~/cw-ablation/run_abl_J2.sh` 在 Joule，原 binary `cwsa-718589f`。
 - 需要乾淨獨占機器的量測（kernel 重複量測、roofline、CPU/GPU throughput）先不做。
+- 02:05 B2 開跑：PT a 在 Leibniz GPU3、PT b 在 Espresso、tabu a 在 Dijkstra（共用）、tabu b 在 Turing GPU0（共用）。Murphy GPU 2 已被別人占用。
+- 約 02:00 Lebron 連不上（No route to host），slot Lb 的 m3pt_e5 中斷、m3pt_e7 未跑（`old233_50_10_8`、`old233_58_10_8`），待補跑。
+- Phase 1 原始資料（約 253 MB、15,273 檔）已封存到 `~/cw-archive/phase1-old/` 並逐檔 md5 驗證；`docs/` 的封存副本與 commit 06be282 一致。

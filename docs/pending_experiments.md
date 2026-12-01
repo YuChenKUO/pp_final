@@ -66,8 +66,12 @@ that version. 🔄 = already running (status as of 2026-12-02 ~02:00); still unc
   fixed. Benchmark methods `dcore_b1m_single_matched` and `pt_dcore_b1m_single_matched`. Runs: `~/cw-b2/run_b2.sh`,
   paired with full D-core on the same GPU, 19 (10,8) targets split in two halves per engine, 5 seeds, 300 s, binary
   `bin/cwsa-33cb59b`. Outputs `~/cw-b2/benchmarks/echols/results/b2-<engine>-<half>-<slot>`.
+  Started 02:05: PT half a on Leibniz GPU3 (3080), PT half b on Espresso (4060 Ti), tabu half a on Dijkstra
+  (5090, shared), tabu half b on Turing GPU0 (3090, shared). About 4 h each.
 - **2026-12-02, slot J catch-up.** Joule reboot lost part of the (10,8) ablation. `~/cw-ablation/run_abl_J2.sh`
   reruns `old233_62_10_8` for m6tabu_ro (into `abl-m6tabu_ro-J2`) and the full m6tabu_si, m3pt_e5 and m3pt_e7
   groups for slot J, with the original binary `cwsa-718589f`. Started on Joule.
+- **2026-12-02 ~02:00, Lebron unreachable** (no route to host). Slot Lb's m3pt_e5 group was cut short and
+  m3pt_e7 never started (cases `old233_50_10_8`, `old233_58_10_8`); rerun them once a GPU is free.
 - **Deferred (⏸).** Measurements that need a clean, dedicated machine (kernel repeats C7, roofline C8, CPU/GPU
   throughput in C5) are not run for now.
