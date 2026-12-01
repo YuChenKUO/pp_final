@@ -19,7 +19,7 @@
 \title{Hybrid GPU--CPU Search for Extending Binary Constant-Weight Codes}
 
 \begin{abstract}
-Extending a binary constant-weight code by one word requires a larger set of mutually distant words. We run 2,048 tabu-search or parallel-tempering (PT) walks on a GPU and add D-core, which fixes the words shared by the best walks as a backbone, enumerates the candidate words compatible with that backbone on the GPU, and tries to complete the code with an exact clique search on the CPU that runs alongside the walks. \pending{Main result on the 125-target benchmark: engines with and without D-core, and the external CPU baseline. Numbers from the new asynchronous runs only.} \pending{Ablation summary.} Separately, during development our solver improved the public lower bounds for 56 parameter triples with independently verifiable certificates.
+Extending a binary constant-weight code by one word requires a larger set of mutually distant words. We run 2,048 tabu-search or parallel-tempering (PT) walks on a GPU and add D-core, which fixes the words shared by the best walks as a backbone, enumerates the candidate words compatible with that backbone on the GPU, and tries to complete the code with an exact clique search on the CPU that runs alongside the walks. \pending{Main result on the 117 rule-selected targets (107 with independent feasibility evidence): engines with and without D-core, and the external CPU baseline. Numbers from the new asynchronous runs only.} \pending{Ablation summary.} Separately, during development our solver improved the public lower bounds for 56 parameter triples with independently verifiable certificates.
 \end{abstract}
 
 \maketitle

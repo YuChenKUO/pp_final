@@ -77,6 +77,7 @@ METHODS = {
     ),
     # Reviewer ablations on the b1m setting: _reseed_only keeps the backbone reseeding but skips
     # pool enumeration and completion; _single builds the backbone from the lowest-cost walk only;
+    # _single_matched also trims it to the consensus backbone's size each round (critique M7);
     # _b1e5 lowers the host clique budget once more (budget sweep 1e5 / 1e6 / 1e7 = pt_dcore).
     **{
         f"{prefix}dcore_{suffix}": dict(
@@ -88,6 +89,7 @@ METHODS = {
         for suffix, budget, extra in (
             ("b1m_reseed_only", "1000000", ["-dcore-reseed-only"]),
             ("b1m_single", "1000000", ["-dcore-single"]),
+            ("b1m_single_matched", "1000000", ["-dcore-single-matched"]),
             ("b1e5", "100000", []),
         )
     },
