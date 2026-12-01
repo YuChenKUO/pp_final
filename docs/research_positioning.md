@@ -1,67 +1,100 @@
-# Research Positioning and Contributions for Binary Constant-Weight Code Search
+# Research Positioning: Hybrid GPU–CPU Search for Binary Constant-Weight Codes
 
-## Research Positioning
+This outline follows the structure of TurboSAT, a hybrid solver in which GPUs explore and CPUs refine: introduction with labeled contributions, related work in two groups, problem formulation, hybrid solving split into its GPU and CPU parts, and experiments with a per-instance GPU/CPU time split. [TurboSAT (arXiv 2511.07737, CC BY 4.0)](related/turbosat-2511.07737.pdf) · [Paper draft](paper.tex)
 
-Given a valid **binary constant-weight code** containing $L$ codewords, we aim to find a new code with at least $L+1$ codewords within a fixed time budget. Each codeword has length $n$ and Hamming weight $w$, and every pair of codewords has Hamming distance at least $d$.
+## I. Introduction
 
-A search produces many near-solutions. We use recurring codewords to build a compatible **backbone**, then solve a smaller problem that asks which codewords can complete it. A successful extension gives a verifiable certificate for a larger lower bound. Repeated extensions can push the bound further. [Single-extension method in the paper draft](paper.tex)
+The maximum size $A(n,d,w)$ of a binary constant-weight code is unknown for many triples. A legal code is a constructive lower bound that anyone can verify. Given a legal code of $L$ words, we seek a legal code of $L+1$ words within a fixed budget, and repeated extensions push the bound further. Strong recent results come from seeded tabu search on CPUs. [Echols baseline](../benchmarks/echols/README.md)
 
-## Main Contributions
+A GPU can run thousands of local-search walks from the same start. The walks rarely reach a legal code, but their near-solutions share many words. Completing the remaining words is a clique problem over the words compatible with that shared backbone, and exact clique search suits the CPU. The GPU explores and the CPU completes, which is the same division of labor as TurboSAT's GPU gradient search with CPU CDCL refinement. The design question is how to keep the two sides from waiting on each other.
 
-1. **GPU consensus completion for constant-weight codes.** We adapt the CHILS difference-core idea to constant-weight code extension. We extract mutually compatible, recurring words from elite tabu or parallel tempering (PT) trajectories. The GPU enumerates words compatible with this backbone, and a GPU heuristic or budget-limited host clique search tries to select enough mutually compatible words to reach the target. Phase 1 measures the whole D-core pipeline, including completion and reseeding, against each search engine alone and against single-code large neighborhood search (LNS). A single-trajectory versus multi-trajectory replay is needed to isolate the contribution of consensus. [CHILS paper](https://doi.org/10.4230/LIPIcs.SEA.2025.22) · [CUDA implementation](../src/cwsa.cu)
-2. **Verified constructions that raise lower bounds.** The construction archive contains verified improvements over historical public bounds for **56 distinct triples**. For example, a code of size 10,002 raises the archived reference bound of 9,875 for $A(46,8,8)$. These constructions are cumulative search results. [Historical bounds and verified sizes](results/lower-bounds.csv) · [10,002-word certificate](../results/found/a46.8.8.10002)
+**Contributions.**
 
-### System Extensions Under Evaluation
+- **Consensus formulation.** Words that recur across elite walks form a compatible backbone $B$. Extension reduces to finding $M-|B|$ mutually compatible words among the GPU-enumerated pool, that is, a clique of fixed size. This adapts the CHILS difference core to code extension. [CHILS](https://doi.org/10.4230/LIPIcs.SEA.2025.22)
+- **Massively parallel exploration.** GPU tabu and parallel tempering (PT) run 2,048 walks with incremental conflict costs. Kernel work raises tabu throughput from 2.7 to 18.1 million steps/s at $M=3731$ on an RTX 4090. [CUDA implementation](../src/cwsa.cu)
+- **Non-blocking completion.** The CPU clique search has a node budget sized to the completions it actually produces, runs beside the walks, and applies its result at a fixed later step, so runs remain reproducible. The Phase 1 logs motivate both choices (Section V).
+- **Implementation and results.** Verified constructions improve historical lower bounds for **56 distinct triples**, for example $A(46,8,8) \ge 10{,}002$ against an archived 9,875. On 125 known-feasible targets with five seeds, the synchronous version of the pipeline raises PT success at a fixed walk budget from 159 to 202 of 625 trials. [Bounds](results/lower-bounds.csv) · [Phase 1 trials](results/phase1-trials.csv)
 
-- **Cross-batch completion.** Each batch retains its own pool of complete codes. Distinct near-size codes from different batches provide a backbone for the same completion solver. A batch can use several methods, so we record which method produced each source code. The candidate pool for an individual completion consists of compatible codewords. DABS's Xrossover constructs a new search starting point from solutions in two pools. Our cross-batch operation uses shared codewords as constraints and seeks a verified extension directly. [DABS island model](https://arxiv.org/html/2207.03069#S4.SS2) · [Phase 2 implementation and protocol](../benchmarks/phase2/README.md)
-- **Adaptive scheduling.** The scheduler retains a successful method for the next target when it remains available. After failure, it uses Thompson sampling with outcomes from the instance and its $(d,w)$ class to choose among PT+D-core, tabu+D-core, LNS, and eligible cross-batch completion. Phase 3 measures how this policy allocates attempt time and how far it pushes the same starting bounds under an equal GPU budget. [Phase 3 implementation and protocol](../benchmarks/phase3/README.md)
+## II. Related Work
 
-## Initial Benchmark Plan
+### A. Search for constant-weight codes
 
-Before the main experiments, freeze the instance manifest, prior-exposure labels, parameters, and exclusion rules. Use a small pilot to check certificate verification, D-core triggering, and GPU memory capacity. Record the instance, seed, method, time budget, elapsed time, hardware, commit, and outcome for each trial. Keep timeouts in the success-rate denominator and report execution errors and invalid certificates separately. [Benchmark harness](../benchmarks/echols/README.md)
+Bounds tables collect constructions and upper bounds for $A(n,d,w)$. Seeded tabu search has improved many entries, and Echols is our external CPU baseline. Upper bounds come from Johnson, linear programming, and semidefinite programming bounds; this project addresses constructions only.
 
-### Datasets and Starting Codes
+### B. Hybrid and GPU combinatorial search
 
-| Dataset | Instances and starting codes | Use |
-| --- | --- | --- |
-| **Known-feasible extension** | Start from an archived smaller valid code and target $L+1$. Each instance has a larger verified certificate that establishes feasibility. The [Phase 1 candidate manifest](../data/datasets/old_codes/phase1_candidates.json) contains **125 instances** (74 with $d=8$ and 51 with $d=10$), including the original 117 instances and eight shown feasible by `16e6d26`. | Phase 1 method comparison, Phase 2 pool comparisons, and Phase 3 repeated extensions under a fixed budget. |
-| **Frontier search** | The candidate set comprises **233 $(n,d,w)$ triples** with linked codes in the frozen Brouwer table snapshot (123 with $d=8$ and 110 with $d=10$). For each instance, start from the larger verified code available in the archived snapshot and the specified repository certificate revision. The first target is $L+1$, which may have no known solution. | The separate Phase 2 frontier test of cross-batch completion. |
+CHILS finds structure shared by concurrent local-search trajectories for maximum-weight independent set. Large neighborhood search repairs one complete solution. DABS runs diverse GPU search with solution pools. TurboSAT hands GPU-found partial assignments to CPU CDCL solvers. GPU clique work breaks runtime down by kernel stage. Our completion differs by enumerating weight-$w$ words on the GPU and deciding a clique of a prescribed size on the CPU. [DABS](https://arxiv.org/html/2207.03069) · [GPU maximal clique enumeration](https://arxiv.org/html/2212.01473) · [Related measurements](related_measurements.md)
 
-Run the **known-feasible** benchmark first to compare methods on instances with a confirmed solution. Run the **frontier** benchmark to assess how much the methods can raise lower bounds. Report the datasets separately. Use the larger known-feasible certificates solely to establish feasibility. In the frontier benchmark, all variants start with identical frozen seed codes and initial pool contents, then accumulate new solutions independently.
+## III. Problem Formulation
 
-The frontier candidate set contains all 233 triples. Before freezing the list, identify instances that already meet a citable upper bound and determine the code sizes supported by all comparison methods. If the initial GPU budget only covers a subset, sample by $d$, $w$, and starting code size, and publish the counts per stratum, reasons for exclusions, and complete candidate list. Record whether our team has previously searched each instance in either dataset. [Archived code dataset](../data/datasets/old_codes/README.md) · [Table snapshot](../data/datasets/current_codes/README.md) · [Local certificates](../results/found/)
+### A. Codes and extension
 
-<a name="phase-1--單次延伸與方法各自的強項"></a>
+A word is a length-$n$ binary string of weight $w$. A code of $M$ words is legal when every pair is at Hamming distance at least $d$. The walks keep $M$ words and minimize the number of conflicting pairs; cost 0 is a legal code.
 
-### Phase 1 — Individual Extensions and Method Strengths
+### B. Completion as a fixed-size clique
 
-- **Comparison.** Use the same starting code, $L+1$ target, and five seeds to compare GPU tabu with tabu+D-core and PT with PT+D-core. Also run LNS and the external Echols baseline. GPU methods run in deterministic mode until they find a solution or reach both checkpoints of 100,000 steps and 300 seconds. Compute success rates at each checkpoint. For LNS, count repair attempts as steps. Give Echols a 300-second budget and record its CPU worker count. [Phase 1 assignments and parameters](phase1_work_split.md)
-- **Measurements.** Report per-instance success rates, paired percentage-point differences, and cumulative success curves. Each curve shows the fraction of all valid trials that produced a verified certificate by time $t$. Record time to solution (TTS) for each successful trial and count unsolved valid trials at twice the time limit in PAR-2. Use the instance as the unit of analysis for interval estimates across instances.
-- **Method strengths.** Compare PT+D-core, tabu+D-core, and LNS. Count an instance as solved by a method if at least one seed succeeds. Report how many instances each method solves exclusively and how much the solved sets overlap. Define groups by $d$, $w$, and starting code size before measuring, then report instance counts and success rates for each group. Record the first success source, such as local search, the GPU pool heuristic, or CPU clique search. [DABS performance and attribution](https://arxiv.org/html/2207.03069#S6)
+Given a backbone $B$ of pairwise compatible words, the pool is every weight-$w$ word compatible with all of $B$. Two pool words are adjacent when they are compatible. A legal code of $M$ words exists that contains $B$ if and only if the pool has a clique of $M-|B|$ vertices. The certificate is the union and is verified independently.
 
-### Phase 2 — Reuse Across Methods Through Solution Pools
+## IV. Hybrid GPU–CPU Search
 
-- **Overall effect.** Hold the scheduler policy, starting codes, and GPU time budget fixed. Compare paired runs with cross-batch completion enabled and disabled. Choose the fallback method for the disabled variant in advance. Both variants use the same starting data and existing seed hand-off settings. Report the number of improved instances, total lower-bound gain, and gain per GPU-hour.
-- **Known-feasible pool toggle.** Evaluate the same toggle on the 125 known-feasible targets, with PT+D-core and tabu+D-core available in both arms. Give each arm 300 seconds for the same $L+1$ target, alternate arm order on one GPU, and stop after the first verified extension. Report paired success, time to certificate, and the number of scheduled slots that actually used cross-batch completion. The larger reference certificate establishes feasibility and stays outside the search inputs. [Known-feasible protocol](../benchmarks/phase2/README.md#known-feasible-pool-comparison)
-- **Cross-method comparison.** On the same instance and $L+1$ target, use equal source-generation budgets to compare codes from several methods with codes from a single method. Match the pairs by code size and the number of distinct source codes, and use the same backbone selection, completion solver, and completion budget. This comparison tests whether **method diversity** contributes to the gain. If historical codes are used in paired replay, verify that all source codes in both groups existed before the search for that target and had yet to reach the target size.
-- **Measurements.** Record source methods, source code sizes, GPU time spent generating the sources, the number of distinct source codes, backbone size, candidate pool size, completion success rate, and completion time. Report which method produced each source code and which method found the new solution. If a method has too few source codes, report how many pairs could not be formed and why. [DABS solution pools and Xrossover](https://arxiv.org/html/2207.03069#S4)
+### A. Exploration on the GPU
 
-The historical search logs include a verified cross-batch extension from 5,274 to 5,275 words for $A(55,8,7)$ using three distinct size-5,274 sources. In the completed 24-instance frontier comparison, both arms improved zero instances over two one-GPU-hour repetitions per arm. Cross-batch completion ran 67 times in the enabled arm and produced zero verified extensions. The frontier gains use the larger frozen starting certificates and quantify improvement during that experiment. [Historical completion log](../logs/lineage3/attempts/1128-094827_55.8.7_5275_xline-xline.txt) · [Phase 2 protocol](../benchmarks/phase2/README.md)
+Tabu and PT walks run as CUDA kernels with incremental conflict counts. Every 20,000 steps the host copies each walk's best snapshot, selects the elite walks, and keeps words present in at least a fraction $\theta$ of them as the backbone.
 
-### Phase 3 — Effect of Adaptive Switching on Overall Results
+### B. Candidate enumeration on the GPU
 
-- **Comparison.** Compare Thompson sampling with fixed rotation on the same 125 known-feasible starts. Both arms use two independent lineages and the same methods and pool rules. They start with the historical code, learn from their own outcomes, and take turns on one GPU. Give each arm 300 seconds per instance and alternate the order across instances. Record the first verified $L+1$ extension and continue to later targets until the deadline. [Phase 3 protocol](../benchmarks/phase3/README.md#known-feasible-comparison)
-- **Measurements.** Use total gain from the historical starting sizes as the primary outcome. Report gain per GPU-hour and the distributions of per-instance gains, with zero gain when an instance does not improve. Also report success at the first $L+1$ target, time to its certificate, PAR-2, and how many instances actually triggered a method switch after failure. For each method, record selection counts, actual time spent, verified wins, and which method first reached each final size. Report the gains against dated public lower bounds separately, with the reference source and certificate. [DABS Tables V and VI](https://arxiv.org/html/2207.03069#S6.SS4) · [Certificate archive](../results/found/)
+The GPU scans all weight-$w$ words and keeps those compatible with the backbone. A short exact check and a GPU pool heuristic handle small pools before the CPU step.
 
-### Additional Measurements for Interpreting the Main Results
+### C. Completion on the CPU
 
-- To attribute D-core gains to **cross-trajectory consensus**, replay single-trajectory and multi-trajectory backbones with the same completion solver and budget. Record the target deficit and completion outcome. Report proven infeasibility, budget exhaustion, and pool limits separately. Isolate the effects of reseeding and the GPU heuristic as needed.
-- DABS uses the objective gap to quantify the distance from a reference value. We use **lower-bound gain** to quantify improvement from a fixed starting point. Report the lower-to-upper-bound gap separately when a citable upper bound is available. The LABS study also illustrates how to report verifiable best-known results separately. [Evaluation metrics in related work](related_measurements.md)
+The CPU runs a bitset maximum-clique search with greedy-coloring bounds (Tomita–Seki MCQ) under a node budget. A clique of $M-|B|$ vertices completes the code. A search that finishes within budget without one proves the backbone dead, and the backbone threshold rises. Otherwise the walks restart from the backbone.
 
-### GPU Performance Measurements
+The search runs on a host thread while the walks continue. Its result is applied at the next trigger, waiting only if it is not ready, so a seed always yields the same run. Flags: `-clique-budget N` and `-dcore-overlap`.
 
-Follow Almasri et al. (PACT 2023) in breaking down runtime by stage and using profiling to explain the stages that dominate. Use repeated runs on representative instances spanning small and large starting codes and candidate pools. [PACT evaluation, Sections IV-C–IV-E](https://arxiv.org/html/2212.01473#S4)
+A target-size variant that prunes branches unable to reach $M-|B|$ was tested and dropped. It agreed with the maximum-clique search on 15,000 random decisions, but the hard rounds still exhausted the budget and ran 10–12% slower.
 
-- **Stage times and memory.** Record end-to-end search wall time and break down initialization, GPU walk kernels, and D-core rounds. Within D-core, time backbone selection, GPU candidate enumeration, data transfers, the GPU pool heuristic, and CPU clique search. Record candidate pool sizes and peak GPU memory per trial. Report CPU/GPU overlap separately so time spent concurrently is counted once in the wall-time breakdown.
-- **Fixed-work throughput.** Sweep the walk count within each search engine. Report steady-state PT proposals/s and tabu steps/s separately, along with walk count and starting code size. Use matched input, seed, work budget, and GPU model when comparing kernel variants, and summarize runtime variability across repeats. Use the Phase 1 success curves to assess whether a throughput gain translates into more verified solutions within the time budget. [Throughput harness](../benchmarks/throughput/README.md)
-- **Bottleneck and scaling diagnostics.** For a slow GPU stage, collect SM utilization and achieved memory bandwidth. If blocks finish unevenly, compare maximum and mean per-block work using a stage-appropriate counter, such as the number of Hamming distance tests during pool enumeration. For a multi-GPU strong-scaling claim, hold the total workload fixed and report runtime, speedup over one GPU, and parallel efficiency. For independent benchmark jobs distributed over GPUs, report completed trials per hour.
+## V. Experiments
+
+### Setup
+
+RTX 4090 GPUs, 2,048 walks, and five seeds per target. Each GPU trial stops at a verified code or after both 100,000 steps and 300 seconds, giving a fixed-work and a fixed-time result. The overlapped version needs a second host core per trial for the clique thread. Echols receives 300 seconds and eight CPU workers. [Phase 1 assignments](phase1_work_split.md)
+
+### Datasets
+
+The **125 known-feasible targets** (74 with $d=8$, 51 with $d=10$) start from archived codes of size $L$ and target $L+1$. A larger verified certificate establishes feasibility and is never a search input. [Candidate manifest](../data/datasets/old_codes/phase1_candidates.json)
+
+### Metrics
+
+Paired success at each checkpoint with 95% intervals over instances, PAR-2, time to solution, and cumulative success curves. Following TurboSAT's Table I, report for each instance the time split between GPU walks and CPU completion, alongside the end-to-end time.
+
+### Diagnosis that motivates the design
+
+Phase 1 ran the synchronous, maximum-clique version. Its 3,084 local and teammate logs show:
+
+| | Tabu+D-core | PT+D-core |
+| --- | ---: | ---: |
+| Steps in 300 s relative to the same engine without D-core (median, both unsolved) | 0.65 | 0.14 |
+| Share of the first 300 s spent in D-core (median, unsolved) | 44% | 91% |
+| Share of D-core time in rounds over 5 s | 87% | 86% |
+
+Across both engines, 97% of the time in long rounds is CPU clique search. All 37 rounds that completed a code through the CPU took at most 2.1 seconds, and none of the 7,003 budget-exhausted rounds completed one. [Overhead analysis](results/dcore_overhead.py) · [Per-trial data](results/phase1-dcore-overhead.csv)
+
+### Main comparison (to run)
+
+Rerun tabu+D-core and PT+D-core with `-clique-budget N -dcore-overlap` on the 125 targets and five seeds, with $N$ fixed from the node counts of the Phase 1 completions before the rerun. The engines without D-core keep their Phase 1 results, since their code path is unchanged; reruns on a sample confirm identical output. Report the same checkpoints and metrics as Phase 1.
+
+### Ablations
+
+- Synchronous search with the Phase 1 budget against the reduced budget, against overlap, and against both, on the same seeds. Report success, steps completed in 300 s, and the share of time waiting for the CPU.
+- GPU throughput: repeated fixed-work runs per kernel variant, reporting mean and spread. [Throughput harness](../benchmarks/throughput/README.md)
+
+### External comparison
+
+GPU methods against eight-worker Echols on the 102 matched instances, already complete in Phase 1.
+
+## VI. Scope and Limitations
+
+- **Deferred to future work.** Cross-batch completion and adaptive scheduling remain implemented, but their comparisons are incomplete, so the paper reports them as system features with the $A(55,8,7)$ cross-batch example only. [Phase 2](../benchmarks/phase2/README.md) · [Phase 3](../benchmarks/phase3/README.md)
+- **Consensus attribution.** Without a single-trajectory versus multi-trajectory replay, gains are attributed to the whole pipeline, not to consensus specifically.
+- **Instance exposure.** Some known-feasible starts were searched by the project before Phase 1.
+- **Certificates.** The 56 bounds come from a cumulative campaign with several methods and revisions; each stands on its own verified certificate.

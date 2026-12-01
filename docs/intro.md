@@ -1,8 +1,8 @@
 # 專案快速入門
 
-這個 project 從一組已知合法的 constant-weight code 出發，用 GPU 同時搜尋多條路徑，嘗試找到多一個碼字的新 code。目前的研究重點是：**不同搜尋路徑的共識，能不能幫助我們選出值得補完的局部問題，提高固定時間內的成功率？**
+這個 project 從一組已知合法的 constant-weight code 出發，用 GPU 同時搜尋多條路徑，嘗試找到多一個碼字的新 code。系統由 GPU 負責探索、CPU 負責補完：多條路徑的共識選出骨幹，CPU 的 clique 搜尋嘗試補滿剩下的碼字。目前的研究重點是：**這個 GPU/CPU 混合系統怎麼讓兩邊不互相等待，以及補完在固定預算下能帶來多少額外的成功？**
 
-這份文件用來快速理解方法與程式架構。研究範圍與方法名稱見 [專案說明](../README.md)，實驗規則見 [Benchmark 說明](../benchmarks/echols/README.md)。
+這份文件用來快速理解方法與程式架構。論文定位與章節安排見 [研究定位](research_positioning.md)。研究範圍與方法名稱見 [專案說明](../README.md)，實驗規則見 [Benchmark 說明](../benchmarks/echols/README.md)。
 
 ## 1. 我們在解什麼問題？
 
@@ -89,7 +89,7 @@ LNS 從單一合法 code 出發，分析候選新字會與哪些舊字衝突，�
 | D-core | 利用多條搜尋路徑的共識，選出骨幹 |
 | LNS | 利用單一 code 中候選新字的衝突集合，選出移除區域 |
 
-兩者都有「保留結構、建立候選池、搜尋補完」的觀點。目前共用同一個精確 clique solver、pool 大小上限與節點預算，但候選生成不同，而且只有 D-core 先跑 GPU pool heuristic，因此完整方法的差距不能全部歸因於共識。LNS 是重要比較方法，目前沒有整合成 PT+D-core 的一環。
+兩者都有「保留結構、建立候選池、搜尋補完」的觀點。兩者共用同一個精確 clique solver 與 pool 大小上限。LNS 的節點預算固定為 10^7；D-core 的預算可用 `-clique-budget` 調整（Phase 1 為 10^7）。兩者的候選生成也不同，而且只有 D-core 先跑 GPU pool heuristic，因此完整方法的差距不能全部歸因於共識。LNS 是重要比較方法，目前沒有整合成 PT+D-core 的一環。
 
 ## 5. 程式與資料怎麼分工？
 
@@ -127,22 +127,20 @@ results/found/：找到的 code
 
 ## 6. 目前進度與接下來要回答的問題
 
-已有 Set A 回溯實驗：28 題 × 5 seeds，每次 300 秒。
+**Phase 1 已完成。** 125 個已知可延伸的目標，每題五個 seeds，比較 GPU Tabu、Tabu+D-core、PT、PT+D-core、LNS 與 CPU Echols。每次 GPU trial 同時量 100,000 步與 300 秒兩個檢查點。[逐次結果](results/phase1-trials.csv) · [分工與參數](phase1_work_split.md)
 
-| 方法 | 成功次數 |
-| --- | --- |
-| GPU Tabu | 73/140 |
-| GPU Tabu+D-core | 85/140 |
-| GPU PT | 69/140 |
-| GPU PT+D-core | 98/140 |
-| Echols CPU | 42/140 |
-| CPU PT+D-core | 51/140 |
+| 方法 | 100,000 步 | 300 秒 |
+| --- | ---: | ---: |
+| Tabu | 261/625 | 354/625 |
+| Tabu+D-core | 260/625 | 321/625 |
+| PT | 159/625 | 258/625 |
+| PT+D-core | 202/625 | 294/625 |
 
-既有 Set A 的選題與執行規則見 [Benchmark 說明](../benchmarks/echols/README.md)。題目來自我們先前成功的項目，且不同 run 存在干擾與時段差異，不能直接推論一般優勢或各元件的因果貢獻。LNS 尚無這批 Set A 的匹配結果。
+D-core 對 PT 有效；對 Tabu 在固定步數下持平，在 300 秒內變差。
 
-新的 old/current 資料集各有 233 組共同參數，其中 117 組 old code 嚴格小於 current code，可作為已知能增加一字的候選來源。不再套用舊有的 3750 目標大小門檻，也不排除 4 組歷史 pilot，117 組候選全數保留。GPU Tabu 已支援 near list 的 global-memory overflow；實際容量依方法、設定與 GPU 記憶體確認，正式 benchmark 尚未凍結。
+**Phase 1 log 找出的瓶頸。** Phase 1 用 deterministic 模式，CPU clique 搜尋執行時 walks 會停下來等。300 秒內未解出的試驗中，Tabu+D-core 中位有 44% 的時間在等，PT+D-core 有 91%。長回合的時間有 97% 花在 CPU clique 搜尋，而且用完 10^7 節點預算的回合從未補出碼。全部 37 次 CPU 補完最多只用了 385,058 個節點。[分析腳本](results/dcore_overhead.py) · [逐次資料](results/phase1-dcore-overhead.csv)
 
-接下來要在固定規則與時間預算下，比較 GPU Tabu、Tabu+D-core、PT、PT+D-core、LNS，以及等總時間的 PT／Tabu+D-core portfolio，回答：**跨 walk 共識選出的補完問題，是否能提高找出 L+1 的能力，以及改善來自哪個環節？**
+**接下來。** 以 `-clique-budget`（降低節點預算）加上 `-dcore-overlap`（CPU 搜尋與 walks 重疊）重跑 Tabu+D-core 與 PT+D-core，和 Phase 1 比較。不含 D-core 的方法程式路徑沒變，沿用 Phase 1 結果。跨批次補完與自適應排程（Phase 2/3）不在本次論文範圍。
 
 ## 7. 演算法 pseudocode：共用狀態與成本更新
 
@@ -306,8 +304,8 @@ Search(seedCode, engine, useDcore, timeBudget):
         if engine = PT: ExchangeTemperatures(...)
         if NOT useDcore: continue
 
-        if pendingCliqueJob has finished:
-            B,pool,Q,completed ← retrieve its result
+        if pendingCliqueJob exists AND its result is due:   # see the modes below
+            B,pool,Q,completed ← retrieve its result (wait if not finished)
             need ← M − |B|
             if |Q| ≥ need: return VerifyAndOutput(B + first need codewords of Q)
             if completed:
@@ -325,7 +323,7 @@ Search(seedCode, engine, useDcore, timeBudget):
                 if the GPU pool heuristic is enabled:
                     Q ← try to select need compatible candidates within its time budget
                     if successful: return VerifyAndOutput(B + Q)
-                pendingCliqueJob ← launch ColorClique(pool,10^7 nodes) asynchronously
+                pendingCliqueJob ← launch ColorClique(pool,nodeBudget)   # default 10^7
             else if B is nonempty AND reseeding is enabled:
                 ReseedSomeWalks(B)
 
@@ -334,7 +332,15 @@ Search(seedCode, engine, useDcore, timeBudget):
 
 這裡的 `completed` 表示 clique 子問題完整搜尋結束，沒有被節點預算或停止訊號中斷。完整搜尋仍找不到足夠大的 clique，才能判定這個固定骨幹不可補完。提高 theta 會要求更強的共識，通常使骨幹縮小，讓補完保留更多自由度。
 
-CPU clique job 執行期間，主迴圈會繼續啟動 GPU 搜尋 chunks；一次只保留一個 pending job。骨幹抽取、GPU pool 枚舉與 GPU pool heuristic 則位於觸發流程中，並非所有 D-core 階段都與主搜尋重疊執行。
+CPU clique job 何時交回結果，取決於執行模式；一次只保留一個 pending job：
+
+| 模式 | CPU clique 搜尋時 walks 是否繼續 | 結果何時套用 | 可重現 |
+| --- | --- | --- | --- |
+| 按秒觸發（`-dcore period`） | 繼續 | 做完的那一刻 | 否 |
+| deterministic（Phase 1） | **停下來等** | 立刻 | 是 |
+| deterministic + `-dcore-overlap` | 繼續 | 下一次觸發；還沒做完才等 | 是 |
+
+`nodeBudget` 預設 10^7，可用 `-clique-budget N` 調整，加上這個旗標時也會在 log 印出每回合用掉的節點數。骨幹抽取、GPU pool 枚舉與 GPU pool heuristic 位於觸發流程中，在三種模式下都不與主搜尋重疊。
 
 ### 9.2 如何抽取骨幹與候選池？
 
