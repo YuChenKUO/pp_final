@@ -6,6 +6,7 @@
 //        [-scan] [-lns K] [-init file] [-keep K] [-time secs] [-o code.txt]
 //        [-deterministic] [-dcore-iters N] [-pool-iters N]
 //        [-dcore-adaptive] [-elite FILE] [-complete (with -init backbone)]
+//        [-clique-budget N] node budget of D-core's host clique search (default 1e7), as in cwsa
 // -dgpu is the time given to the pool clique heuristic (named after the GPU flag); -weight and
 // -exchange are not ported (-weight was a negative result, -exchange is the k<=2 case of -lns).
 #include <algorithm>
@@ -206,6 +207,7 @@ struct CoreResult {  // one difference-core round, solved on a host thread
     bool exact = false;
     double t = 0, theta = 0;
     int ne = 0, c0 = 0, c1 = 0;
+    long long nodes = -1;  // ColorClique nodes used, printed with -clique-budget
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -687,6 +689,7 @@ int main(int argc, char** argv) {
     bool adaptiveCore = false, complete = false;
     int lnsK = 0;
     double dperiod = 0, dtheta = 0.9, dgpu = 3;
+    long long cliqueBudget = 0;  // 0: the default 1e7 nodes, without printing nodes per round
     float ptMin = 0.1f, ptMax = 1.5f;
     const char* out = "code.txt";
     const char* init = nullptr;
@@ -696,10 +699,11 @@ int main(int argc, char** argv) {
     WorkBudget work;
     bool timeOption = false, workOption = false;
     for (int a = 5; a < argc; a++) {
-        const char* valued[] = {"-walks",   "-iters",   "-T0",      "-T1",          "-seed",       "-dcore",
-                                "-dtheta",  "-dgpu",    "-ptk",     "-ptb",         "-tb",         "-mwis",
-                                "-mwiscap", "-nearcap", "-lns",     "-restart",     "-o",          "-init",
-                                "-time",    "-keep",    "-threads", "-dcore-iters", "-pool-iters", "-elite"};
+        const char* valued[] = {"-walks",   "-iters",       "-T0",         "-T1",      "-seed",
+                                "-dcore",   "-dtheta",      "-dgpu",       "-ptk",     "-ptb",
+                                "-tb",      "-mwis",        "-mwiscap",    "-nearcap", "-lns",
+                                "-restart", "-o",           "-init",       "-time",    "-keep",
+                                "-threads", "-dcore-iters", "-pool-iters", "-elite",   "-clique-budget"};
         int needed = !strcmp(argv[a], "-pt") ? 2 : 0;
         for (const char* option : valued)
             if (!strcmp(argv[a], option)) needed = 1;
@@ -731,6 +735,12 @@ int main(int argc, char** argv) {
             tabu = workOption = true;
             if (work.coreEvery < 1) {
                 fprintf(stderr, "need -dcore-iters >= 1\n");
+                return 2;
+            }
+        } else if (!strcmp(argv[a], "-clique-budget")) {
+            cliqueBudget = parseWorkCount(argv[++a]);
+            if (cliqueBudget < 0) {
+                fprintf(stderr, "-clique-budget needs a positive node count\n");
                 return 2;
             }
         } else if (!strcmp(argv[a], "-pool-iters")) {
@@ -1058,6 +1068,7 @@ int main(int argc, char** argv) {
             got >= need ? "  -> CODE COMPLETED"
             : dead      ? "  -> backbone dead"
                         : "");
+        if (cliqueBudget > 0 && R.nodes >= 0) printf("  dcore clique nodes %lld\n", R.nodes);
         fflush(stdout);
         if (dead) {
             if (adaptiveCore)
@@ -1168,10 +1179,12 @@ int main(int argc, char** argv) {
                             secs(), dgpu, gbest, needN, R.pool.size());
                     fflush(stdout);
                     int d = p.d;
-                    auto solveCore = [R, d, coreDeadline]() mutable {
-                        ColorClique cq(R.pool, d, 10000000, coreDeadline);
+                    long long budget = cliqueBudget > 0 ? cliqueBudget : 10000000;
+                    auto solveCore = [R, d, coreDeadline, budget]() mutable {
+                        ColorClique cq(R.pool, d, budget, coreDeadline);
                         R.clique = cq.best;
                         R.exact = cq.budget >= 0 && !cq.expired();
+                        R.nodes = budget - std::max(0ll, cq.budget);
                         R.finishedAt = Clock::now();
                         return R;
                     };
