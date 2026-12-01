@@ -6,6 +6,7 @@ The [paper](../paper.tex) uses the following frozen inputs.
 - [Synchronous D-core timing](phase1-dcore-overhead.csv) covers the 3,084 retained original GPU trials. The [log analysis](dcore_overhead.py) estimates progress and reported D-core spans before 300 seconds. [CPU clique timings](phase1-host-clique-times.csv) give per-trial handoff intervals for the 1,230 D-core trials in that set.
 - [Lower bounds](lower-bounds.csv) lists one cumulative improvement per triple, with the archived public reference bound and the largest verified construction retained for that triple. The paper's appendix gives the certificate naming convention.
 - [Phase 2 and 3 snapshot](phase2-phase3-summary.json) preserves the pool and scheduling data from an earlier draft.
+- [GPU performance](gpu-performance/README.md) gives repeated fixed-work throughput per kernel variant, walk-count scaling and memory, synchronous versus asynchronous D-core GPU use with nsys stage times, and per-block load balance of candidate enumeration, on four sizes and twelve stratified Phase 1 instances of one RTX 4090.
 
 ## Reproduce the Phase 1 overhead figure
 

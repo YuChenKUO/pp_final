@@ -1,0 +1,70 @@
+--- a/src/cwsa.cu
++++ b/src/cwsa.cu
+@@ -961,6 +961,8 @@
+     return x;
+ }
+
++// MEASUREMENT BUILD ONLY: per-block count of Hamming distance tests in scanKernel.
++__device__ unsigned long long gScanWork[4096];
+ template <bool CacheCode>
+ __global__ void scanKernel(int n, int w, int d, const uint64_t* code, int M, unsigned long long total,
+                            unsigned long long chunk, const unsigned long long* C, uint64_t* out,
+@@ -972,13 +974,15 @@
+         code = sc;
+     }
+     unsigned long long start = offset + (blockIdx.x * (unsigned long long)blockDim.x + threadIdx.x) * chunk;
++    unsigned long long tests = 0;
+     if (start >= total) return;
+     uint64_t x = unrank(start, n, w, C);
+     int last = 0;  // code word that rejected the previous x: consecutive x differ in a few bits, so
+                    // it usually rejects this one too (only reorders the test, same accepted set)
+     for (unsigned long long k = 0; k < chunk && start + k < total; k++) {
+         bool ok = M == 0 || popc(x ^ code[last]) >= d;
+-        for (int j = 0; j < M && ok; j++)
++        tests += M > 0;
++        for (int j = 0; j < M && ok; j++, tests++)
+             if (popc(x ^ code[j]) < d) {
+                 ok = false;
+                 last = j;
+@@ -990,6 +994,7 @@
+         uint64_t c = x & (0 - x), r = x + c;  // Gosper's hack: next larger word with w bits
+         x = (((r ^ x) >> 2) / c) | r;
+     }
++    atomicAdd(&gScanWork[blockIdx.x], tests);
+ }
+
+ // Conflict profile (-exchange): like scanKernel, but keep every word with at most 2 conflicts in
+@@ -1576,6 +1581,11 @@
+     CK(cudaMemcpy(dC, Cb.data(), 8 * Cb.size(), cudaMemcpyHostToDevice));
+     CK(cudaMemset(dN, 0, sizeof(*dN)));
+     unsigned long long n = 0;
++    {
++        static unsigned long long zeros[4096];
++        CK(cudaMemcpyToSymbol(gScanWork, zeros, sizeof(zeros)));
++    }
++    int launches = 0;
+     unsigned long long chunk = cacheCode ? (total + lanes - 1) / lanes : 4;
+     if (cacheCode && codeBytes > 0) {
+         CK(cudaFuncSetAttribute(scanKernel<true>, cudaFuncAttributeMaxDynamicSharedMemorySize,
+@@ -1593,6 +1603,21 @@
+         }
+         CK(cudaGetLastError());
+         CK(cudaMemcpy(&n, dN, sizeof(n), cudaMemcpyDeviceToHost));
++        launches++;
++    }
++    {
++        static unsigned long long work[4096];
++        CK(cudaMemcpyFromSymbol(work, gScanWork, sizeof(work)));
++        unsigned long long mx = 0, mn = ~0ull, sum = 0;
++        for (int b = 0; b < blocks; b++) {
++            mx = std::max(mx, work[b]);
++            mn = std::min(mn, work[b]);
++            sum += work[b];
++        }
++        double mean = (double)sum / blocks;
++        printf("SCANWORK backbone=%zu total=%llu launches=%d blocks=%d tests=%llu mean=%.6g max=%llu min=%llu "
++               "max_over_mean=%.4f\n",
++               code.size(), total, launches, blocks, sum, mean, mx, mn, mean > 0 ? mx / mean : 0.0);
+     }
+     PoolScan status = stopped() ? PoolScan::timeLimit : n > cap ? PoolScan::poolLimit : PoolScan::complete;
+     if (status == PoolScan::complete) {
