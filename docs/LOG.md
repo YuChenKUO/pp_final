@@ -10,3 +10,10 @@
   - `pairs6`：125 題，`gpu_tabu:dcore_b1m` 與 `pt:pt_dcore_b1m`，Leibniz L1/L2/L5、Turing T1/T2/T5（`~/cw-pairs-leibniz`）。
   - `pairs7-m1`：`gpu_tabu:pt_dcore_b1m` 同時配對，(10,7) 18 題與 (10,8) 19 題交錯，meow1 GPU 2（獨占 4090，`~/cw-pairs` on meow1），約 15 小時。
   - Ablation（`~/cw-ablation`，binary `cwsa-718589f`）：slot D、L3、Lb 進行中；slot J 因 Joule 12-01 約 22:15 重開機中斷，m6tabu_ro 的 `old233_62_10_8` 及 m6tabu_si、m3pt_e5、m3pt_e7 尚未跑。
+
+## 12-02：B2 consensus ablation 與 slot J 補跑
+
+- 新增 `-dcore-single-matched`（commit 33cb59b）：從最好那條 walk 取 backbone，再隨機刪字到不超過同一回合 consensus backbone 的大小，兩者依同一個 θ 排程縮小，只差在固定哪些字（回應 critique M7）。Murphy GPU 2 冒煙測試正常（backbone 901 → 896 → 890 隨 θ 縮小）。
+- B2 實驗：`~/cw-b2/run_b2.sh`，(10,8) 19 題分兩半 × PT/tabu，與完整 D-core 同卡配對，5 seeds、300 秒。
+- Slot J 補跑：`~/cw-ablation/run_abl_J2.sh` 在 Joule，原 binary `cwsa-718589f`。
+- 需要乾淨獨占機器的量測（kernel 重複量測、roofline、CPU/GPU throughput）先不做。

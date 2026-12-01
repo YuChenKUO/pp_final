@@ -1,14 +1,16 @@
 # Pending experiments
 
 Derived from the `\pending{}` and `\todo{}` markers in `docs/paper.tex` (2026-12-02). Line numbers refer to
-that version. 🔄 = already running (status as of 2026-12-02 ~02:00); still unchecked until results are in. Benchmark: 117 targets (107 primary, 10 own-evidence), 300-second trials.
+that version. 🔄 = already running (status as of 2026-12-02 ~02:00); still unchecked until results are in. ⏸ = deferred: needs a clean, dedicated machine; not run for now. Benchmark: 117 targets (107 primary, 10 own-evidence), 300-second trials.
 
 ## Before any run
 
 - [ ] Add logging for |B|, k per round and walk pause time per trial (needed by A1; otherwise rerun).
-- [ ] Implement the single-walk consensus variant with an equivalent shrinking rule (B2).
+  Not needed for |B|, k and pause time: the existing logs print backbone size, need (k) and per-stage times each round. Only the fraction of unreplaced seed words is missing.
+- [x] Implement the single-walk consensus variant with an equivalent shrinking rule (B2). See Updates.
 - [ ] Decide whether the host clique search stops at size k (L93); if adopted, A1 must use it.
-- [ ] Fix the abstract (L22): it still says "125-target benchmark".
+  Proposed: keep the current solver for this version (most rounds use tens of nodes) and list early stopping as future work.
+- [x] Fix the abstract (L22): it still says "125-target benchmark".
 
 ## A. Main runs (all 117 targets)
 
@@ -27,7 +29,7 @@ that version. 🔄 = already running (status as of 2026-12-02 ~02:00); still unc
 
 ## B. Ablations (subset of groups, L188)
 
-- [ ] **B2. Consensus**: single-walk variant with equivalent shrinking (L191). Needs code first.
+- [ ] 🔄 **B2. Consensus**: single-walk variant with equivalent shrinking (L191). See Updates.
 - [ ] 🔄 **B3. Completion**: reseed-only variant (L194).
   Running/partly done: `~/cw-ablation`, (10,8) only, PT and tabu, concurrent with full D-core on the same GPU. Slots D, L3 done; Lb finishing; slot J lost to a Joule reboot and must be rerun. Consensus single-walk runs (old variant, without shrinking) are in the same batch.
 - [ ] 🔄 **B4. Node budget**: 10^5, 10^6, 10^7 host nodes (L197); 10^6 reuses A1.
@@ -36,11 +38,11 @@ that version. 🔄 = already running (status as of 2026-12-02 ~02:00); still unc
 ## C. System and baselines
 
 - [ ] 🔄 **C5. Same algorithm on CPU vs GPU**: CPU port throughput and benchmark success (L34, L175).
-  Running (success only): `phase1-cpu8b1m-S0/S1`, CPU PT+D-core with 8 threads and 10^6 budget on all 125 targets, Murphy CPUs 4–11 and 20–27; about 11 of 63 targets per shard. Throughput measurement not started.
+  Throughput part ⏸. Running (success only): `phase1-cpu8b1m-S0/S1`, CPU PT+D-core with 8 threads and 10^6 budget on all 125 targets, Murphy CPUs 4–11 and 20–27; about 11 of 63 targets per shard. Throughput measurement not started.
 - [ ] **C6. Echols baseline** on the benchmark, worker count and hardware stated; CPU tabu port vs Echols
   on equal cores (L178).
-- [ ] **C7. Kernel throughput repeats**: repeated runs with variance for Table 1 (L154).
-- [ ] **C8. Roofline and mapping**: Nsight roofline, walk-to-block mapping, per-walk memory (L156).
+- [ ] ⏸ **C7. Kernel throughput repeats**: repeated runs with variance for Table 1 (L154).
+- [ ] ⏸ **C8. Roofline and mapping**: Nsight roofline, walk-to-block mapping, per-walk memory (L156).
 
 ## D. Optional / offline
 
@@ -55,3 +57,17 @@ that version. 🔄 = already running (status as of 2026-12-02 ~02:00); still unc
 3. A1 on GPU, C6 Echols on CPU in parallel.
 4. B2–B4 ablations, C5.
 5. C8 profiling.
+
+## Updates
+
+- **2026-12-02, B2 (critique M7).** New flag `-dcore-single-matched` (commit 33cb59b): the backbone comes from the
+  best walk as in `-dcore-single`, then random words are dropped until it is no larger than the consensus backbone
+  of the same round. Both variants therefore shrink on the same theta schedule and differ only in which words are
+  fixed. Benchmark methods `dcore_b1m_single_matched` and `pt_dcore_b1m_single_matched`. Runs: `~/cw-b2/run_b2.sh`,
+  paired with full D-core on the same GPU, 19 (10,8) targets split in two halves per engine, 5 seeds, 300 s, binary
+  `bin/cwsa-33cb59b`. Outputs `~/cw-b2/benchmarks/echols/results/b2-<engine>-<half>-<slot>`.
+- **2026-12-02, slot J catch-up.** Joule reboot lost part of the (10,8) ablation. `~/cw-ablation/run_abl_J2.sh`
+  reruns `old233_62_10_8` for m6tabu_ro (into `abl-m6tabu_ro-J2`) and the full m6tabu_si, m3pt_e5 and m3pt_e7
+  groups for slot J, with the original binary `cwsa-718589f`. Started on Joule.
+- **Deferred (⏸).** Measurements that need a clean, dedicated machine (kernel repeats C7, roofline C8, CPU/GPU
+  throughput in C5) are not run for now.
