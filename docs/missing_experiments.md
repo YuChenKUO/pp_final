@@ -31,8 +31,8 @@
 
 | # | 項目 | 狀態 | 需要 GPU | 估計成本 |
 |---|---|---|---|---|
-| 1 | 新設定主要比較 | 未開始 | 是，4090 | 最壞約 56 GPU 小時 |
-| 2 | 同時期的原版對照組 | 未開始 | 是，4090 | 最壞約 57 GPU 小時 |
+| 1 | 新設定主要比較 | 進行中（見下方說明） | 是，4090 | 最壞約 56 GPU 小時 |
+| 2 | 同時期的原版對照組 | 進行中（和第 1 項一起跑） | 是，4090 | 最壞約 57 GPU 小時 |
 | 3 | 同步／overlap × 預算 ablation | 未開始 | 是 | 子集約 10–20 GPU 小時 |
 | 4 | 校準與評估分開 | 未處理 | 否 | 改文字或分析 |
 | 5 | GPU 吞吐量重複量測 | 未開始 | 是 | 約 1 小時 |
@@ -123,3 +123,55 @@
 | Minor 3 | 列舉成本與 unresolved 比例 | 未涵蓋 | 從 log 的 `pool enum` 時間與 `pool enumeration unavailable` 行統計，不需要 GPU |
 | Minor 5 | 超參數敏感度 | 未涵蓋 | 第 0 項的觸發頻率差異就是一例；至少報告觸發方式的影響 |
 | Minor 2、4、6–10 | 選題、範圍、硬體、LNS、Algorithm 1、venue、A(28,10,7) | 寫作；A(28,10,7) 見第 7 項 | — |
+
+## 12-01 20:35 起的執行狀態
+
+- 主要比較改用按秒觸發 `-dcore 10 -clique-budget 1000000`（見第 0 項），第 1、2 項合併成成對同時執行：`benchmark.py --pairs gpu_tabu:dcore_b1m,pt:pt_dcore_b1m --seconds 300 --cpu-workers 4`。
+- 在 meow1 GPU 0、4、5 上跑，輸出在 `~/cw-pairs/benchmarks/echols/results/pairs-gpu{0,4,5}-{a,b}`；`-a` 是和 Set A 共同的 18 題（pilot），`-b` 是其餘題目。細節見 [LOG.md](LOG.md)。
+- 下一步：pilot 跑完後算配對差異，以及虛擬組合（Tabu → PT+D-core 對 Tabu → PT）。
+
+## 論文方法章節要寫明的細節
+
+- 每個 job 給 2 顆 CPU 核心（主控執行緒和背景 clique 搜尋各一顆），不含 D-core 的那組也給 2 顆。
+- CPU 結果在算完時套用，reseed 用的是該輪開始時的 backbone；同一次觸發可能先套用上一輪結果並 reseed，接著新的一輪因候選池太大又 reseed 一次。
+- 按秒觸發模式下，GPU pool heuristic 仍會讓 walks 停下最多 `-dgpu 3` 秒。
+
+## Rebuttal 處理狀態（12-01 晚）
+
+分析腳本：[rebuttal_analysis.py](results/rebuttal_analysis.py)（只用凍結的 Phase 1 資料，不跑新實驗）。
+
+### 已處理（改程式或改文字）
+
+| Critique | 處理方式 |
+|---|---|
+| M2 打不過 plain tabu | 依 (d,w) 分組：d=10、w=8 的 19 題中，Tabu+D-core 68、PT+D-core 69，plain tabu 54（各 95 次）。配對增益 +14.7 pp [4.2, 28.4] 與 +15.8 pp [5.3, 28.4]；Bonferroni 校正後 99.8% 區間仍不含 0，而且沒有任何一題輸。論文新增 §5.3 和 Table 3，並標明這是事後分組。 |
+| R2 minor 4 各自獨占的 12 題 | PT+D-core 獨占的題目有 6 題是 d=10、w=8；tabu 獨占的有 9 題是 w≥10 或 d=10、w=7。已寫進論文。 |
+| R2-4 補完的歸因 | 101 次補完成功中，35 次 plain PT 也成功；淨增益 +36 = 74 次增益（其中 66 次來自補完）− 38 次損失。Tabu：56 次中 32 次 plain 也成功，增益 24 次全部來自補完，損失 57 次。已寫進論文。 |
+| R2-2 fixed-work 偏向 D-core | 論文改以 300 秒為主要指標，abstract 也先報 300 秒的數字。 |
+| R2-3 k-clique decision | 不做實驗。舊的 decision 版測試沒有留下程式或 log，已從論文刪除；改寫成「clique solver 是可替換的元件」，並在 Limitations 列出「未評估其他 clique solver」。 |
+| M4 干擾 | 報告各方法的分布：clean 65–78、interference 388–517、unknown 34–159；並寫明計時結果仍含這個雜訊。 |
+| Minor 1 TTS | 改成「未解出算無限大」的中位數（tabu 75.7 秒、tabu+D-core 76.3 秒、其餘 > 300 秒）。 |
+| Minor 2 allocation failure | 41 次全部是 tabu（21）和 tabu+D-core（20），分布在 7 題。已寫進論文。 |
+| Minor 3 列舉成本 | 列舉中位數 2–4 ms，最慢 4.9 秒；超過 2^20 上限的回合 tabu 7%、PT 16%；候選池超過 2,000 字、只 reseed 的回合 21–22%。字空間從 4.8e5 到 4.4e9。 |
+| Minor 6 硬體 | 補上 local batch 的 CPU（2× Xeon Silver 4514Y），以及每個 trial 釘在 1 顆核心。teammate 機器的型號還缺。 |
+| Minor 7 LNS | 補上演算法描述。 |
+| Minor 9 venue | 改成 PPoPP '27（2027 年 3 月 20–24 日，Salt Lake City）。 |
+| M5 下界 | 寫明參考表的存取日期（2026-11-26）、可能已被同期工作超過，以及 33 個最終步的來源（PT+D-core 22、Tabu+D-core 8、跨批次 3）。 |
+| M7 kernel | 補上逐項優化的拆解（2.7 → 6.4 → 13.6 → 18.1）和 ncu 數據（佔用率 8.3%、SM throughput 82–87%；PT 74%、佔用率 90%）。 |
+| M8 novelty | 補上 backbone-guided local search、CMSA、path relinking、Cliquer 的引用與定位。 |
+| M6 ablation 的程式 | `src/cwsa.cu` 新增 `-dcore-reseed-only`（只建 backbone 並 reseed，不列舉、不補完）和 `-dcore-single`（backbone 取自成本最低的單一 walk 的 legal subcode）。benchmark 方法：`{,pt_}dcore_b1m_reseed_only`、`{,pt_}dcore_b1m_single`、`{,pt_}dcore_b1e5`。 |
+
+### 留給組員量測
+
+需要 GPU，不能用既有資料回答。組員只有 1 張 4090，時間也不多，所以照優先順序排：1 不佔組員的 GPU（meow1 已在跑）；2 只跑 d=10、w=8 的 19 題，約 19 題 × 5 seeds × 4 方法 × 300 秒，最多約 32 GPU 小時，可以只跑 PT 版減半；6 約 1 小時。其餘項目若沒時間就不做，論文的 Limitations 已經列出。binary 要用含新旗標的版本（branch `dcore-clique-budget`，`make bin/cwsa`），在 meow1 上用 `--ours-bin` 指定。
+
+1. **M2 的前瞻驗證**：d=10、w=8 的優勢要在新跑的資料上重現。meow1 正在跑的成對實驗（`pairs-gpu*-b`）已涵蓋這些題，跑完後用同一套分組重算即可，不必另外跑。
+2. **M6 ablation**：`--pairs pt_dcore_b1m:pt_dcore_b1m_reseed_only,pt_dcore_b1m:pt_dcore_b1m_single`（tabu 版同理），`--seconds 300 --cpu-workers 4`。建議先跑 d=10、w=8 的 19 題，再按 (d,w) 分層抽 20 題。
+   - 注意：`-dcore-single` 遇到死的 backbone 時沒有 θ 放寬機制（只有一條 walk，支持度永遠是 1），所以會一直重算同一個 backbone，直到最佳 walk 改變。這本身就是「consensus 提供放寬」的證據，寫結果時要說明。
+3. **M3 預算 sweep**：`pt_dcore`（10^7）、`pt_dcore_b1m`（10^6）、`pt_dcore_b1e5`（10^5），分層抽 20–25 題。
+4. **M1 overlap**：只有 deterministic 模式有 `-dcore-overlap`；第 6 項的結果顯示多數改善來自降預算。若不做，論文維持不談 overlap。
+5. **M4 獨占 GPU 的計時**：從 Phase 1 抽一個子集，在沒有其他負載的卡上重跑 tabu、tabu+D-core、PT、PT+D-core，確認 Table 1 的方向。
+6. **M7 吞吐量重複量測**：`benchmarks/throughput` 每個設定跑 5–10 次，報告平均和標準差；另外加 walk 數的 scaling（512–8192）。
+7. **M6 CPU 公平性**：`bin/cwsa_cpu` 用滿一台機器的核心，在同一批題上跑 300 秒（benchmark 方法 `cpu_pt_dcore`），並記錄 CPU、GPU 的型號與功耗。
+8. **M5 下界時效**：把 `docs/results/lower-bounds.csv` 對照最新的 Brouwer 表和 2026 年的論文（Rosin、Echols、Dzoba、arXiv:2611.24958），標出哪些仍是目前最佳。這不是量測，但需要人工逐筆核對。
+9. **Minor 6**：teammate batch 的 CPU 型號和 Echols 執行機器的規格。

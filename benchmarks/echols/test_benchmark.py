@@ -156,6 +156,7 @@ class HarnessTest(unittest.TestCase):
         result = self.run_fake(binary, 0.3)
         self.assertEqual(result["status"], "TIMEOUT")
         self.assertLess(result["elapsed_seconds"], 2)
+
         child = int((self.root / "trial/child.pid").read_text())
         stat = Path(f"/proc/{child}/stat")
         # A killed process can still show R for a moment while it exits; give it up to 2 s.
@@ -170,6 +171,15 @@ class HarnessTest(unittest.TestCase):
                 break
             time.sleep(0.02)
         self.assertIn(state, (None, "Z", "X"))
+
+    def test_dual_checkpoint_respects_optional_outer_deadline(self):
+        binary = self.fake("import time\ntime.sleep(5)\n")
+        result = run_trial(
+            self.case, "pt", 1, self.root / "bounded", 5, 1, self.cpu, 32, "0", binary, binary,
+            monitor_interval=None, checkpoint_iters=100, wall_deadline=time.monotonic() + 0.2,
+        )  # fmt: skip
+        self.assertEqual(result["status"], "TIMEOUT")
+        self.assertLess(result["search_seconds"], 1)
 
     def test_result_printed_after_sigterm_is_kept_but_late_code_is_not(self):
         # Like cwsa at the deadline: on SIGTERM it stops, writes a (valid) code and prints RESULT.

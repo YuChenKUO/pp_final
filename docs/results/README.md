@@ -5,6 +5,7 @@ The [paper](../paper.tex) uses the following frozen inputs.
 - [Phase 1 trials](phase1-trials.csv) contains the five GPU methods and the eight-worker CPU Echols baseline on 125 targets with five seeds each. Pair on case, seed, target, and input SHA-256. The `allocation_rerun` batch identifies the 41 matched replacements for GPU allocation errors. The work and completion columns apply to GPU runs. Success times are in seconds at the 300-second checkpoint. A miss incurs a 600-second PAR-2 penalty.
 - [Synchronous D-core timing](phase1-dcore-overhead.csv) covers the 3,084 retained original GPU trials. The [log analysis](dcore_overhead.py) estimates progress and reported D-core spans before 300 seconds. [CPU clique timings](phase1-host-clique-times.csv) give per-trial handoff intervals for the 1,230 D-core trials in that set.
 - [Lower bounds](lower-bounds.csv) lists one cumulative improvement per triple, with the archived public reference bound and the largest verified construction retained for that triple. The paper's appendix gives the certificate naming convention.
+- [Rebuttal analysis](rebuttal_analysis.py) recomputes the per-(d, w) table, completion attribution, monitor status, median TTS and, given the log roots, D-core enumeration statistics from the frozen Phase 1 data.
 - [Phase 2 and 3 snapshot](phase2-phase3-summary.json) preserves the pool and scheduling data from an earlier draft.
 
 ## Reproduce the Phase 1 overhead figure
