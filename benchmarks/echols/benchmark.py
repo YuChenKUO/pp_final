@@ -3,6 +3,7 @@
 
 import argparse
 import collections
+import concurrent.futures
 import csv
 import datetime
 import json
@@ -68,6 +69,12 @@ METHODS = {
         device="gpu", args=["-pt", "0.3", "3.0", "-dcore", "10", "-dgpu", "0"], best_ever=True
     ),
     "lns": dict(device="gpu", args=["-lns", "6"]),
+    # Timed D-core with a 10^6-node host clique budget (Phase 1 used 10^7, and no budget-exhausted
+    # round ever completed a code; the largest completion took 385,058 nodes).
+    "dcore_b1m": dict(device="gpu", args=["-dcore", "10", "-clique-budget", "1000000"], best_ever=True),
+    "pt_dcore_b1m": dict(
+        device="gpu", args=["-pt", "0.3", "3.0", "-dcore", "10", "-clique-budget", "1000000"], best_ever=True
+    ),
     "cpu_pt_dcore": dict(device="cpu", args=["-pt", "0.3", "3.0", "-dcore", "10"]),
     "cpu_pt_dcore_adaptive": dict(
         device="cpu", args=["-pt", "0.3", "3.0", "-dcore", "10", "-dcore-adaptive"]
@@ -80,20 +87,27 @@ def device(method):
     return "cpu" if method == "echols" else METHODS[method]["device"]
 
 
+# --pairs runs two trials from threads; preexec_fn is unsafe with threads, so pin after spawning.
+THREADED = False
+
+
 def launch(command, directory, log, cpus, env):
     def affinity():
         os.sched_setaffinity(0, cpus)
 
     with open(log, "wb") as output:
-        return subprocess.Popen(
+        process = subprocess.Popen(
             command,
             cwd=directory,
             stdout=output,
             stderr=subprocess.STDOUT,
             start_new_session=True,
-            preexec_fn=affinity,
+            preexec_fn=None if THREADED else affinity,
             env=env,
         )
+    if THREADED:
+        os.sched_setaffinity(process.pid, cpus)
+    return process
 
 
 def certificate(path, case, binary):
@@ -788,6 +802,11 @@ def main():
     p.add_argument(
         "--methods", help="default: echols,pt_dcore for time, or the five Phase 1 GPU methods for work"
     )
+    p.add_argument(
+        "--pairs",
+        help="run method pairs concurrently on the same GPU, case and seed, e.g. gpu_tabu:dcore_b1m,pt:pt_dcore_b1m; "
+        "--cpu-workers is split evenly between the two trials of a pair",
+    )
     p.add_argument("--seeds", default="1,2,3,4,5")
     budget = p.add_mutually_exclusive_group()
     budget.add_argument("--seconds", type=float, help="wall-clock limit (default: 300)")
@@ -884,6 +903,7 @@ def main():
             and 0 <= a.pool_iters <= 2**31 - 33
         ):
             p.error("iteration budgets and checkpoints must be in range")
+    pairs_with_methods = bool(a.pairs and a.methods)
     a.methods = a.methods or (PHASE1_GPU_METHODS if deterministic else "echols,pt_dcore")
     if selection is not None and (
         a.checkpoint_iters != 100000
@@ -900,6 +920,12 @@ def main():
             HERE / "manifest.json" if a.suite else ROOT / "data/datasets/old_codes/smaller_codes.json"
         )
     a.suite = a.suite or "all"
+    pairs = None
+    if a.pairs:
+        pairs = [tuple(x.split(":")) for x in a.pairs.split(",")]
+        if pairs_with_methods or any(len(x) != 2 or x[0] == x[1] for x in pairs) or a.cpu_workers % 2:
+            p.error("--pairs takes a:b,c:d (no --methods) and an even --cpu-workers")
+        a.methods = ",".join(m for x in pairs for m in x)
     methods = a.methods.split(",")
     seeds = list(map(int, a.seeds.split(",")))
     allowed_cpus = sorted(os.sched_getaffinity(0))
@@ -1064,6 +1090,15 @@ def main():
     plan = []
     for case in cases:
         for seed in seeds:
+            if pairs:
+                order = pairs.copy()
+                random.Random(f"{case['id']}:{seed}").shuffle(order)
+                plan.extend(
+                    dict(case=case["id"], seed=seed, method=method, pair=":".join(pair))
+                    for pair in order
+                    for method in pair
+                )
+                continue
             order = methods.copy()
             random.Random(f"{case['id']}:{seed}").shuffle(order)
             plan.extend(dict(case=case["id"], seed=seed, method=method) for method in order)
@@ -1167,74 +1202,99 @@ def main():
     if spare_cpus:
         os.sched_setaffinity(0, spare_cpus)
     by_id = {c["id"]: c for c in cases}
-    with (out / "results.jsonl").open("a") as results:
-        for job in plan:
-            case = by_id[job["case"]]
-            trial = out / "trials" / job["case"] / f"seed{job['seed']}" / job["method"]
-            if availability[job["method"]]:
-                trial.mkdir(parents=True)
+
+    def execute(job, job_cpus):
+        case = by_id[job["case"]]
+        trial = out / "trials" / job["case"] / f"seed{job['seed']}" / job["method"]
+        if availability[job["method"]]:
+            trial.mkdir(parents=True)
+            result = dict(
+                **job,
+                suite=case["suite"],
+                seconds=a.seconds,
+                target=case["target"],
+                status="UNAVAILABLE",
+                reason=availability[job["method"]],
+                success_seconds=None,
+            )
+        else:
+            try:
+                result = run_trial(
+                    case,
+                    job["method"],
+                    job["seed"],
+                    trial,
+                    a.seconds,
+                    a.cpu_workers,
+                    job_cpus,
+                    a.walks,
+                    a.gpu,
+                    a.echols_bin,
+                    a.ours_bin,
+                    ours_cpu=a.ours_cpu_bin,
+                    cpu_walks=a.cpu_walks,
+                    monitor_interval=a.monitor_interval,
+                    max_foreign_cpu=a.max_foreign_cpu,
+                    sampler_cpus=spare_cpus or cpus,
+                    reap_seconds=a.reap_seconds,
+                    iters=a.iters,
+                    dcore_iters=a.dcore_iters,
+                    pool_iters=a.pool_iters,
+                    checkpoint_iters=a.checkpoint_iters,
+                )
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                trial.mkdir(parents=True, exist_ok=True)
                 result = dict(
                     **job,
                     suite=case["suite"],
                     seconds=a.seconds,
                     target=case["target"],
-                    status="UNAVAILABLE",
-                    reason=availability[job["method"]],
+                    status="ERROR",
+                    reason=str(error),
                     success_seconds=None,
                 )
+        return trial, result
+
+    global THREADED
+    if pairs:
+        THREADED = True
+        half = a.cpu_workers // 2
+        a.cpu_workers = half
+        batches = [(plan[k], plan[k + 1]) for k in range(0, len(plan), 2)]
+    else:
+        batches = [(job,) for job in plan]
+    with (out / "results.jsonl").open("a") as results:
+        for batch in batches:
+            if len(batch) == 2:
+                with concurrent.futures.ThreadPoolExecutor(2) as pool:
+                    futures = [
+                        pool.submit(execute, job, cpus[k * half : (k + 1) * half])
+                        for k, job in enumerate(batch)
+                    ]
+                    done = [future.result() for future in futures]
+                for (_trial, result), other in zip(done, reversed(batch)):
+                    result["paired_with"] = other["method"]
             else:
-                try:
-                    result = run_trial(
-                        case,
-                        job["method"],
-                        job["seed"],
-                        trial,
-                        a.seconds,
-                        a.cpu_workers,
-                        cpus,
-                        a.walks,
-                        a.gpu,
-                        a.echols_bin,
-                        a.ours_bin,
-                        ours_cpu=a.ours_cpu_bin,
-                        cpu_walks=a.cpu_walks,
-                        monitor_interval=a.monitor_interval,
-                        max_foreign_cpu=a.max_foreign_cpu,
-                        sampler_cpus=spare_cpus or cpus,
-                        reap_seconds=a.reap_seconds,
-                        iters=a.iters,
-                        dcore_iters=a.dcore_iters,
-                        pool_iters=a.pool_iters,
+                done = [execute(batch[0], cpus)]
+            for job, (trial, result) in zip(batch, done):
+                if a.checkpoint_iters is not None and "work_result" not in result:
+                    result.update(
                         checkpoint_iters=a.checkpoint_iters,
+                        work_result=result["status"],
+                        time_result=result["status"],
                     )
-                except (OSError, ValueError, subprocess.SubprocessError) as error:
-                    trial.mkdir(parents=True, exist_ok=True)
-                    result = dict(
-                        **job,
-                        suite=case["suite"],
-                        seconds=a.seconds,
-                        target=case["target"],
-                        status="ERROR",
-                        reason=str(error),
-                        success_seconds=None,
+                (trial / "result.json").write_text(json.dumps(result, indent=2) + "\n")
+                results.write(json.dumps(result) + "\n")
+                results.flush()
+                print(f"{job['case']} seed={job['seed']} {job['method']}: {result['status']}", flush=True)
+                if result.get("stuck_pids"):
+                    print(
+                        f"ABORT: solver PID(s) {result['stuck_pids']} survived SIGKILL; remaining trials are "
+                        "left pending. Check the GPU/driver before re-running into a new --out.",
+                        file=sys.stderr,
+                        flush=True,
                     )
-            if a.checkpoint_iters is not None and "work_result" not in result:
-                result.update(
-                    checkpoint_iters=a.checkpoint_iters,
-                    work_result=result["status"],
-                    time_result=result["status"],
-                )
-            (trial / "result.json").write_text(json.dumps(result, indent=2) + "\n")
-            results.write(json.dumps(result) + "\n")
-            results.flush()
-            print(f"{job['case']} seed={job['seed']} {job['method']}: {result['status']}", flush=True)
-            if result.get("stuck_pids"):
-                print(
-                    f"ABORT: solver PID(s) {result['stuck_pids']} survived SIGKILL; remaining trials are "
-                    "left pending. Check the GPU/driver before re-running into a new --out.",
-                    file=sys.stderr,
-                    flush=True,
-                )
+            if any(result.get("stuck_pids") for _, result in done):
                 break
     table = report(out)
     print(f"Report: {out / 'REPORT.md'}", flush=True)
