@@ -118,6 +118,76 @@ Table 1 中最強的是**沒有加 D-core 的 plain GPU tabu**：300 秒 354/625
 
 如果補上 **M1（overlap 結果）**、**M3（budget sweep）**、**M4（乾淨的計時）**，並且呈現 **hybrid 在某個合理的 regime 下優於 plain tabu**，我會調到 weak accept。若做不到，我建議改投 workshop，或改成以 code construction 為主、偏 IEEE Trans. Inf. Theory 或組合數學的期刊。
 
+## Round 2（針對目前 `paper.tex` 版本，2026-12-01）
+
+再讀一次修訂後的 `paper.tex`（同樣未讀程式碼）。**Overall 維持 Weak Reject（2/5）。**
+
+### 與 Round 1 對照
+
+| Round 1 項目 | 目前狀態 |
+|---|---|
+| M1 overlap 未評估 | **部分處理**：已把 overlap 從 contribution、Algorithm 1、Conclusion 移除，Algorithm 1 改成描述實際評估的 synchronous 版本。代價是 PPoPP 層面的 parallel 貢獻更薄（見 R2-1）。 |
+| M2 打不過 plain tabu | **未解決**：Conclusion 直接寫「plain GPU tabu solves the most trials」。 |
+| M3 budget sweep | **未解決**：Limitations 只寫「motivates evaluating a reduced host budget」。 |
+| M4 interference | **措辭已移除**：正文不再提 interference，改為說明 41 個 allocation failure 的替換。若干擾仍然存在，只是沒寫出來，審稿人一旦發現會更不利，應明確交代。 |
+| M5 56 個 bound 的歸因與時效 | **未解決**：仍是「historical public lower bounds」，也仍是 cumulative campaign。 |
+| M6 baseline、ablation | **未解決**：沒有 single-walk backbone 和 reseed-only 的 ablation。 |
+| M7 kernel | **小幅改善**：Table 3 的 reference 有了定義，但仍是 single-run，也沒有 profiling。 |
+| M8 novelty | **部分處理**：「adapt the difference-core idea」的說法已改為「motivates」，但仍未引用 CMSA 或 backbone-guided search。 |
+| Minor 8 Algorithm 1 | **已解決**。 |
+| Minor 9 venue | **未解決**：仍寫 PPoPP '26。 |
+| Minor 10 §7 A(28,10,7) | **已更換**：改為 A(55,8,7) 的 cross-batch 正面案例，但仍屬 anecdotal。 |
+
+### New Major Concerns
+
+**R2-1. 平行系統的貢獻不足以支撐 PPoPP。**
+移除 overlap 之後，剩下的 parallel 部分只有「GPU walks、GPU enumeration、同步呼叫 CPU」，加上 Table 3。Table 3 每個設定只有一次執行，沒有 Nsight 或 roofline 分析，也沒說明 walk 如何對應到 thread、warp 或 block，更沒有隨 walk 數量的 scaling。step ratio 0.14 代表 PT+D-core 只用了 plain PT 約 14% 的 step 數，在 300 秒下仍然多了 5.8 pts。這是目前最有說服力的訊號，但論文沒有接著做出 overlap 版本。
+
+**R2-2. 「fixed work」checkpoint 偏向 D-core。**
+§5.1 自己寫「Completion may add work between walk batches」。PT 最主要的正面結果（+6.9 pp）是在不計 completion 成本的 checkpoint 上量到的；換成 wall-clock 後只剩 +5.8 pp，CI 下界 0.5。建議以 wall-clock 為 primary metric，或在 fixed-work 下把 host node 數換算成等價的 walk work。
+
+**R2-3. Clique solver 的選擇與問題型態不符。**
+- 這裡要解的是 k-clique 的 **decision problem**，論文卻用 maximum-clique B&B（Tomita 2003, MCQ），等於多做了不必要的 optimization。應改用以 k 為 target 剪枝、找到就停的版本。
+- 也應與現代 solver（BBMC/bitset、MCS、MoMC、LMC）比較，或改用 SAT/CP。
+- 既然 §5.3 已診斷出 host clique 是瓶頸，這是成本最低、效益最高的修正。
+
+**R2-4. Completion 的歸因與淨效果之間有落差。**
+PT+D-core 有 101 次成功記為 completion 產生，但配對的淨增益只有 +36 trials（258→294）；tabu+D-core 有 56 次成功記為 completion 產生，淨效果卻是 −33。這表示 completion 主要是在替代原本也解得出來的 trial。正文應明確解釋，否則讀者會誤以為 completion 貢獻了 101 次成功。
+
+**R2-5. GPU enumeration 和 GPU clique heuristic 是黑盒。**
+「short exact check」與「GPU clique heuristic」沒有任何演算法描述。掃描 2×10¹¹ 個字需要多少時間、pool 碰到 2²⁰ 上限的比例、GPU heuristic 的成功率，也都沒有報告。對 PPoPP 而言，這些正是應該描述的 GPU 部分。
+
+### New Minor Concerns
+
+1. **「D-core」這個名稱沒有解釋。** 原文只寫「(D-core in the implementation)」，容易和圖論的 k-core/D-core 混淆，建議改名為 backbone completion 並統一用語。
+2. **Allocation failure。** 41 次 allocation failure 的原因是什麼？是否集中在某個 method（例如 D-core 佔用較多記憶體）？若有相關性，替換會造成 bias。
+3. **硬體資訊仍不完整。** CPU 型號與核心數、host solver 的 thread 數、Echols 執行的機器規格都沒有寫。
+4. **Target 層級的數據可以多用。** 「plain tabu 和 PT+D-core 各解 79 個 target，各自獨占 12 個」很有意思。若能找出各自擅長的 target 特徵，可以支撐 portfolio 的論點，也能回應 M2。
+5. **TTS（Minor 1）仍未修正。** Table 1 的 caption 有加註，但正文和 abstract 的比較仍容易誤讀。
+
+### Round 2 補充問題
+
+1. 換成 k-clique decision 版本或現代 solver 後，host 時間能下降多少？
+2. 在 fixed-work 下把 completion 的成本計入之後，PT 的提升還剩多少？
+3. 被記為 completion 產生的 101 次成功中，有幾次在 plain PT 的配對 trial 也成功了？
+4. Plain tabu 和 PT+D-core 各自獨占的 12 個 target 有什麼共同特徵（n、d、w、M、L 與上界的差距）？
+
+### 預期 rebuttal 的強弱
+
+| 質疑 | 可行回應 | 強度 |
+|---|---|---|
+| M2 不如 plain tabu | 主張 D-core 讓較弱的 PT 有顯著提升，並改用 portfolio 定位（兩者各自獨占 12 個 target） | 有 target 特徵分析時為**中**，否則**弱** |
+| M1/R2-1 沒有 overlap | 只能補實驗 | 有數據就**強** |
+| M3/R2-3 budget 與 solver | 補 budget sweep 與 k-clique decision 版本 | 實驗便宜，**強** |
+| R2-2 fixed-work | 改以 wall-clock 為主，把 fixed-work 降為次要指標 | 中 |
+| M5 bound 時效 | 對照最新的表格，並依方法拆分 56 個改進的來源 | 必須補 |
+| M8 novelty | 引用 CMSA，並說明 GPU 規模的 backbone 抽取與列舉 | 中 |
+| M6 Echols 硬體 | 補 multi-core CPU 版本或 cost-normalized 的比較 | 中 |
+
+### 投稿建議
+
+若要投 PPoPP '27 或後續的平行計算會議，最少要補三項：overlap 結果、budget/solver sweep，以及 kernel profiling 加上 scaling。補不了的話，建議改投 *Journal of Heuristics*、*Experimental Mathematics*，或 IPDPS/SC 的 workshop。
+
 ---
 
 ## Sources
@@ -129,3 +199,6 @@ Table 1 中最強的是**沒有加 D-core 的 plain GPU tabu**：300 秒 354/625
 - [Lysenstøen, A(23,6,10) and A(24,6,10) (arXiv:2607.19550)](https://arxiv.org/pdf/2607.19550)
 - [CHILS, SEA 2025 (LIPIcs)](https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.SEA.2025.22)
 - [CHILS preprint (arXiv:2412.14198)](https://arxiv.org/abs/2412.14198v2)
+- [CMSA: Blum et al., Construct, Merge, Solve & Adapt, Computers & Operations Research 2016](https://doi.org/10.1016/j.cor.2015.10.014)
+- [PPoPP 2026 CFP](https://www.sigplan.org/announce/2025-07-17-ppopp-2026/)
+- [PPoPP 2027 papers track](https://ppopp27.sigplan.org/track/PPoPP-2027-papers)
