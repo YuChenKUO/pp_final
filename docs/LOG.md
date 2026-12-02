@@ -63,3 +63,9 @@
   - 開跑前的 commit 718589f（12-01 21:10）的 `missing_experiments.md` 已寫明配對設計，以及「虛擬組合（Tabu → PT+D-core 對 Tabu → PT）」；同一個 commit 的 `benchmark.py` 也已把虛擬 portfolio 定義為各半預算。所以 portfolio 和它對 tabu→PT 的比較屬於事前規劃，上一輪寫成「事後選擇」是錯的，已改回。
   - Confirmatory 定為四項並做 Holm 校正：PT 整體 exact p = 2.1e-7（DP 完整枚舉，校正後 8e-7）、tabu 整體 0.42、tabu (10,8) 0.0625（5 個 target 時可達的最小值，校正後 0.125）、portfolio 對 tabu→PT 7e-4（校正後 0.002）。
   - 正文直說 D-core 對 tabu 沒有得到確認的效果。補上 portfolio 在 60/120 秒對 tabu+D-core 的比較（224 對 220、246 對 260）。Holm 的數字都標明是 adjusted p。「至少一個階段」改為只是點估計上的觀察。
+- 第四輪模擬審稿後修正：
+  - 更正上一筆：718589f 的 `benchmark.py` 只定義了 `portfolio_pt_dcore`、`portfolio_dcore_pt`，只能證明「各半預算、第二個方法從 seed code 重跑」這條規則是事先寫好的，證明不了成員。成員 tabu→PT+D-core 的唯一證據是 `missing_experiments.md` 第 131 行。
+  - 已查證論文資料只來自 pairs6（12-01 約 21:30 開跑，最早的 trial 檔案 21:32）、OOM 補跑（12-02 09:14 起）、pairs7-m1（12-02 01:22 開跑），全都晚於 718589f（21:10）；meow1 20:35 開跑的 pilot（`pairs-gpu*`）沒有使用。
+  - 論文中的「planned before the runs」改為「pre-specified before the runs reported here」，並寫明 (10,8) 假設和 portfolio 都是在同一批題目的早期開發 run 之後才選的，所以不獨立。
+  - §5.6 改為先陳述計畫中的 portfolio，互補性的數字改成事後描述。
+  - §5.1 加上「計畫原文可在審稿後向作者索取」。
