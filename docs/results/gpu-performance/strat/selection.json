@@ -1,0 +1,149 @@
+{
+ "rule": "one per non-empty (d, w tier, M tier) stratum; random.Random(20261201).choice over ids sorted; throughput target = best known size + 1 (max of snapshot, docs/results/lower-bounds.csv, results/found)",
+ "cases": [
+  {
+   "stratum": "8/w7-8/M1000-4000",
+   "id": "old233_33_8_8",
+   "n": 33,
+   "d": 8,
+   "w": 8,
+   "initial": 1788,
+   "phase1_target": 1789,
+   "best_known": 1852,
+   "throughput_M": 1853,
+   "swaps_per_tabu_step": 400
+  },
+  {
+   "stratum": "8/w7-8/M<1000",
+   "id": "old233_31_8_7",
+   "n": 31,
+   "d": 8,
+   "w": 7,
+   "initial": 475,
+   "phase1_target": 476,
+   "best_known": 480,
+   "throughput_M": 481,
+   "swaps_per_tabu_step": 336
+  },
+  {
+   "stratum": "8/w7-8/M>=4000",
+   "id": "old233_44_8_8",
+   "n": 44,
+   "d": 8,
+   "w": 8,
+   "initial": 7738,
+   "phase1_target": 7739,
+   "best_known": 7752,
+   "throughput_M": 7753,
+   "swaps_per_tabu_step": 576
+  },
+  {
+   "stratum": "8/w<=6/M1000-4000",
+   "id": "old233_56_8_6",
+   "n": 56,
+   "d": 8,
+   "w": 6,
+   "initial": 1163,
+   "phase1_target": 1164,
+   "best_known": 1167,
+   "throughput_M": 1168,
+   "swaps_per_tabu_step": 600
+  },
+  {
+   "stratum": "8/w<=6/M<1000",
+   "id": "old233_44_8_6",
+   "n": 44,
+   "d": 8,
+   "w": 6,
+   "initial": 470,
+   "phase1_target": 471,
+   "best_known": 577,
+   "throughput_M": 578,
+   "swaps_per_tabu_step": 456
+  },
+  {
+   "stratum": "8/w>=9/M1000-4000",
+   "id": "old233_26_8_12",
+   "n": 26,
+   "d": 8,
+   "w": 12,
+   "initial": 3070,
+   "phase1_target": 3071,
+   "best_known": 3074,
+   "throughput_M": 3075,
+   "swaps_per_tabu_step": 336
+  },
+  {
+   "stratum": "8/w>=9/M>=4000",
+   "id": "old233_28_8_14",
+   "n": 28,
+   "d": 8,
+   "w": 14,
+   "initial": 6359,
+   "phase1_target": 6360,
+   "best_known": 6392,
+   "throughput_M": 6393,
+   "swaps_per_tabu_step": 392
+  },
+  {
+   "stratum": "10/w7-8/M1000-4000",
+   "id": "old233_50_10_8",
+   "n": 50,
+   "d": 10,
+   "w": 8,
+   "initial": 1191,
+   "phase1_target": 1192,
+   "best_known": 1201,
+   "throughput_M": 1202,
+   "swaps_per_tabu_step": 672
+  },
+  {
+   "stratum": "10/w7-8/M<1000",
+   "id": "old233_47_10_8",
+   "n": 47,
+   "d": 10,
+   "w": 8,
+   "initial": 795,
+   "phase1_target": 796,
+   "best_known": 797,
+   "throughput_M": 798,
+   "swaps_per_tabu_step": 624
+  },
+  {
+   "stratum": "10/w7-8/M>=4000",
+   "id": "old233_63_10_8",
+   "n": 63,
+   "d": 10,
+   "w": 8,
+   "initial": 4228,
+   "phase1_target": 4229,
+   "best_known": 4232,
+   "throughput_M": 4233,
+   "swaps_per_tabu_step": 880
+  },
+  {
+   "stratum": "10/w<=6/M<1000",
+   "id": "old233_46_10_6",
+   "n": 46,
+   "d": 10,
+   "w": 6,
+   "initial": 60,
+   "phase1_target": 61,
+   "best_known": 61,
+   "throughput_M": 62,
+   "swaps_per_tabu_step": 480
+  },
+  {
+   "stratum": "10/w>=9/M<1000",
+   "id": "old233_26_10_12",
+   "n": 26,
+   "d": 10,
+   "w": 12,
+   "initial": 213,
+   "phase1_target": 214,
+   "best_known": 214,
+   "throughput_M": 215,
+   "swaps_per_tabu_step": 336
+  }
+ ]
+}
