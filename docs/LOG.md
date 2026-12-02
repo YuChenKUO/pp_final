@@ -51,3 +51,11 @@
 - Murphy 的 GPU 實驗都已結束：catchup（slot J、Lb 補跑）、`abl-m3tabu_e5-M` 正常完成。`abl-m3tabu_e7-M` 有 162/190 個 trial 因 Murphy GPU 3 被他人占滿記憶體而 CUDA OOM，作廢。
 - 以 `~/cw-ablation/run_e7_rerun.sh` 整組重跑 `dcore_b1m:dcore`（(10,8) 19 題 × 5 seeds）：前半在 Leibniz GPU 3（3080，CPU 4–7，`abl-m3tabu_e7-L3`），後半在 Leibniz GPU 2（3090，CPU 60–63，`abl-m3tabu_e7-L2`），binary `cwsa-718589f`。
 - Murphy 上只剩 CPU 實驗 `phase1-cpu8b1m-S0/S1`（13:00 時 251/315、234/310）。
+- 第二輪模擬審稿後修正論文（只改文字）：
+  - 統計方法統一改為 target 層級的 sign-flip permutation test。原本的 Wilcoxon 在 ties 很多時，exact 版和常態近似差很多：(10,8) tabu 分別是 0.062 和 0.034。
+  - 重算後：PT+D-core 對 PT 為 p = 2e-6；各組方向一致，但 Holm 校正後沒有一組單獨顯著。tabu 整體 p = 0.42。(10,7)/(10,8) 反轉的交互作用：pairs7 p = 0.02、pairs6 p = 0.004。shared GPU 上 (8,7) tabu 對 PT+D-core 是 7:2 個 target，p = 0.15。
+  - §5.1 寫明哪些是 confirmatory（各 engine 有無 D-core 的整體比較、(10,8) tabu 假設），其餘都是 exploratory。
+  - hu10 改為只寫 D-core 對兩個 engine 都有幫助，不再說「順序相同」。
+  - 時間預算段落移到 §5.3，加上四種設定的累積數字，不再寫因果。
+  - Portfolio：寫明 60/120 秒是 30+30、60+60；對 plain tabu 經六組 Holm 校正後 p = 0.002；「需要 D-core 在第二階段」改為「至少一個階段要有 D-core」。摘要和 intro 標明 exploratory，並寫出對 tabu+D-core 不顯著。
+  - (10,8) 假設寫明來自同一批題目的早期開發 run，所以不算獨立確認。
