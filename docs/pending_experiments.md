@@ -14,9 +14,10 @@ that version. 🔄 = already running (status as of 2026-12-02 ~02:00); still unc
 
 ## A. Main runs (all 117 targets)
 
-- [ ] 🔄 **A1. Four configurations**: tabu, tabu+D-core, PT, PT+D-core, multiple seeds, paired.
-  Running: `pairs6` (all 125 targets, so it covers the 117; 5 seeds; `gpu_tabu:dcore_b1m`, `pt:pt_dcore_b1m`; shared 3090s on Leibniz L1/L2/L5 and Turing T1/T2/T5; about half done) and `pairs7-m1` (`gpu_tabu:pt_dcore_b1m` direct pairs on the 37 (10,7)+(10,8) targets, dedicated 4090 on meow1 GPU 2; just started). Logs record backbone size per round and D-core stage times, but not the fraction of unreplaced seed words.
-  Fills:
+- [ ] **A1. Four configurations**: tabu, tabu+D-core, PT, PT+D-core, multiple seeds, paired.
+  **Runs done (2026-12-02 10:50).** `pairs6`: 125 targets × 5 seeds, `gpu_tabu:dcore_b1m` and `pt:pt_dcore_b1m`, shared 3090s; 20 trials lost to CUDA OOM were rerun as whole pairs on idle Leibniz 3090s, so 0 invalid. `pairs7-m1`: `gpu_tabu:pt_dcore_b1m` on 37 (10,7)+(10,8) targets, meow1 4090. Trials in `docs/results/pairs-trials.csv`, tables in `docs/results/pairs-summary.md`, script `docs/results/pairs_analysis.py`. See Updates for the headline numbers.
+  Fills below are still open (analysis and writing only, no new runs) except the one marked ✅:
+  - ✅ success at 300 s by configuration and (d,w), paired intervals: `pairs-summary.md` (not yet written into L183)
   - Abstract and intro main result, findings by (d,w) (L22, L36)
   - §5.3 success at 300 s, overall and by (d,w), paired intervals (L183)
   - Success versus time budget (L156), from log timestamps
@@ -75,3 +76,15 @@ that version. 🔄 = already running (status as of 2026-12-02 ~02:00); still unc
   m3pt_e7 never started (cases `old233_50_10_8`, `old233_58_10_8`); rerun them once a GPU is free.
 - **Deferred (⏸).** Measurements that need a clean, dedicated machine (kernel repeats C7, roofline C8, CPU/GPU
   throughput in C5) are not run for now.
+- **2026-12-02 10:50, A1 runs complete** (`docs/results/pairs-summary.md`). Primary 107 targets, 535 pairs per
+  comparison, exact sign test on discordant pairs, 95% CI = bootstrap over targets:
+  - PT+D-core vs PT: 255 vs 193 solved, discordant 67:5, +11.6 pp [+7.1, +16.6], p = 6e-15. Gains in (8,6) +27 pp,
+    (8,7) +9 pp, (10,7) +9 pp, (10,8) +20 pp; no (d,w) group where D-core loses significantly.
+  - tabu+D-core vs tabu: 265 vs 254, discordant 38:27, +2.1 pp [-2.4, +6.5], p = 0.22 overall. In (10,8)
+    discordant 13:0, +17 pp [+5.3, +33.3], p = 2.4e-4 (survives Bonferroni over the 17 (d,w) groups). (10,8) was the regime named before
+    these runs (critique M2), so this is the confirmatory test.
+  - pairs7, tabu vs PT+D-core (dedicated 4090): (10,8) 41 vs 51, discordant 0:10, p = 0.002; (10,7) 48 vs 33,
+    discordant 21:6, p = 0.006. The better engine depends on (d,w); supports engine selection by (d,w) (L207).
+  - Caveats: pairs6 ran on GPUs shared with other users' jobs; load hits both arms of a pair equally but slows
+    absolute times. The monitor's interference flag (pairs6 98%, pairs7 72% of trials) also counts the concurrent
+    partner arm as a foreign GPU process, so it does not measure outside load by itself. hu10 and local8 groups are in the summary, not pooled.

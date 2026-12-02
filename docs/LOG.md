@@ -20,3 +20,19 @@
 - 02:05 B2 開跑：PT a 在 Leibniz GPU3、PT b 在 Espresso、tabu a 在 Dijkstra（共用）、tabu b 在 Turing GPU0（共用）。Murphy GPU 2 已被別人占用。
 - 約 02:00 Lebron 連不上（No route to host），slot Lb 的 m3pt_e5 中斷、m3pt_e7 未跑（`old233_50_10_8`、`old233_58_10_8`），待補跑。
 - Phase 1 原始資料（約 253 MB、15,273 檔）已封存到 `~/cw-archive/phase1-old/` 並逐檔 md5 驗證；`docs/` 的封存副本與 commit 06be282 一致。
+
+## 12-02 08:50：Murphy 補跑 slot J、Lb 與 tabu 預算掃描
+
+- Slot J2（Joule）的 log 約 02:12 起停止，Joule ssh host key 驗證失敗，視為中斷；Lebron 仍 No route to host。
+- `~/cw-ablation/run_catchup.sh`（binary `cwsa-718589f`，設定同 `run_abl.sh`），Murphy 4090：
+  - GPU 0（CPU 0-3）`catchup`：`abl-m3pt_e5-Lb2`（`old233_58_10_8` seed 3-5）、`abl-m3pt_e7-Lb`、`abl-m6tabu_ro-J3`（`old233_62_10_8` seed 5）、`abl-m3pt_e5-J`、`abl-m3pt_e7-J`、`abl-m6tabu_si-J`。
+  - GPU 2（CPU 12-15）`abl-m3tabu_e5-M`：`dcore_b1m:dcore_b1e5`，(10,8) 19 題。
+  - GPU 3（CPU 28-31）`abl-m3tabu_e7-M`：`dcore_b1m:dcore`（預設 10^7），(10,8) 19 題。
+- CPU 避開 `phase1-cpu8b1m` 使用的 4-11、20-27 及其 SMT sibling。GPU 1 為他人占用。
+
+## 12-02 10:50：A1 配對實驗（pairs6、pairs7）完成
+
+- `pairs6` 6 個 slot 與 `pairs7-m1` 跑完。pairs6 有 20 個 trial 開跑時因共用 GPU 的 CUDA OOM 失敗（51_8_6、64_8_7、29_8_7、42_8_8、43_8_8、64_10_8），以 `~/cw-pairs-leibniz/run_pairs6_fix.sh` 在 Leibniz GPU 4、5（閒置 3090）整對重跑 15 對，輸出 `pairs6-L{A,B}fix-*`；分析時以重跑取代原 pair，最後 0 個無效 trial。
+- pairs7 原始結果從 meow1 複製到 `~/cw-pairs-meow1/pairs7-m1`。
+- 新增 `docs/results/pairs_analysis.py`、`pairs-trials.csv`、`pairs-summary.md`。主要結果（107 題 primary，每組 535 對）：PT+D-core 對 PT +11.6 pp（p = 6e-15）；tabu+D-core 對 tabu 整體 +2.1 pp（不顯著），(10,8) +17 pp（13:0，p = 2.4e-4）；pairs7 中 PT+D-core 在 (10,8) 勝 tabu、在 (10,7) 輸 tabu。細節見 `pending_experiments.md` Updates。
+- interference flag 會把同卡配對的另一側算成 foreign GPU process，不能單獨當外部負載指標。
