@@ -36,3 +36,5 @@
 - pairs7 原始結果從 meow1 複製到 `~/cw-pairs-meow1/pairs7-m1`。
 - 新增 `docs/results/pairs_analysis.py`、`pairs-trials.csv`、`pairs-summary.md`。主要結果（107 題 primary，每組 535 對）：PT+D-core 對 PT +11.6 pp（p = 6e-15）；tabu+D-core 對 tabu 整體 +2.1 pp（不顯著），(10,8) +17 pp（13:0，p = 2.4e-4）；pairs7 中 PT+D-core 在 (10,8) 勝 tabu、在 (10,7) 輸 tabu。細節見 `pending_experiments.md` Updates。
 - interference flag 會把同卡配對的另一側算成 foreign GPU process，不能單獨當外部負載指標。
+- 排除配對另一側後的外部干擾：Turing slot 100% 的 trial 有別人的 GPU process，Leibniz 39–82%，且 Leibniz 分配核心或 SMT sibling 上別人的 CPU 負載中位數約 78%；pairs7 沒有外部 GPU process。
+- 約 11:30 開 `pairs8-m1`（`~/cw-pairs/run_pairs8.sh`，meow1 GPU 2，CPU 24–27，binary `cwsa-6794cb6`）：`gpu_tabu:pt_dcore_b1m` 直接配對，(8,7) 26 題 × 5 seeds，用來確認 pairs6 中 PT+D-core 在 (8,7) 勝過 tabu 的結果，約 6–10 小時。

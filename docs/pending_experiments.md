@@ -88,3 +88,10 @@ that version. 🔄 = already running (status as of 2026-12-02 ~02:00); still unc
   - Caveats: pairs6 ran on GPUs shared with other users' jobs; load hits both arms of a pair equally but slows
     absolute times. The monitor's interference flag (pairs6 98%, pairs7 72% of trials) also counts the concurrent
     partner arm as a foreign GPU process, so it does not measure outside load by itself. hu10 and local8 groups are in the summary, not pooled.
+- **2026-12-02 ~11:30, interference in pairs6 and the (8,7) check.** Excluding the partner arm, outside GPU
+  processes were present in 100% of Turing trials and 39–82% of Leibniz trials; Leibniz trials also had heavy
+  foreign CPU load on their cores or SMT siblings (median ~78%), which can slow the D-core clique search more than
+  the plain arm. pairs7 (meow1 4090) had none. pairs6 tabu vs PT+D-core are in different pairs, so their
+  comparison is not interference-matched: (8,7) favors PT+D-core there (discordant 3:16), but only (10,7)/(10,8)
+  have a direct dedicated-GPU test. 🔄 `pairs8-m1`: `gpu_tabu:pt_dcore_b1m` on the 26 (8,7) targets, 5 seeds,
+  meow1 GPU 2 (same GPU, CPUs 24–27 and binary as pairs7), `~/cw-pairs/run_pairs8.sh`, started ~11:30, about 6–10 h.
