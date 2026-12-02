@@ -44,3 +44,4 @@
 - `paper.tex` 填入：摘要與 intro 主結果（新增 Portfolio 貢獻）、§5.1 配對與統計（硬體寫為共用 cluster 的 3090，直接配對為獨占 4090）、§5.2 成功數隨時間、§5.3 Table `tab:regime` 與配對區間、§5.6 portfolio、限制、結論。
 - Portfolio 固定為 tabu 150 s → PT+D-core 150 s，由 trial 紀錄模擬：285 vs tabu 254（36:5，p = 8e-7）；對照 tabu→tabu（換 seed）256、tabu→PT 258，因此增益來自 D-core。(10,13) 少 1 次，五個大組都沒有變差。
 - 仍為 `\pending`：(8,7) 獨占 GPU 直接配對（pairs8 跑中）、portfolio 實跑、Echols、ablation、D-core 回合機制、M2/M6、near-subset 組。
+- 模擬審稿（另一個 session）後修正論文：p 值改為 target 層級的 Wilcoxon signed-rank（五個 seed 算一個觀察值）。PT+D-core 對 PT 仍顯著（28:2 個 target，p = 2.6e-7），portfolio 對 tabu 仍顯著（20:4，p = 3e-4）；tabu+D-core 在 (10,8) 變為 p = 0.06（5:0 個 target），從摘要移除。Portfolio 對 tabu+D-core（265）不顯著（p = 0.06），把「勝過最強單一 engine」改為「勝過 plain tabu」。Engine 依 (d,w) 反轉以 Mann-Whitney 交互作用檢定：pairs7 p = 0.04、pairs6 p = 0.008。Portfolio 沒有開跑前的 commit 紀錄，改寫為事後選擇並列出全部六個 50/50 組合（Holm 校正後僅 tabu+D-core|PT+D-core 對 tabu+D-core 顯著）；(10,8) 假設可引 commit 718589f（12-01 21:10，早於 pairs6 開跑）。
