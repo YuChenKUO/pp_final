@@ -205,7 +205,7 @@ PT   & 7753 &  9.2 &      &      & 42.5 \\
 \end{table}
 
 \paragraph{Same search on CPU and GPU.}
-A CPU port runs the same search with one thread per core. Building it with \texttt{-march=native} and link-time optimization did not change its speed. On the 12 throughput targets, the port scales by 8.7\(\times\) (tabu) and 5.9\(\times\) (PT) from 1 to 16 threads on 8 performance and 8 efficiency cores. One RTX 4090 with 2,048 walks delivers a median of 186\(\times\) (range 128--269) the tabu throughput of these 16 threads and 84\(\times\) (77--111) the PT throughput. This compares one GPU with one host, not equal hardware. \pending{Same-algorithm CPU vs.\ GPU success on the benchmark.}
+A CPU port runs the same search with one thread per core. Building it with \texttt{-march=native} and link-time optimization did not change its speed. On the 12 throughput targets, the port scales by 8.7\(\times\) (tabu) and 5.9\(\times\) (PT) from 1 to 16 threads on 8 performance and 8 efficiency cores. One RTX 4090 with 2,048 walks delivers a median of 186\(\times\) (range 128--269) the tabu throughput of these 16 threads and 84\(\times\) (77--111) the PT throughput. This compares one GPU with one host, not equal hardware. Throughput is not time to solution: walks on the GPU run the same moves faster, but whether a target is solved also depends on the walk count, the budget, and the target, so a throughput ratio does not imply an equal ratio in success or solve time. \pending{Same-algorithm CPU vs.\ GPU success on the benchmark.}
 
 \paragraph{Comparison with an external CPU baseline.}
 \pending{Echols~\cite{echols2026} on the benchmark targets, worker count and hardware stated; CPU tabu port vs.\ Echols on equal cores.}

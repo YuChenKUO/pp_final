@@ -106,6 +106,8 @@ METHODS = {
         best_ever=True,
     ),
     "cpu_pt_dcore": dict(device="cpu", args=["-pt", "0.3", "3.0", "-dcore", "10"]),
+    # The CPU port of gpu_tabu, for the same-host CPU vs GPU success comparison.
+    "cpu_tabu": dict(device="cpu", args=["-tabu"]),
     # The CPU port of pt_dcore_b1m (same arguments), for the same-hardware comparison with Echols.
     "cpu_pt_dcore_b1m": dict(
         device="cpu", args=["-pt", "0.3", "3.0", "-dcore", "10", "-clique-budget", "1000000"]
