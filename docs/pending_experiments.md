@@ -31,11 +31,11 @@ that version. 🔄 = already running (status as of 2026-12-02 ~02:00); still unc
 
 ## B. Ablations (subset of groups, L188)
 
-- [ ] 🔄 **B2. Consensus**: single-walk variant with equivalent shrinking (L191). See Updates.
-- [ ] 🔄 **B3. Completion**: reseed-only variant (L194).
-  Running/partly done: `~/cw-ablation`, (10,8) only, PT and tabu, concurrent with full D-core on the same GPU. Slots D, L3 done; Lb finishing; slot J lost to a Joule reboot and must be rerun. Consensus single-walk runs (old variant, without shrinking) are in the same batch.
-- [ ] 🔄 **B4. Node budget**: 10^5, 10^6, 10^7 host nodes (L197); 10^6 reuses A1.
-  Running/partly done: PT only, (10,8) only, in the same `~/cw-ablation` batch (`m3pt_e5`, `m3pt_e7`). Tabu not started.
+Written into `paper.tex` §5.4 (Table `tab:ablation`) on 2026-12-02 from `docs/results/ablation-summary.md`.
+- [x] **B2. Consensus**: size-matched single walk; PT 64 vs 46 (0:8 targets, p = 0.008), tabu 66 vs 54 (1:5, p = 0.16).
+- [x] **B3. Completion**: reseed-only; PT 65 vs 47 (0:7, p = 0.016), tabu 64 vs 53 (0:6, p = 0.031).
+- [ ] 🔄 **B4. Node budget**: PT 1e5/1e7 within two trials of 1e6; tabu 1e5 65 vs 60 (4:0, p = 0.13). Tabu 1e7
+  rerunning on Leibniz GPU 2/3 (`abl-m3tabu_e7-L{2,3}`; the Murphy run lost 162/190 trials to OOM), `\pending` in §5.4.
 
 ## C. System and baselines
 
