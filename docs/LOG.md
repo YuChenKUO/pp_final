@@ -83,3 +83,4 @@
 - 實際 portfolio：`~/cw-port/run_port.sh`，配對 `portfolio_tabu_pt:portfolio_tabu_pt_dcore_b1m`，107 題 primary，新的 seed 6–10，binary `cwsa-6794cb6`（與 pairs6 相同）。分在 Leibniz GPU 4、5（CPU 44–47、52–55）和 Turing GPU 0、2（CPU 40–43、48–51），輸出 `port-{LG4,LG5,TG0,TG2}`，約 14:00 開跑。
 - C6 Echols：已有 11/29 的 `phase1-echols-rerun`（core 4–11，125 題 × 5 seeds）。為了和 C5 同條件，`scratch/run_echols_after_c5.sh` 會在 C5 結束後自動以相同的兩個 socket（4–11、20–27）、相同題目分配重跑，輸出 `phase1-echols8-S{0,1}`，約一天。
 - Ablation 寫入論文 §5.4（Table `tab:ablation`）、摘要和 intro。寫明 19 題 (10,8)、95 對、GPU 混用但只做 pair 內比較；ablation 屬 exploratory，7 個比較經 Holm 校正後沒有一個 < 0.05，因此以方向和 per-target 的一致性來解讀。tabu 1e7 仍標 `\pending`。
+- Reviewer 要求列出所有剩餘實驗（清單已傳給 reviewer session）。順手修正：sign-flip 檢定全部改為 DP 精確計算（只有一個 Holm 值 0.052 → 0.051）；交互作用檢定註明 2×10^5 次 permutation；quick check 固定 10^5 nodes，所以 10^5 節點的 ablation 實際上等於拿掉非同步 host search，§5.4 已寫明。tabu 的 single walk 與 reseed-only 都是 64 對 53，是兩組不同配對的巧合，不是複製錯誤。
