@@ -59,3 +59,7 @@
   - 時間預算段落移到 §5.3，加上四種設定的累積數字，不再寫因果。
   - Portfolio：寫明 60/120 秒是 30+30、60+60；對 plain tabu 經六組 Holm 校正後 p = 0.002；「需要 D-core 在第二階段」改為「至少一個階段要有 D-core」。摘要和 intro 標明 exploratory，並寫出對 tabu+D-core 不顯著。
   - (10,8) 假設寫明來自同一批題目的早期開發 run，所以不算獨立確認。
+- 第三輪模擬審稿後修正：
+  - 開跑前的 commit 718589f（12-01 21:10）的 `missing_experiments.md` 已寫明配對設計，以及「虛擬組合（Tabu → PT+D-core 對 Tabu → PT）」；同一個 commit 的 `benchmark.py` 也已把虛擬 portfolio 定義為各半預算。所以 portfolio 和它對 tabu→PT 的比較屬於事前規劃，上一輪寫成「事後選擇」是錯的，已改回。
+  - Confirmatory 定為四項並做 Holm 校正：PT 整體 exact p = 2.1e-7（DP 完整枚舉，校正後 8e-7）、tabu 整體 0.42、tabu (10,8) 0.0625（5 個 target 時可達的最小值，校正後 0.125）、portfolio 對 tabu→PT 7e-4（校正後 0.002）。
+  - 正文直說 D-core 對 tabu 沒有得到確認的效果。補上 portfolio 在 60/120 秒對 tabu+D-core 的比較（224 對 220、246 對 260）。Holm 的數字都標明是 adjusted p。「至少一個階段」改為只是點估計上的觀察。
