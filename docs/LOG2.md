@@ -4,6 +4,19 @@
 
 機器：sslab-rtx4090，一張 RTX 4090（24 GB，72 MB L2，driver 595.99.02），共用工作站。每個量測都單獨使用 GPU，開跑前後檢查其他使用者的 GPU process，有的話等待或標記 `foreign=1`，不拿來報速度。host 端綁在固定的實體 P-core 上。
 
+## 12-02 19:40：GPU pool heuristic ablation 結果
+
+- 15:27–約 19:30 跑完，93 對、186 trial，沒有錯誤；每對只看到兩邊自己的 GPU process，沒有其他使用者。
+- 結果與假設相反：拿掉 heuristic 後 walks 確實多走（兩邊都沒解出的 35 對，步數中位數 1.36 倍），但成功數下降：(10,7) 30 → 24（0:6 個 target，exact sign-flip p = 0.031），(8,6) 27 → 27，合計 57 → 51（1:7，p = 0.070）。完整版有 6 次成功是 GPU heuristic 直接補出，拿掉後 host clique 只補出 3 次。
+- 結論：heuristic 值得它造成的暫停；暫停成本不能解釋 D-core 對 tabu 沒有確認的效果。論文 §5.3 原本寫「consistent with the cost of pausing the walks」已改為指向這個 ablation，§5.4 新增「GPU pool heuristic」段落（exploratory）。
+- `benchmark.py` 新增 method `dcore_b1m_dgpu0`（`dcore_b1m` 加 `-dgpu 0`）。分析腳本 `docs/results/gpu-performance/dgpu_ablation.py`，資料 `gpu-dgpu-ablation.csv`。
+
+## 12-02 15:27：GPU pool heuristic ablation（`-dgpu 0`）開跑
+
+- 目的：§3 量到未解出的 run 有 11–30% 時間 walks 在等 GPU pool heuristic（每輪跑滿 `-dgpu` 3 秒、每 10 秒一輪）。論文推測 tabu+D-core 在 (10,7) 等組稍落後 tabu 是暫停成本造成的；這組檢驗拿掉 heuristic 是否改善 tabu+D-core，也補上 ablation 中唯一沒測的元件。
+- 設定：`benchmark.py --pairs dcore_b1m:dcore_b1m_dgpu0`（新增 method `dcore_b1m_dgpu0` = `dcore_b1m` 加 `-dgpu 0`），同一張 GPU 上成對同時跑，(10,7) 17 題與 (8,6) 14 題（皆 primary），seeds 1–3（與 pairs6 重疊，可對照 plain tabu），300 秒，`--cpu-workers 4 --cpus 4,6,8,10`。binary `cwsa_5d525ec`（預設流程與 `cwsa-6794cb6` 相同）。sslab-rtx4090 獨占 4090。
+- 輸出 `scratch/gpu_perf/b_dgpu0_20261202/`，93 對，最壞約 7.75 小時，預計 12-02 晚上完成。屬 exploratory，以 target 層級的方向與一致性解讀。
+
 ## 12-02：ncu stall 細項，論文 abstract 與 intro 數字
 
 - 從 ncu 報告的 raw 頁面取出 warp stall 細項（`ncu_stalls.py`，`gpu-ncu-stalls.csv`）。tabu 最終版每發一個指令等 20.6 cycles，其中一半是 block 內各階段之間的 barrier（M=62 時 66%，M=7753 時 32%），對應論文 C1「每一步工作量少、下一步要等這一步做完」，也解釋了小 M 用 128 threads 比較快。PT 的 block kernel 與 GPU pool heuristic 主要在等從 L2 回來的 global load（long scoreboard 37% 與 72%）。已寫進 §5.2 的 Nsight 段落。

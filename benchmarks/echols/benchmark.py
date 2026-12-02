@@ -72,6 +72,11 @@ METHODS = {
     # Timed D-core with a 10^6-node host clique budget (Phase 1 used 10^7, and no budget-exhausted
     # round ever completed a code; the largest completion took 385,058 nodes).
     "dcore_b1m": dict(device="gpu", args=["-dcore", "10", "-clique-budget", "1000000"], best_ever=True),
+    # GPU-pool-heuristic ablation: dcore_b1m without the GPU pool heuristic (-dgpu 0). The heuristic runs
+    # for up to 3 s per round while the walks wait; pools go straight to the quick check and host search.
+    "dcore_b1m_dgpu0": dict(
+        device="gpu", args=["-dcore", "10", "-clique-budget", "1000000", "-dgpu", "0"], best_ever=True
+    ),
     "pt_dcore_b1m": dict(
         device="gpu", args=["-pt", "0.3", "3.0", "-dcore", "10", "-clique-budget", "1000000"], best_ever=True
     ),

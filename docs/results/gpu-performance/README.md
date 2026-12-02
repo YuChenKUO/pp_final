@@ -176,8 +176,7 @@ clique search runs beside the walks and is not counted.
   pause approaches 30%. Example: 56_8_6 tabu, 28 of 29 rounds ran the heuristic and it took 28% of the run. On
   63_10_8 and 64_10_8 enumeration adds 17–22% (C(63,8) and C(64,8) ≈ 4×10⁹ words per round).
 - Initialisation before the first walk kernel takes at most 0.31 s and host–device copies at most 0.23 s per run.
-- **Implication:** a step budget for the heuristic (the deterministic mode already has `-pool-iters`) or a smaller
-  `-dgpu` would return most of this time to the walks. This was not measured here.
+- Removing the heuristic returns this time to the walks but lowers success (Section 9).
 
 ## 6. Load balance of candidate enumeration
 
@@ -212,11 +211,32 @@ Two or four concurrent tabu or PT jobs on one GPU lower aggregate throughput by 
 [data](gpu-jobs-per-gpu.csv)). This bears on paired runs that share a GPU. The `pt_dcore_sync` rows of that file
 use the old synchronous mode and are not current.
 
+## 9. GPU pool heuristic ablation
+
+Section 5 found the GPU pool heuristic behind most of the pause. This tests whether removing it helps
+tabu+D-core: `benchmark.py --pairs dcore_b1m:dcore_b1m_dgpu0` (the new method adds `-dgpu 0`), the 17 (10,7) and
+14 (8,6) primary targets, seeds 1–3, 300 s, both arms concurrently on the dedicated 4090, 93 pairs
+([per-target data](gpu-dgpu-ablation.csv), [analysis](dgpu_ablation.py)). No pair saw a third GPU process.
+
+| group | full D-core | without heuristic | targets better / worse without | exact sign-flip p |
+|---|---:|---:|---:|---:|
+| (10,7) | 30/51 | 24/51 | 0 / 6 | 0.031 |
+| (8,6) | 27/42 | 27/42 | 1 / 1 | 1.0 |
+| all | 57/93 | 51/93 | 1 / 7 | 0.070 |
+
+- The pause is real: where neither arm solves, the walks make 1.36× as many moves without the heuristic (median,
+  1.00–1.50).
+- Success still falls. Six successes of full D-core come from the heuristic itself; without it the host clique
+  search completes three. On these targets the heuristic pays for its pause, so the pause does not explain why
+  D-core is not confirmed for tabu. Exploratory, like the other ablations.
+- For reference, pairs6 with the same seeds solved 27 (tabu) and 28 (tabu+D-core) on (10,7), and 28 and 28 on
+  (8,6), on shared RTX 3090s.
+
 ## Not measured
 
 - The node budgets 10⁵ and 10⁷, single-walk consensus and reseed-only variants (running elsewhere).
 - Multi-GPU scaling (one GPU here) and other GPU models (RTX 3090, sm_86).
-- A step budget for the GPU pool heuristic in time mode.
+- A shorter, nonzero time cap for the GPU pool heuristic (only 3 s and 0 were compared).
 
 ## Files and reproduction
 
@@ -232,6 +252,7 @@ use the old synchronous mode and are not current.
 | `gpu-strat-pool-scan-balance.csv`, `gpu-pool-scan-balance.csv` | Section 6 |
 | `gpu-cpu-port.csv` | Section 7 |
 | `gpu-jobs-per-gpu.csv` | Section 8 |
+| `gpu-dgpu-ablation.csv`, `dgpu_ablation.py` | Section 9: solved seeds per target and arm, and the analysis |
 | `gpu-kernel-variants.csv`, `gpu-strat-kernel-variants.csv` | Kernel variants on four sizes and twelve instances (rounds 1–2) |
 | `strat/selection.json`, `strat/selection23.json`, `gpu-strat-selection.csv` | Instances and targets |
 | `run_round4.py` (+ `run_round3.py`, `run_all.py`) | Round 4 driver and the helpers it imports |
