@@ -38,3 +38,9 @@
 - interference flag 會把同卡配對的另一側算成 foreign GPU process，不能單獨當外部負載指標。
 - 排除配對另一側後的外部干擾：Turing slot 100% 的 trial 有別人的 GPU process，Leibniz 39–82%，且 Leibniz 分配核心或 SMT sibling 上別人的 CPU 負載中位數約 78%；pairs7 沒有外部 GPU process。
 - 約 11:30 開 `pairs8-m1`（`~/cw-pairs/run_pairs8.sh`，meow1 GPU 2，CPU 24–27，binary `cwsa-6794cb6`）：`gpu_tabu:pt_dcore_b1m` 直接配對，(8,7) 26 題 × 5 seeds，用來確認 pairs6 中 PT+D-core 在 (8,7) 勝過 tabu 的結果，約 6–10 小時。
+
+## 12-02：論文補上 A1 主結果與 portfolio
+
+- `paper.tex` 填入：摘要與 intro 主結果（新增 Portfolio 貢獻）、§5.1 配對與統計（硬體寫為共用 cluster 的 3090，直接配對為獨占 4090）、§5.2 成功數隨時間、§5.3 Table `tab:regime` 與配對區間、§5.6 portfolio、限制、結論。
+- Portfolio 固定為 tabu 150 s → PT+D-core 150 s，由 trial 紀錄模擬：285 vs tabu 254（36:5，p = 8e-7）；對照 tabu→tabu（換 seed）256、tabu→PT 258，因此增益來自 D-core。(10,13) 少 1 次，五個大組都沒有變差。
+- 仍為 `\pending`：(8,7) 獨占 GPU 直接配對（pairs8 跑中）、portfolio 實跑、Echols、ablation、D-core 回合機制、M2/M6、near-subset 組。

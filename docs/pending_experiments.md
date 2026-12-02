@@ -16,17 +16,18 @@ that version. 🔄 = already running (status as of 2026-12-02 ~02:00); still unc
 
 - [ ] **A1. Four configurations**: tabu, tabu+D-core, PT, PT+D-core, multiple seeds, paired.
   **Runs done (2026-12-02 10:50).** `pairs6`: 125 targets × 5 seeds, `gpu_tabu:dcore_b1m` and `pt:pt_dcore_b1m`, shared 3090s; 20 trials lost to CUDA OOM were rerun as whole pairs on idle Leibniz 3090s, so 0 invalid. `pairs7-m1`: `gpu_tabu:pt_dcore_b1m` on 37 (10,7)+(10,8) targets, meow1 4090. Trials in `docs/results/pairs-trials.csv`, tables in `docs/results/pairs-summary.md`, script `docs/results/pairs_analysis.py`. See Updates for the headline numbers.
-  Fills below are still open (analysis and writing only, no new runs) except the one marked ✅:
-  - ✅ success at 300 s by configuration and (d,w), paired intervals: `pairs-summary.md` (not yet written into L183)
-  - Abstract and intro main result, findings by (d,w) (L22, L36)
-  - §5.3 success at 300 s, overall and by (d,w), paired intervals (L183)
-  - Success versus time budget (L156), from log timestamps
+  Written into `paper.tex` on 2026-12-02 (✅); the rest is analysis and writing only, no new runs, except where noted:
+  - ✅ Abstract and intro main result, findings by (d,w), new Portfolio contribution bullet
+  - ✅ §5.3 Table `tab:regime` and paired intervals; ✅ success versus time budget (§5.2, from `success_seconds`)
+  - ✅ §5.6 targets solved per configuration and union; fixed tabu→PT+D-core portfolio with two controls
+    (replaces held-out engine selection, since the portfolio is not tuned per group)
+  - ✅ Pairing, hardware (shared 3090s, dedicated 4090 for direct pairs), seeds and statistics (§5.1); limitations
+  - 🔄 (8,7) direct dedicated-GPU pairs: `pairs8-m1` running, `\pending` in §5.3
+  - Portfolio run as a single process (currently simulated from trial records), `\pending` in §5.6; needs a wrapper and a run
   - §5.5 D-core round outcomes by (d,w) (L202), needs a new analysis script (the Phase 1 `dcore_mechanism.py` was archived to `~/cw-archive/phase1-old/`)
   - M2: mean |B| and k at first trigger and across rounds, fraction of unreplaced seed words (L83)
   - M6: fraction of the budget with walks paused by D-core, by engine and group (L99)
-  - §5.6 targets solved per configuration, union, held-out (d,w) engine selection (L207)
   - Separate group for the 21 near-subset start codes (L145), analysis only
-  - Record hardware, load control, seeds, pairing and statistics (L147)
 
 ## B. Ablations (subset of groups, L188)
 
