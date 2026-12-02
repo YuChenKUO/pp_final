@@ -96,7 +96,7 @@ A round that ends without a completion or a proof reseeds walks from the backbon
 
 \subsection{Asynchronous rounds}
 
-A round starts at most every 10 seconds. The walks pause while their snapshots are copied, the backbone is built, the pool is enumerated, the quick check runs, and the GPU pool heuristic runs. The host clique search, with a budget of \(10^6\) nodes, then runs in a background thread while the walks continue. At most one host search is in flight. A trigger that arrives while one is running is skipped. The walks poll for the result between batches and apply it when it arrives. A reseed therefore uses the backbone from the start of the round, which may be stale by then. The host clique search is single-threaded, so most host cores stay idle. \pending{Fraction of the 300-second budget during which the walks are paused by D-core, by engine and group.}
+A round starts at most every 10 seconds. The walks pause while their snapshots are copied, the backbone is built, the pool is enumerated, the quick check runs, and the GPU pool heuristic runs. The host clique search, with a budget of \(10^6\) nodes, then runs in a background thread while the walks continue. At most one host search is in flight. A trigger that arrives while one is running is skipped. The walks poll for the result between batches and apply it when it arrives. A reseed therefore uses the backbone from the start of the round, which may be stale by then. The host clique search is single-threaded, so most host cores stay idle. We traced 92 runs of this mode with Nsight Systems: 23 stratified targets (Section~\ref{sec:gpu-system}), two seeds, both engines, 300 seconds each, on a dedicated RTX 4090. The median run pauses its walks for 0.2\% (tabu) and 0.4\% (PT) of its duration, and 42 of the 92 runs solve their target. Unsolved runs pause for a median of 11--29\% in each \(d=8\) group and 25--30\% for \((10,13)\), and up to 48\% in single runs, while \((10,6)\) and \((10,12)\) stay near zero. Most of this pause is the GPU pool heuristic. It runs to its 3-second time cap in most rounds, and rounds start every 10 seconds. On the two targets with \(\binom{63}{8}\) and \(\binom{64}{8}\) candidate words, enumeration adds 17--22\% of the run.
 
 \begin{algorithm}[t]
 \caption{One D-core round. The CPU clique search (line 11) runs in a background thread, and its outcome is applied when it arrives. The quick exact check that can skip line 8 is omitted.}
@@ -151,28 +151,36 @@ The search parameters below were set during development, which used some of the 
 
 \paragraph{Kernel throughput.}
 
-Table~\ref{tab:gpu} reports fixed-work measurements at two code sizes with 2,048 walks on an RTX 4090, with one reported run per configuration. \pending{Repeated runs with variance.} The tabu reference is our own earlier kernel. It uses 128 threads and reserves space for the full near lists in shared memory. At \(M=3{,}731\) this limits theoretical occupancy to 8.3\% because one block fits per SM, although the lists hold at most about 360 words. Capping the shared portion at 512 entries raises throughput from 2.7 to 6.4 million steps per second. The bit-sliced scan raises it to 13.6, and 256 threads to 18.1. Nsight Compute then reports 82--87\% SM throughput for the tuned tabu kernel during profiling. The PT reference is the original default kernel. At \(M=353\), that kernel already reaches the selected throughput of 554 million proposals per second. The selected PT kernel at \(M=3{,}731\) uses a block layout. It reaches 74\% SM throughput and 90\% occupancy. Tabu steps and PT proposals carry different amounts of work.
+We measure throughput on 12 targets, one from each non-empty stratum of \(d\), \(w\) (at most 6, 7--8, at least 9) and target size (below 1,000, up to 3,999, and larger), drawn without regard to outcomes. Each rate is the steady state of two fixed-work runs with the same seed, so start-up cancels. Every configuration was run three times on an otherwise idle RTX 4090 with 2,048 walks. The coefficient of variation is at most 0.74\%. Table~\ref{tab:gpu} shows four of the targets.
 
-Both kernels received the same tuning pass under a rule that preserved search behavior: PT runs were checked to reproduce the same trajectories bit for bit, and tabu changes were checked against a full recomputation of the walk state. \pending{Walk-to-block mapping and per-walk memory; comparison with a roofline bound.} Tabu uses standard techniques to reduce shared-memory use, scan with bit slicing, and adjust the block size. Most of the measured gain comes from lifting the shared-memory occupancy limit. PT checks each proposal against all \(M\) words, which sets a floor of \(O(M)\) work per proposal. \pending{Success versus time budget for both engines, from the new runs.}
+The tabu reference is our own earlier kernel. It uses 128 threads and reserves space for the full near lists in shared memory, which limits theoretical occupancy to 8.3\% (one block per SM) from \(M=3{,}075\) on, and exceeds the shared memory of a block for \(M\ge 6{,}393\). Capping the shared portion at 512 entries matters once the full lists limit occupancy, by 1.6--3.0\(\times\) from \(M=1{,}853\) on. The bit-sliced scan then adds 1.5--2.3\(\times\) at every size, and 256 threads add 11--47\% from \(M=481\) on. Overall the selected kernel is 6.8\(\times\) faster than the reference at \(M=4{,}233\). For the two smallest targets (\(M\le 215\)), 128 threads are 1.4--1.5\(\times\) faster than the selected 256. The PT reference is the original warp-per-walk kernel. The selected rule keeps it below \(M=1{,}024\) and switches to one block per walk above. It is within 8\% of the best variant on all 12 targets, and with 256 threads per block it is 3.9\(\times\) faster than with 128 at \(M\ge 6{,}393\). Tabu steps and PT proposals carry different amounts of work.
+
+Both kernels received the same tuning pass under a rule that preserved search behavior: PT runs were checked to reproduce the same trajectories bit for bit, and tabu changes were checked against a full recomputation of the walk state. A tabu walk occupies one 256-thread block and keeps its near lists in shared memory, spilling beyond 512 entries to global memory. Its device memory grows from 12\,KiB per walk at \(M=62\) to 1.6\,MiB at \(M=7{,}753\), so 16,384 tabu walks no longer fit in 24\,GB from \(M=7{,}753\) on. PT stores about 12 bytes per word (the word and its conflict count), 91\,KiB per walk at \(M=7{,}753\). PT checks each proposal against all \(M\) words, which sets a floor of \(O(M)\) work per proposal.
+
+Nsight Compute on the 12 targets places both engines in the L2 cache rather than at a memory or compute roof. L2 hit rates are about 99.9\%, and DRAM throughput stays below 1\% of peak except for PT at \(M=7{,}753\) (6\%). The kernels issue integer and population-count instructions, so a floating-point roofline does not apply. Over half of the scheduler cycles have no eligible warp, and a tabu warp waits about 20 cycles per issued instruction, which indicates latency-bound execution. The tuned tabu kernel reaches 64--75\% achieved occupancy but only 39--43\% SM throughput, below the slower variants without bit slicing (76--89\%). The sliced scan removes instructions, so SM throughput is not a measure of efficiency here. The selected PT kernel reaches a median of 68\% SM throughput and 77\% achieved occupancy. The warp-per-walk kernel used below \(M=1{,}024\) reaches about 30\%, limited by 61 registers per thread. The working set also explains a drop at large \(M\): at \(M=12{,}649\), PT falls from 18.6 to 7.0 million proposals per second between 512 and 1,024 walks, where the walks' words and conflict counts (about 152\,KB each) outgrow the 72\,MB L2. With 2,048 walks, both engines reach 65--98\% of the best total throughput we measured between 256 and 16,384 walks. \pending{Success versus time budget for both engines, from the new runs.}
 
 \begin{table}[t]
-\caption{Representative throughput in millions of tabu steps or PT proposals per second, with one run per configuration. The reference and selected PT kernels coincide at \(M=353\). Tabu steps and PT proposals are different units of work and their rates are comparable only within an engine.}
+\caption{Throughput in millions of tabu steps or PT proposals per second on an RTX 4090 with 2,048 walks, mean of three fixed-work runs (coefficient of variation at most 0.74\%). Four of the 12 measured targets. Tabu columns add, in order, the 512-entry shared-memory cap and the bit-sliced scan (both with 128 threads), then 256 threads. A dash marks a reference kernel that does not fit in a block's shared memory. The reference and selected PT kernels coincide below \(M=1{,}024\). Rates are comparable only within an engine.}
 \label{tab:gpu}
 \centering
-\begin{tabular}{@{}lrrr@{}}
+\begin{tabular}{@{}lrrrrr@{}}
 \toprule
-Engine & \(M\) & Reference & Selected \\
+Engine & \(M\) & Reference & + cap & + slice & Selected \\
 \midrule
-Tabu & 353  & 31.8 & 63.3 \\
-Tabu & 3731 &  2.7 & 18.1 \\
-PT   & 353  &  554 &  554 \\
-PT   & 3731 &   53 &   78 \\
+Tabu & 62   & 47.6 & 46.8 & 99.0 & 66.7 \\
+Tabu & 1202 & 12.2 & 13.8 & 27.5 & 32.3 \\
+Tabu & 4233 &  2.6 &  6.2 & 13.0 & 17.6 \\
+Tabu & 7753 & --   &  6.2 &  9.7 & 14.0 \\
+PT   & 62   & 1153 &      &      & 1153 \\
+PT   & 1202 &  171 &      &      &  208 \\
+PT   & 4233 & 43.4 &      &      & 74.2 \\
+PT   & 7753 &  9.2 &      &      & 42.5 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \paragraph{Same search on CPU and GPU.}
-A CPU port runs the same search with one thread per core. Building it with \texttt{-march=native} and link-time optimization did not change its speed. \pending{Same-algorithm CPU vs.\ GPU throughput and success on the benchmark.}
+A CPU port runs the same search with one thread per core. Building it with \texttt{-march=native} and link-time optimization did not change its speed. On the 12 throughput targets, the port scales by 8.7\(\times\) (tabu) and 5.9\(\times\) (PT) from 1 to 16 threads on 8 performance and 8 efficiency cores. One RTX 4090 with 2,048 walks delivers a median of 186\(\times\) (range 128--269) the tabu throughput of these 16 threads and 84\(\times\) (77--111) the PT throughput. This compares one GPU with one host, not equal hardware. \pending{Same-algorithm CPU vs.\ GPU success on the benchmark.}
 
 \paragraph{Comparison with an external CPU baseline.}
 \pending{Echols~\cite{echols2026} on the benchmark targets, worker count and hardware stated; CPU tabu port vs.\ Echols on equal cores.}
