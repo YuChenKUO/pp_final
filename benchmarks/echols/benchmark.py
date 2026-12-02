@@ -111,6 +111,14 @@ METHODS = {
         best_ever=True,
     ),
     "cpu_pt_dcore": dict(device="cpu", args=["-pt", "0.3", "3.0", "-dcore", "10"]),
+    # E1: blocking vs overlapped host search under fixed work (needs --iters). pt_dcore_b1m with
+    # -deterministic blocks the walks during the host search; _overlap runs it beside them and applies
+    # the result at a fixed later step, so both arms trigger rounds at the same steps.
+    "pt_dcore_b1m_overlap": dict(
+        device="gpu",
+        args=["-pt", "0.3", "3.0", "-dcore", "10", "-clique-budget", "1000000", "-dcore-overlap"],
+        best_ever=True,
+    ),
     # The CPU port of gpu_tabu, for the same-host CPU vs GPU success comparison.
     "cpu_tabu": dict(device="cpu", args=["-tabu"]),
     # The CPU port of pt_dcore_b1m (same arguments), for the same-hardware comparison with Echols.
