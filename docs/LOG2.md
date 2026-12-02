@@ -4,6 +4,11 @@
 
 機器：sslab-rtx4090，一張 RTX 4090（24 GB，72 MB L2，driver 595.99.02），共用工作站。每個量測都單獨使用 GPU，開跑前後檢查其他使用者的 GPU process，有的話等待或標記 `foreign=1`，不拿來報速度。host 端綁在固定的實體 P-core 上。
 
+## 12-02：ncu stall 細項，論文 abstract 與 intro 數字
+
+- 從 ncu 報告的 raw 頁面取出 warp stall 細項（`ncu_stalls.py`，`gpu-ncu-stalls.csv`）。tabu 最終版每發一個指令等 20.6 cycles，其中一半是 block 內各階段之間的 barrier（M=62 時 66%，M=7753 時 32%），對應論文 C1「每一步工作量少、下一步要等這一步做完」，也解釋了小 M 用 128 threads 比較快。PT 的 block kernel 與 GPU pool heuristic 主要在等從 L2 回來的 global load（long scoreboard 37% 與 72%）。已寫進 §5.2 的 Nsight 段落。
+- abstract 加一句 GPU 結果（M=4,233 時 tabu kernel 比最初的 GPU 版本快 6.8 倍；一張 4090 是 16 個 CPU thread 跑同一演算法的 186 倍（tabu）與 84 倍（PT），中位數）。intro 的貢獻條列改用重複量測的數字（2.6 → 17.6 at M=4,233），並填入 CPU vs GPU 吞吐量；成功率與 Echols 部分保留 `\pending{}`。
+
 ## 12-02：round 4 與 ncu 完成，結果在 docs/results/gpu-performance/
 
 - round 4 02:24–12:55 跑完，ncu 13:24–13:44 跑完（72 個 profile 成功 69 個；缺的 3 個是優化前 kernel 在兩個大題放不進 shared memory，以及一題沒觸發列舉）。所有保留的 run 都是 `foreign=0`。整理在 [gpu-performance/README.md](results/gpu-performance/README.md)。

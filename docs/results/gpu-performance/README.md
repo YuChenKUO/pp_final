@@ -89,6 +89,21 @@ Correctness: PT variants give identical `-check` hashes; tabu `-check` reports n
   M = 7753 (6%). A DRAM roofline is therefore not the relevant bound. The kernels are integer and popcount code, so
   the FP roofline chart has no meaningful points either. The fitting picture is latency: more than half of the
   scheduler cycles have no eligible warp, and a tabu warp waits about 20 cycles per instruction.
+- **Where the latency goes** ([stall data](gpu-ncu-stalls.csv), from the raw stall sampling of the same reports;
+  median cycles per issued instruction, and share):
+
+  | kernel | cycles | largest stall reasons |
+  |---|---:|---|
+  | `tabuKernel`, default | 20.6 | barrier 9.9 (50%), wait 3.0 (15%), long scoreboard 1.7 (9%) |
+  | PT block kernel (M ≥ 1024) | 18.8 | long scoreboard 6.3 (37%), barrier 3.2 (16%), wait 2.3 (12%) |
+  | PT warp kernel (M < 1024) | 6.8 | wait 2.1 (33%), selected 1.0 (15%) |
+  | `scanKernel` | 13.4 | wait 3.3 (25%), short scoreboard 3.1 (25%) |
+  | `poolStep` | 40.4 | long scoreboard 29.0 (72%) |
+
+  For tabu the barrier share falls with M, from 66% at M = 62 to 32% at M = 7753: a step does little work between
+  the barriers that separate its phases, which also explains why 128 threads beat 256 at the smallest M. PT's block
+  kernel and the pool heuristic wait on global loads that hit in L2 (long scoreboard). The warp kernel stalls
+  little but is limited by occupancy.
 - **Occupancy explains the old tabu kernel.** Its full-size lists cut theoretical occupancy to 8.3% at M = 3075
   and 4233 (one block per SM), confirming the 8.3% quoted for M = 3731.
 - **⚠ SM throughput is not an efficiency measure here.** The tuned tabu kernel runs at 39–43% SM throughput, lower
@@ -209,6 +224,7 @@ use the old synchronous mode and are not current.
 |---|---|
 | `gpu-kernel-breakdown.csv` | Section 1: mean, sd and CV per instance and configuration (round 4) |
 | `gpu-ncu.csv` | Section 2: one row per profiled kernel launch |
+| `gpu-ncu-stalls.csv` | Section 2: warp stall cycles per issued instruction by reason, one row per launch |
 | `gpu-strat-throughput.csv`, `gpu-throughput.csv` | Sections 3–4: walk sweep with peak memory (rounds 1–2) |
 | `gpu-strat-walks-success.csv` | Section 4: success versus walks (round 2) |
 | `gpu-dcore-pause.csv` | Section 5: one row per asynchronous D-core run (round 4) |
@@ -222,6 +238,7 @@ use the old synchronous mode and are not current.
 | `run_strat.py`, `make_report.py` | Rounds 1–2 driver and summaries |
 | `make_report_round4.py` | Builds the round 4 and ncu CSV files |
 | `ncu_round4.sh` | Nsight Compute run (needs sudo on this machine) |
+| `ncu_stalls.py` | Extracts the stall breakdown from the reports (`ncu --page raw`) |
 | `scanwork.patch` | Per-block counters for Section 6 |
 
 Raw logs, nsys traces, ncu reports and certificates stay in the output directories and are not in git.
@@ -242,4 +259,6 @@ sudo nohup bash docs/results/gpu-performance/ncu_round4.sh > scratch/gpu_perf/nc
 for f in scratch/gpu_perf/ncu_round4/*.ncu-repz; do ncu --import "$f" --csv --page details > "${f%.ncu-repz}.csv"; done
 python3 -I docs/results/gpu-performance/make_report_round4.py scratch/gpu_perf/round4_20261202 \
   scratch/gpu_perf/ncu_round4 docs/results/gpu-performance
+python3 -I docs/results/gpu-performance/ncu_stalls.py scratch/gpu_perf/ncu_round4 \
+  docs/results/gpu-performance/gpu-ncu-stalls.csv
 ```
