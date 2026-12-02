@@ -4,11 +4,22 @@
 
 機器：sslab-rtx4090，一張 RTX 4090（24 GB，72 MB L2，driver 595.99.02），共用工作站。每個量測都單獨使用 GPU，開跑前後檢查其他使用者的 GPU process，有的話等待或標記 `foreign=1`，不拿來報速度。host 端綁在固定的實體 P-core 上。
 
-## 12-02：round 4 進行中（對應論文改為非同步 D-core 之後的版本）
+## 12-02：round 4 與 ncu 完成，結果在 docs/results/gpu-performance/
+
+- round 4 02:24–12:55 跑完，ncu 13:24–13:44 跑完（72 個 profile 成功 69 個；缺的 3 個是優化前 kernel 在兩個大題放不進 shared memory，以及一題沒觸發列舉）。所有保留的 run 都是 `foreign=0`。整理在 [gpu-performance/README.md](results/gpu-performance/README.md)。
+- **⚠ 論文要改的一句。** §5.2 寫「Nsight Compute then reports 82–87% SM throughput for the tuned tabu kernel」。這次在 12 題上量到的最終版 tabu 是 39–43%；82–87% 反而接近較慢的變體（`-noslice` 76–89%、`-nearcap 1` 71–85%）。bit-sliced scan 大幅減少指令數，SM 比較不忙，速度卻翻倍，所以 SM throughput 在這裡不是效率指標。建議改寫成 occupancy 與 L2 residency 的說法（見下）。
+- C7：tabu 逐項優化 12 題 × 3 次，CV ≤ 0.74%。M=4233 時優化前 2.6 → 加上限 6.2 → bit slice 13.0 → 256 threads 17.6（6.8×），和原本 2.7 → 18.1 一致。另外發現：M ≤ 215 時 `-tb 128` 比預設 256 快 1.4–1.5 倍。PT 的預設 kernel 在 12 題上都是最好或差 8% 以內。
+- C8：L2 hit 約 99.9%，DRAM throughput 幾乎都 < 1%，工作集在 L2；kernel 是整數與 popcount，FP roofline 沒有意義。超過一半的 scheduler cycle 沒有可發的 warp，tabu warp 每發一個指令等約 20 cycles，屬於 latency bound。優化前 tabu 在 M ≥ 3075 的理論 occupancy 是 8.3%（每個 SM 一個 block），證實論文的說法；最終版是 67–83%。
+- Walk-to-block mapping 與 per-walk memory：tabu 每條 walk 一個 256-thread block，每條 walk 12 KiB（M=62）到 1.6 MiB（M=7753），所以 M ≥ 7753 時 16,384 條 walks 會超過 24 GB。PT 在 M < 1024 每條 walk 一個 warp，之後一個 block，每個字約 12 bytes。
+- §3 walks 被暫停的比例（論文設定 `-dcore 10 -clique-budget 1000000`，300 秒，23 題 × 2 seeds × 2 引擎，nsys）：中位數 tabu 0.2%、PT 0.4%，但未解出的 run 在 d=8 各組有 11–29%，(10,13) 25–30%，64_10_8 最高 48%。**幾乎全是 GPU pool heuristic**：每輪跑滿 `-dgpu` 的 3 秒上限、每 10 秒一輪，所以接近 30%；63_10_8、64_10_8 另有 17–22% 是列舉約 4×10^9 個字。把 heuristic 改成步數預算或縮短 `-dgpu` 應該能拿回這段時間（未量）。
+- C5 throughput：一張 4090 對 16 個 CPU thread（8 P + 8 E），tabu 186 倍（128–269），PT 84 倍（77–111）；對 1 個 thread 分別是 1,618 倍與 516 倍。CPU port 1 → 16 threads 快 8.7 倍（tabu）與 5.9 倍（PT）。屬於系統層級比較。
+- 下一步：把以上數字寫進 `paper.tex` §5.2 與 §3 的 `\pending{}`。
+
+## 12-02：round 4 開跑（對應論文改為非同步 D-core 之後的版本）
 
 - binary：從 `origin/main` `5d525ec` 編的 `scratch/gpu_perf/bin/cwsa_5d525ec` 與 `cwsa_cpu_5d525ec`；優化前的 tabu 用 `f838dab^` 編的 `cwsa_pre_f838dab`。`5d525ec` 相對 `0d550aa` 只新增預設關閉的 ablation flag，kernel 與預設 D-core 流程不變。
 - 題目：依 d × w（≤6、7–8、≥9）× target 大小（<1000、1000–3999、≥4000）分層，非空的 12 層各抽 1 題（12 題），再各補抽 1 題（23 題；有一層只有 1 題）。固定亂數種子抽，不看求解結果。吞吐量量測用「已知最好 + 1」當 target，避免提早解出；D-core 量測用 Phase 1 target。
-- 腳本：`scratch/gpu_perf/run_round4.py`，輸出在 `scratch/gpu_perf/round4_20261202/`。02:24 開跑，預計約 14.5 小時，12-02 下午 5 點左右完成。
+- 腳本：`scratch/gpu_perf/run_round4.py`，輸出在 `scratch/gpu_perf/round4_20261202/`。02:24 開跑，12:55 完成。
 
 | 步驟 | 對應 | 內容 | 規模 |
 |---|---|---|---|
