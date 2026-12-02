@@ -77,6 +77,38 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(result["status"], "SUCCESS")
         self.assertEqual([attempt["returncode"] for attempt in result["attempts"]], [1, 0])
 
+    def test_staged_portfolio_runs_second_engine_for_the_rest_of_the_budget(self):
+        binary = self.fake(
+            "import sys\n"
+            "from pathlib import Path\n"
+            "t=float(sys.argv[sys.argv.index('-time')+1])\n"
+            "if '-tabu' in sys.argv:\n"
+            "    assert abs(t-1.0)<1e-6, t\n"
+            "    print('RESULT found=0 best=1 moves=10 secs=0.01')\n"
+            "    raise SystemExit(1)\n"
+            "assert '-dcore' in sys.argv and 0.5<t<2.0, t\n"
+            "p=Path(sys.argv[sys.argv.index('-o')+1])\n"
+            "p.write_text('# n=6 d=4 w=3 M=4\\n0 1 2\\n0 3 4\\n1 3 5\\n2 4 5\\n')\n"
+        )
+        result = run_trial(
+            self.case, "portfolio_tabu_pt_dcore_b1m", 1, self.root / "trial", 2, 1, self.cpu, 32, "0",
+            binary, binary,
+        )  # fmt: skip
+        self.assertEqual(result["status"], "SUCCESS")
+        self.assertEqual([a["attempt"] for a in result["attempts"]], [0, 1])
+        self.assertIn("-tabu", result["attempts"][0]["command"])
+        self.assertIn("-dcore", result["attempts"][1]["command"])
+
+    def test_staged_portfolio_stops_after_first_stage_success(self):
+        binary = self.fake(
+            "import sys\nfrom pathlib import Path\nassert '-tabu' in sys.argv\n"
+            "p=Path(sys.argv[sys.argv.index('-o')+1])\np.write_text('# n=6 d=4 w=3 M=4\\n0 1 2\\n0 3 4\\n1 3 5\\n2 4 5\\n')\n"
+        )
+        result = run_trial(
+            self.case, "portfolio_tabu_pt", 1, self.root / "trial", 2, 1, self.cpu, 32, "0", binary, binary
+        )
+        self.assertEqual((result["status"], len(result["attempts"])), ("SUCCESS", 1))
+
     def test_fixed_work_records_wall_time_without_a_time_limit(self):
         binary = self.fake(
             "import sys,time\n"

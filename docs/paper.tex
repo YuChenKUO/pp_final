@@ -19,7 +19,7 @@
 \title{Hybrid GPU--CPU Search for Extending Binary Constant-Weight Codes}
 
 \begin{abstract}
-Extending a binary constant-weight code by one word requires a larger set of mutually distant words. We run 2,048 tabu-search or parallel-tempering (PT) walks on a GPU and add D-core, which fixes the words shared by the best walks as a backbone, enumerates the candidate words compatible with that backbone on the GPU, and tries to complete the code with an exact clique search on the CPU that runs alongside the walks. \pending{Main result on the 117 rule-selected targets (107 with independent feasibility evidence): engines with and without D-core, and the external CPU baseline. Numbers from the new asynchronous runs only.} \pending{Ablation summary.} Separately, during development our solver improved the public lower bounds for 56 parameter triples with independently verifiable certificates.
+Extending a binary constant-weight code by one word requires a larger set of mutually distant words. We run 2,048 tabu-search or parallel-tempering (PT) walks on a GPU and add D-core, which fixes the words shared by the best walks as a backbone, enumerates the candidate words compatible with that backbone on the GPU, and tries to complete the code with an exact clique search on the CPU that runs alongside the walks. On 107 rule-selected targets with independent feasibility evidence and paired 300-second trials, D-core raises the success rate of PT from 36\% to 48\%: PT+D-core solves more seeds on 28 targets and fewer on 2 (\(p<10^{-6}\), target-level test); its effect on tabu is not confirmed. Which engine is better depends on \((d,w)\) (exploratory). A pre-specified portfolio, which runs tabu and then PT+D-core for half of the budget each, solves 53\% of trials, against 48\% for the same portfolio with plain PT (\(p=0.002\), corrected). In exploratory comparisons it beats plain tabu (47\%) but not tabu+D-core (50\%). \pending{External CPU baseline.} On the \((10,8)\) targets, removing multi-walk consensus or exact completion lowers success, while a ten times smaller or larger host node budget changes little. Separately, during development our solver improved the public lower bounds for 56 parameter triples with independently verifiable certificates.
 \end{abstract}
 
 \maketitle
@@ -28,12 +28,15 @@ Extending a binary constant-weight code by one word requires a larger set of mut
 
 The maximum size \(A(n,d,w)\) of a binary constant-weight code is unknown for many triples. A code of size \(L\) provides a constructive lower bound that can be independently checked. Starting from that code, we seek a code of size \(L+1\) within a given budget. Repeating successful extensions can push the bound further. Recent automated searches and seeded tabu searches have improved many entries in the bounds tables~\cite{brouwer_table,rosin2026,echols2026}.
 
+These searches are sequential: the bit-swap tabu search of Rosin~\cite{rosin2026}, used with seeding by Echols~\cite{echols2026}, runs one walk per process and evaluates one move at a time. Moving it to a GPU raises three problems. \textbf{(C1)} A step does little work, touching only the few hundred words near the moved word, and must finish before the next step starts. \textbf{(C2)} A walk's working set grows with the code size \(M\); sized naively, it leaves room for one block per SM. \textbf{(C3)} Hundreds of threads must agree on the single best non-tabu move, with random tie-breaking, in every step. Beyond these, thousands of independent walks carry information that plain multi-start search discards.
+
 A GPU can run thousands of local searches in parallel. When the best of them agree on many words, we fix those words as a backbone and ask whether the remaining words can be found exactly. We call this step D-core. The GPU enumerates the words compatible with the backbone. When the resulting pool is small enough, a CPU clique search either completes the code, proves that the backbone cannot be completed, or stops at its node budget. Rounds that end without a completion or a proof reseed walks from the backbone. \todo{Explain the name D-core.} Our contributions are:
 
 \begin{itemize}
-  \item \textbf{GPU search system.} We run 2,048 tabu or PT walks with incremental conflict costs. Removing a shared-memory occupancy limit, a bit-sliced scan, and block-size tuning raise tabu throughput from 2.7 to 18.1 million steps per second on an RTX 4090 for a 3,731-word code. \pending{Same-algorithm CPU vs.\ GPU throughput and success, and comparison with the external CPU baseline.}
-  \item \textbf{D-core.} We combine multi-walk consensus, GPU enumeration of all compatible words, and exact CPU clique completion. In the asynchronous mode the CPU clique search overlaps the GPU walks. \pending{Ablation findings, stated only for the engines and groups with completed runs.}
-  \item \textbf{Analysis by problem type.} We compare both engines with and without D-core for each distance \(d\) and weight \(w\). \pending{Findings by \((d,w)\) group from the new runs.}
+  \item \textbf{GPU bit-swap tabu search.} To our knowledge, this is the first GPU-parallel local search for binary constant-weight codes. We map one walk to one thread block and run 2,048 walks per GPU (C1), keep a bounded near list in shared memory (C2), and select moves with bit-sliced population counts and one 64-bit atomic minimum (C3). The optimizations keep the search exact and raise tabu throughput from 2.7 to 18.1 million steps per second on an RTX 4090 for a 3,731-word code. We also provide a GPU PT engine. \pending{Same-algorithm CPU vs.\ GPU throughput and success, and comparison with the external CPU baseline.}
+  \item \textbf{D-core.} We combine multi-walk consensus, GPU enumeration of all compatible words, and exact CPU clique completion. In the asynchronous mode the CPU clique search overlaps the GPU walks. Replacing the consensus backbone with one from the best walk, or skipping completion, lowers success on the \((10,8)\) targets; the host node budget matters little.
+  \item \textbf{Analysis by problem type.} We compare both engines with and without D-core for each distance \(d\) and weight \(w\) in paired trials. D-core improves PT overall, while its effect on tabu is not confirmed. For PT the gain points the same way on the \((8,6)\), \((8,7)\), \((10,7)\), and \((10,8)\) groups, although no single group is significant after correction. In an exploratory analysis, the ranking of tabu and PT+D-core reverses between \((10,7)\) and \((10,8)\).
+  \item \textbf{Portfolio.} Running tabu and then PT+D-core, each for half of the budget, beats plain tabu without per-target tuning, and the gain disappears when PT+D-core is replaced by plain PT. The portfolio and its comparison with the plain-PT version were pre-specified before the runs reported here, though chosen after earlier development runs on the same targets; the portfolio is not significantly better than tabu+D-core.
   \item \textbf{New lower bounds.} During development, our solver improved the public lower bounds for 56 triples \(A(n,d,w)\) (Section~\ref{sec:bounds}). These results come from several solver versions and are not part of the controlled comparison.
 \end{itemize}
 
@@ -45,7 +48,7 @@ Bounds tables record constructions and upper bounds for \(A(n,d,w)\)~\cite{brouw
 
 \subsection{Hybrid and GPU combinatorial search}
 
-We are unaware of prior GPU-parallel local search for binary constant-weight codes. Recent \(A(n,d,w)\) table improvements use CPUs or leave the hardware unspecified \cite{rosin2026,echols2026,dzoba2026,lysenstoen2026}. Prior examples of GPU search include greedy binary codes, covering codes, and covering designs. \todo{cite: Paliwal et al.\ (2015), arXiv:1507.05398} \todo{cite: Marosi (2026), arXiv:2608.19872} \todo{cite: covering-designs GPU repository}
+We are unaware of prior GPU-parallel local search for binary constant-weight codes. Recent \(A(n,d,w)\) table improvements use CPUs or leave the hardware unspecified \cite{rosin2026,echols2026,dzoba2026,lysenstoen2026}. Prior GPU searches for codes construct greedy binary codes~\cite{paliwal2015} and covering codes~\cite{marosi2026}, and covering designs. \todo{cite: covering-designs GPU repository} GPU tabu and multi-start local search have been studied for scheduling and assignment problems~\cite{czapinski2011,bukata2017,luong2011}, where the GPU evaluates the neighborhood of one or several solutions in parallel. Our tabu kernel follows this pattern for a new problem and adds near lists bounded in shared memory and bit-sliced move evaluation.
 
 CHILS combines structure from concurrent local-search trajectories for maximum-weight independent set~\cite{grossmann2025}. It motivates our use of multiple trajectories. In our formulation, high-support words fix a compatible backbone, and GPU enumeration constructs the candidate pool of weight-\(w\) words. Large neighborhood search (LNS) defines a repair neighborhood from a single incumbent~\cite{shaw1998,pisinger2010}. DABS studies diverse GPU searches and exchanges information through pools of candidate solutions~\cite{nakano2023}. TurboSAT uses GPU exploration to produce partial assignments for CPU conflict-driven solvers~\cite{dai2025turbosat}. Its division of work motivates our analysis of the time spent in exploration and refinement. GPU maximal-clique work also uses stage-level profiling to locate overhead~\cite{almasri2023}.
 
@@ -74,11 +77,30 @@ Join two vertices of \(P(B)\) by an edge when their words are compatible, and le
 \section{Hybrid GPU--CPU Search}
 \label{sec:method}
 
-\subsection{GPU exploration and consensus}
+\subsection{GPU tabu search}
+\label{sec:gpu-tabu}
 
-A walk changes one word at a time by swapping a one and a zero, preserving its weight. The search seeds the candidate with the archived \(L\) words and uses incremental updates to the pairwise cost. Tabu search considers swaps around conflicts, uses short-term move prohibitions with aspiration, and restarts stagnant walks. Its CUDA kernel packs near-list contributions into bit masks to evaluate multiple comparisons with a population count. Shared memory holds the common case. Larger near lists spill to global memory.
+\paragraph{Sequential algorithm.}
+A walk changes one word at a time by swapping a one and a zero, preserving its weight. One step of bit-swap tabu search~\cite{rosin2026,echols2026} picks a conflicting word \(x\) and a word \(y\) in conflict with it, evaluates all \(2w(n-w)\) swaps of the two words, and applies the best move that is not tabu, or a tabu move that beats the walk's best cost (aspiration). The swapped bits then stay tabu for 5 to 15 steps. The original code runs one walk per process and evaluates the moves one after another.
 
-PT uses Metropolis proposals and arranges walks into ladders of up to 32 replicas~\cite{hukushima1996}. Neighboring replicas exchange temperature labels while their state stays in device memory. The implementation provides warp- and block-oriented layouts to share proposal evaluation across threads.
+\paragraph{Walk-per-block decomposition (C1).}
+Each walk runs in its own thread block, so the 2,048 walks share no state and never synchronize with each other. Within a block, a step has three phases separated by barriers: select \(x\) and \(y\), build their near lists, and evaluate all moves and apply the winner. A walk's words, per-word conflict counts, tabu table, and best snapshot stay in global memory, and only the working set of the current step is in shared memory. The host launches the kernel in batches of steps, and every 256 steps each block polls a global flag that the first successful walk sets.
+
+\paragraph{Bounded near lists (C2).}
+A swap changes the distance between \(x\) and another word by at most 2, so only words within distance \(d\) of \(x\) can change the cost. The threads scan the \(M\) words in parallel and append these near words to a shared list with atomic operations. Where the list order would affect a random choice, entries are ranked by word index, so the trajectory does not depend on thread timing. Reserving room for all \(M\) entries limits occupancy to one block per SM at large \(M\) (Section~\ref{sec:gpu-system}), so we keep the first 512 entries in shared memory and spill the rest to a per-walk global buffer.
+
+\paragraph{Bit-sliced move evaluation (C3).}
+We transpose each near list into bit slices: for each bit position \(b\), a 32-bit mask \(H_b\) whose bit \(\ell\) is bit \(b\) of list entry \(\ell\), and a mask \(LT\) of the entries at distance below \(d\). A warp builds a slice with one \texttt{\_\_ballot\_sync}. Swapping bit \(p\) (1 to 0) and bit \(q\) (0 to 1) of \(x\) changes the cost by the sum of \(\mathrm{popc}(\lnot H_p \wedge H_q) - \mathrm{popc}(H_p \wedge \lnot H_q \wedge LT)\) over the slice words, so a few population counts replace a loop over the list. This is multi-spin coding~\cite{block2010multispin} applied to Hamming distances. Lists that overflow shared memory use the per-entry loop.
+
+\paragraph{One-atomic move selection (C3).}
+Each thread evaluates a strided subset of the moves, drops tabu moves that fail aspiration, and packs (cost change, random tie-break, move index) into one 64-bit key. A single \texttt{atomicMin} on a shared key replaces a reduction tree. After one barrier, the minimum identifies the move, with ties broken uniformly at random, and the threads update the conflict counts of the affected near-list words in parallel.
+
+\paragraph{Seeding and exactness.}
+A walk starts from the \(L\) seed words and fills each remaining slot with the least-conflicting of 128 random candidates, as in Echols~\cite{echols2026}. The block scores the candidates in parallel. A walk that has not improved for 20,000 steps restarts the same way. None of the optimizations changes the search: tuned kernels are checked against a full recomputation of the walk state. The one rule we change is the tabu attribute, which forbids a (word, bit) pair and is slightly stricter than the exact reverse-move rule of the original.
+
+\subsection{Parallel tempering and consensus}
+
+PT uses Metropolis proposals and arranges walks into ladders of up to 32 replicas~\cite{hukushima1996}, a scheme that GPUs run efficiently for spin models~\cite{weigel2012}. Neighboring replicas exchange temperature labels while their state stays in device memory. The implementation provides warp- and block-oriented layouts to share proposal evaluation across threads.
 
 At each D-core trigger, the host copies each walk's lowest-cost list found so far and ranks the walks by that cost. The elite set contains at least the eight best walks, extends to every walk within one cost unit of the best, and is capped at half of the walks. A word's support is the fraction of elite snapshots containing it. Because all walks start from the same \(L\) words, early backbones may consist largely of seed words that no walk has replaced. \pending{Mean \(|B|\) and \(k\) at the first trigger and across rounds, and the fraction of backbone words that are unreplaced seed words.} We keep words with support at least \(\theta\) in decreasing support order, accepting each word only if it is compatible with every word already selected. This produces a legal backbone even when the input snapshots have conflicts.
 
@@ -144,7 +166,10 @@ We select targets by a fixed rule rather than by solver performance. We take eve
 \paragraph{Independent feasibility evidence.}
 The feasibility evidence for 107 of the 117 targets was found outside this project, with the largest shares from two contributors to the table (42 and 24 targets); one of these entries carries no attribution in the table. For the other 10 targets it was found by a member of our group during earlier development. We report the 107 independent targets as the primary set and the 10 others separately, so that no primary target is one whose feasibility our own solver established. In raw coordinates, 83 of the 117 start codes share fewer than 10\% of their words with the evidence code. \pending{Report the targets whose start code is a near-subset of the evidence code (21 share at least 90\%) as a separate group.} Eight further triples, for which we found no smaller archived code but hold a larger certificate from our own runs, are excluded from the primary analysis.
 
-The search parameters below were set during development, which used some of the same triples, and are not tuned per target. Tabu and PT use 2,048 walks. Tabu restarts a walk after 20,000 stagnant moves. PT uses temperatures between 0.3 and 3.0. D-core runs in the asynchronous mode with a 10-second trigger, initial \(\theta=0.9\), and a \(10^6\)-node host budget. Each trial has a 300-second wall-clock budget that includes setup, enumeration, and completion. Independent certificate verification is timed separately. \pending{Hardware, load control, seeds, pairing, and statistics for the new runs.}
+The search parameters below were set during development, which used some of the same triples, and are not tuned per target. Tabu and PT use 2,048 walks. Tabu restarts a walk after 20,000 stagnant moves. PT uses temperatures between 0.3 and 3.0. D-core runs in the asynchronous mode with a 10-second trigger, initial \(\theta=0.9\), and a \(10^6\)-node host budget. Each trial has a 300-second wall-clock budget that includes setup, enumeration, and completion. Independent certificate verification is timed separately.
+
+\paragraph{Pairing and statistics.}
+Each target runs with five seeds. A plain engine and its D-core variant run as a pair: concurrently, on the same GPU, with the same target and seed, so that background load and clock behavior affect both arms alike. These runs used RTX 3090 GPUs in a shared lab cluster, with two host cores per trial. A second set pairs plain tabu directly with PT+D-core on a dedicated RTX 4090 for the \((10,7)\) and \((10,8)\) targets. A trial is solved when it returns a verified size-\(M\) code within its budget. For each comparison we report the difference in success rate with a 95\% bootstrap interval that resamples targets, and a two-sided sign-flip permutation test on the per-target differences in solved seeds, so that the five seeds of a target count as one observation. Targets with no difference contribute nothing, and the null distribution is computed exactly by dynamic programming over the targets. Bootstrap intervals over few targets are too narrow, so where an interval and the test disagree we rely on the test and use the intervals only to describe effect sizes. A plan committed to our repository on 2026-12-01, before the runs reported here started, fixes four confirmatory comparisons: each engine with and without D-core over all primary targets, tabu with and without D-core on \((10,8)\), and the portfolio of Section~\ref{sec:portfolio} against the same portfolio with plain PT. The \((10,8)\) hypothesis and the portfolio were chosen after earlier development runs on the same targets, so they are pre-specified but not independent of those runs. The plan is available from the authors on request after review. We correct these four with Holm's method and call an adjusted \(p<0.05\) significant. Per-group results, the comparison between engines, and the portfolio's comparisons with single configurations are exploratory. Unless stated otherwise, results refer to the 107 primary targets, that is, 535 trials per configuration.
 
 \subsection{GPU system}
 \label{sec:gpu-system}
@@ -155,9 +180,9 @@ We measure throughput on 12 targets, one from each non-empty stratum of \(d\), \
 
 The tabu reference is our own earlier kernel. It uses 128 threads and reserves space for the full near lists in shared memory, which limits theoretical occupancy to 8.3\% (one block per SM) from \(M=3{,}075\) on, and exceeds the shared memory of a block for \(M\ge 6{,}393\). Capping the shared portion at 512 entries matters once the full lists limit occupancy, by 1.6--3.0\(\times\) from \(M=1{,}853\) on. The bit-sliced scan then adds 1.5--2.3\(\times\) at every size, and 256 threads add 11--47\% from \(M=481\) on. Overall the selected kernel is 6.8\(\times\) faster than the reference at \(M=4{,}233\). For the two smallest targets (\(M\le 215\)), 128 threads are 1.4--1.5\(\times\) faster than the selected 256. The PT reference is the original warp-per-walk kernel. The selected rule keeps it below \(M=1{,}024\) and switches to one block per walk above. It is within 8\% of the best variant on all 12 targets, and with 256 threads per block it is 3.9\(\times\) faster than with 128 at \(M\ge 6{,}393\). Tabu steps and PT proposals carry different amounts of work.
 
-Both kernels received the same tuning pass under a rule that preserved search behavior: PT runs were checked to reproduce the same trajectories bit for bit, and tabu changes were checked against a full recomputation of the walk state. A tabu walk occupies one 256-thread block and keeps its near lists in shared memory, spilling beyond 512 entries to global memory. Its device memory grows from 12\,KiB per walk at \(M=62\) to 1.6\,MiB at \(M=7{,}753\), so 16,384 tabu walks no longer fit in 24\,GB from \(M=7{,}753\) on. PT stores about 12 bytes per word (the word and its conflict count), 91\,KiB per walk at \(M=7{,}753\). PT checks each proposal against all \(M\) words, which sets a floor of \(O(M)\) work per proposal.
+Both kernels received the same tuning pass under a rule that preserved search behavior: PT runs were checked to reproduce the same trajectories bit for bit, and tabu changes were checked against a full recomputation of the walk state. With the walk-per-block layout and bounded near lists of Section~\ref{sec:gpu-tabu}, a tabu walk's device memory grows from 12\,KiB per walk at \(M=62\) to 1.6\,MiB at \(M=7{,}753\), so 16,384 tabu walks no longer fit in 24\,GB from \(M=7{,}753\) on. PT stores about 12 bytes per word (the word and its conflict count), 91\,KiB per walk at \(M=7{,}753\). PT checks each proposal against all \(M\) words, which sets a floor of \(O(M)\) work per proposal.
 
-Nsight Compute on the 12 targets places both engines in the L2 cache rather than at a memory or compute roof. L2 hit rates are about 99.9\%, and DRAM throughput stays below 1\% of peak except for PT at \(M=7{,}753\) (6\%). The kernels issue integer and population-count instructions, so a floating-point roofline does not apply. Over half of the scheduler cycles have no eligible warp, and a tabu warp waits about 20 cycles per issued instruction, which indicates latency-bound execution. The tuned tabu kernel reaches 64--75\% achieved occupancy but only 39--43\% SM throughput, below the slower variants without bit slicing (76--89\%). The sliced scan removes instructions, so SM throughput is not a measure of efficiency here. The selected PT kernel reaches a median of 68\% SM throughput and 77\% achieved occupancy. The warp-per-walk kernel used below \(M=1{,}024\) reaches about 30\%, limited by 61 registers per thread. The working set also explains a drop at large \(M\): at \(M=12{,}649\), PT falls from 18.6 to 7.0 million proposals per second between 512 and 1,024 walks, where the walks' words and conflict counts (about 152\,KB each) outgrow the 72\,MB L2. With 2,048 walks, both engines reach 65--98\% of the best total throughput we measured between 256 and 16,384 walks. \pending{Success versus time budget for both engines, from the new runs.}
+Nsight Compute on the 12 targets places both engines in the L2 cache rather than at a memory or compute roof. L2 hit rates are about 99.9\%, and DRAM throughput stays below 1\% of peak except for PT at \(M=7{,}753\) (6\%). The kernels issue integer and population-count instructions, so a floating-point roofline does not apply. Over half of the scheduler cycles have no eligible warp, and a tabu warp waits about 20 cycles per issued instruction, which indicates latency-bound execution. The tuned tabu kernel reaches 64--75\% achieved occupancy but only 39--43\% SM throughput, below the slower variants without bit slicing (76--89\%). The sliced scan removes instructions, so SM throughput is not a measure of efficiency here. The selected PT kernel reaches a median of 68\% SM throughput and 77\% achieved occupancy. The warp-per-walk kernel used below \(M=1{,}024\) reaches about 30\%, limited by 61 registers per thread. The working set also explains a drop at large \(M\): at \(M=12{,}649\), PT falls from 18.6 to 7.0 million proposals per second between 512 and 1,024 walks, where the walks' words and conflict counts (about 152\,KB each) outgrow the 72\,MB L2. With 2,048 walks, both engines reach 65--98\% of the best total throughput we measured between 256 and 16,384 walks.
 
 \begin{table}[t]
 \caption{Throughput in millions of tabu steps or PT proposals per second on an RTX 4090 with 2,048 walks, mean of three fixed-work runs (coefficient of variation at most 0.74\%). Four of the 12 measured targets. Tabu columns add, in order, the 512-entry shared-memory cap and the bit-sliced scan (both with 128 threads), then 256 threads. A dash marks a reference kernel that does not fit in a block's shared memory. The reference and selected PT kernels coincide below \(M=1{,}024\). Rates are comparable only within an engine.}
@@ -188,21 +213,74 @@ A CPU port runs the same search with one thread per core. Building it with \text
 \subsection{Engines and D-core by \texorpdfstring{\((d,w)\)}{(d,w)}}
 \label{sec:regime}
 
-\pending{Success at 300 seconds for tabu, tabu+D-core, PT, and PT+D-core, overall and by \((d,w)\), with paired intervals.}
+Table~\ref{tab:regime} reports the solved trials of the four configurations at 300 seconds.
+
+\begin{table}[t]
+\caption{Solved trials at 300 seconds on the 107 primary targets, five seeds each. ``Other'' pools the 12 remaining \((d,w)\) groups, with at most six targets each.}
+\label{tab:regime}
+\centering
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\((d,w)\) & Targets & Tabu & +D-core & PT & +D-core \\
+\midrule
+\((8,6)\)  & 14 & 46 & 47 & 23 & 42 \\
+\((8,7)\)  & 23 & 47 & 49 & 50 & 60 \\
+\((8,8)\)  & 13 & 29 & 33 & 30 & 32 \\
+\((10,7)\) & 17 & 48 & 44 & 17 & 25 \\
+\((10,8)\) & 15 & 37 & 50 & 34 & 49 \\
+Other      & 25 & 47 & 42 & 39 & 47 \\
+\midrule
+All        & 107 & 254 & 265 & 193 & 255 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{D-core on PT.}
+D-core raises PT from 193 to 255 solved trials, a paired difference of \(+11.6\) points (95\% CI \([+7.1,+16.6]\)). PT+D-core solves more seeds on 28 targets and fewer on 2 (exact \(p=2\times10^{-7}\), \(8\times10^{-7}\) after correction). The gain points the same way on four of the five large groups: \(+27\) points on \((8,6)\) (better on 6 targets, worse on none), \(+9\) on \((8,7)\) (5 to 0), \(+9\) on \((10,7)\) (5 to 0), and \(+20\) on \((10,8)\) (7 to 0). With 14 to 23 targets per group, the per-group tests give \(p\) between 0.016 and 0.062, and none remains significant after a Holm correction over the five groups. On \((8,8)\) the change is small (30 to 32). No group shows a loss.
+
+\paragraph{D-core on tabu.}
+Over all targets, tabu+D-core solves 265 trials against 254 for tabu (\(+2.1\) points, CI \([-2.4,+6.5]\), \(p=0.42\)). On \((10,8)\), tabu+D-core solves more seeds on 5 of the 15 targets and fewer on none (\(+17\) points). The hypothesis for this group was committed to our repository before the runs reported here started, but it came from an analysis of earlier development runs on the same targets, so this is a rerun under new settings rather than an independent confirmation. Only 5 targets differ, all in favor of D-core. With 5 differing targets the smallest \(p\) the exact test can reach is 0.0625, and the observed \(p\) is that minimum (0.125 after correction): the direction is fully consistent, but too few targets differ to confirm it. The bootstrap interval \([+5.3,+33.3]\) is unreliable at this size. Neither confirmatory test for tabu succeeds, so D-core has no confirmed effect on tabu. On \((10,7)\) and the pooled small groups tabu+D-core is slightly behind (48 to 44 and 47 to 42), which is not significant but is consistent with the cost of pausing the walks during D-core rounds.
+
+\paragraph{Choosing an engine.}
+Neither engine dominates. On the dedicated RTX 4090, run as direct pairs, PT+D-core leads tabu on \((10,8)\), 51 against 41 of 75 trials (better on 5 targets, worse on none), while tabu leads on \((10,7)\), 48 against 33 (better on 6 targets, worse on 3). Neither difference is significant by itself (\(p=0.06\) and \(0.13\)), but the reversal between the two groups is: a permutation test that exchanges the per-target differences between the groups (\(2\times10^5\) random permutations) gives \(p=0.02\), and the shared-GPU runs give the same reversal (\(p=0.004\)). This analysis is exploratory. In the shared-GPU runs PT+D-core also leads on \((8,7)\), 60 against 47 (better on 7 targets, worse on 2, \(p=0.15\)); these two arms did not run as a pair. \pending{Direct dedicated-GPU pairs on \((8,7)\), running.} On the 10 targets whose evidence came from our group, D-core also helps both engines: tabu solves 25 and tabu+D-core 28 of 50 trials, PT 29 and PT+D-core 33.
+
+\paragraph{Time to solution.}
+The configurations also differ in when they succeed. Of the primary-set trials, tabu solves 208 within 30 seconds, 215 within 60, 234 within 120, and 254 within 300. Tabu+D-core matches it at 30 seconds (208) and pulls ahead later, with 260 at 120 seconds. Plain PT rises from 154 to 193 over the same budgets, while PT+D-core rises from 160 to 201, 230, and 255, so the two PT configurations are close at 30 seconds and separate after that. The round-level outcomes are analyzed in Section~\ref{sec:diagnosis}.
 
 \subsection{D-core component ablations}
 \label{sec:ablations}
 
-We ablate asynchronous D-core by replacing one component at a time. \pending{Groups and hardware.}
+We ablate asynchronous D-core by replacing one component at a time, on the 19 \((10,8)\) targets (15 primary and 4 from our group), the group named in our plan. Each variant runs as a pair with full D-core, concurrently on one GPU, with the same target and five seeds, so each comparison has 95 pairs. The pairs were spread over the RTX 2080 Ti, 3080, 3090, 4060 Ti, 4090, and 5090 GPUs available to us, some shared with other jobs; comparisons are only within pairs. Table~\ref{tab:ablation} reports solved trials and the sign-flip test of Section~\ref{sec:experiments}. With 19 targets, only 1 to 8 differ in each comparison; even with all 8 in one direction, the smallest attainable \(p\) is 0.008. The ablations are exploratory; after a Holm correction over the seven comparisons, none stays below 0.05, so we read them by the direction and consistency of the per-target differences. The 15 primary targets alone give the same directions.
+
+\begin{table}[t]
+\caption{Ablations on the 19 \((10,8)\) targets, 95 pairs each. Full is asynchronous D-core with a \(10^6\)-node budget. \(+\)/\(-\): targets where the variant solves more/fewer seeds. \(p\): exact two-sided sign-flip test, unadjusted.}
+\label{tab:ablation}
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Engine & Variant & Full & Variant & \(+\) & \(-\) & \(p\) \\
+\midrule
+PT   & Single walk, size-matched & 64 & 46 & 0 & 8 & 0.008 \\
+Tabu & Single walk, size-matched & 66 & 54 & 1 & 5 & 0.16 \\
+PT   & Reseed only               & 65 & 47 & 0 & 7 & 0.016 \\
+Tabu & Reseed only               & 64 & 53 & 0 & 6 & 0.031 \\
+PT   & \(10^5\) nodes            & 63 & 61 & 0 & 2 & 0.50 \\
+PT   & \(10^7\) nodes            & 63 & 62 & 0 & 1 & 1.0 \\
+Tabu & \(10^5\) nodes            & 60 & 65 & 4 & 0 & 0.13 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \paragraph{Consensus.}
-Replacing the multi-walk consensus with a backbone from the single best walk changes backbone selection while retaining completion and reseeding. In the consensus variant, raising the support threshold after a dead backbone can shrink it. The single-walk variant can revisit the same backbone until its best walk changes. The comparison therefore measures consensus together with this adaptive shrinking. \pending{Single-walk variant with an equivalent shrinking rule, and results.}
+Replacing the multi-walk consensus with a backbone from the single best walk changes backbone selection while retaining completion and reseeding. In the consensus variant, raising the support threshold after a dead backbone can shrink it. The single-walk variant can revisit the same backbone until its best walk changes. The comparison therefore measures consensus together with this adaptive shrinking. To separate the two, the size-matched single-walk variant takes the best walk's words and then drops random words until its backbone is no larger than the consensus backbone of the same round, so both shrink on the same \(\theta\) schedule and differ only in which words are fixed. For PT, the consensus backbone wins clearly: 64 against 46 solved trials, with no target favoring the single walk. For tabu the direction is the same, 66 against 54, but one target favors the single walk and the test gives \(p=0.16\). A single-walk variant without size matching gives the same picture (PT 66 against 46, tabu 64 against 53).
 
 \paragraph{Completion.}
-The reseed-only variant builds a backbone and reseeds walks. It skips enumeration and clique search. This comparison measures the joint contribution of enumeration, the GPU pool heuristic, and the host clique search in a search that already uses reseeding. \pending{Results.}
+The reseed-only variant builds a backbone and reseeds walks. It skips enumeration and clique search. This comparison measures the joint contribution of enumeration, the GPU pool heuristic, and the host clique search in a search that already uses reseeding. Completion helps both engines: full D-core solves 65 against 47 trials for PT and 64 against 53 for tabu, and no target favors the reseed-only variant. Reseeding from a consensus backbone therefore does not account for the gain by itself.
 
 \paragraph{Node budget.}
-\pending{Results for \(10^5\), \(10^6\), and \(10^7\) host nodes.}
+The quick exact check always uses \(10^5\) nodes. With a \(10^5\)-node host budget, a pool that the quick check leaves unsettled goes to the GPU pool heuristic and then to a host search that repeats the same exact search, so this variant in effect removes the asynchronous host search. A budget of \(10^5\) or \(10^7\) host nodes changes PT+D-core by at most two trials. For tabu, \(10^5\) nodes does slightly better than \(10^6\), 65 against 60, with all four differing targets in its favor (\(p=0.13\)). \pending{Tabu with \(10^7\) nodes, rerunning.}
 
 \subsection{Mechanism analysis}
 \label{sec:diagnosis}
@@ -212,7 +290,11 @@ The reseed-only variant builds a backbone and reseeds walks. It skips enumeratio
 \subsection{Complementarity and portfolios}
 \label{sec:portfolio}
 
-\pending{Targets solved by each configuration and their union; engine selection by \((d,w)\) evaluated on held-out targets.}
+The plan fixed one portfolio, with no per-target or per-group tuning: run tabu for the first half of the budget and, if it has not finished, restart PT+D-core from the start code for the second half. Like the \((10,8)\) hypothesis, it was chosen after earlier development runs on the same targets, so it is pre-specified for the runs reported here but not independent of those earlier runs. We evaluate it from the trial records. A portfolio trial succeeds when the tabu trial or the PT+D-core trial with the same target and seed succeeds within 150 seconds. This ignores the restart cost, about one second.
+
+In the runs reported here, the configurations solve different targets. Of the 107 primary targets, tabu solves 58 in at least one trial, tabu+D-core 65, PT 53, and PT+D-core 66, and their union covers 78. Twelve targets are solved only by a D-core configuration.
+
+The portfolio solves 285 of 535 trials, against 254 for tabu over the full 300 seconds (\(+5.8\) points; better on 20 targets, worse on 4, \(p=3\times10^{-4}\)). Against tabu+D-core, the best single configuration with 265, the difference is \(+3.7\) points and not significant (\(p=0.06\)). It also leads tabu at shorter budgets, with the budget again split evenly: 224 against 215 at 60 seconds (30 plus 30) and 246 against 234 at 120 seconds (60 plus 60). Against tabu+D-core it is ahead at 60 seconds (224 against 220) but behind at 120 seconds (246 against 260). Two controls locate the gain. Splitting the budget between two tabu runs with different seeds gives 256, so restarting alone does not explain it. Replacing PT+D-core by plain PT gives 258, and the portfolio with PT+D-core is better on 17 targets and worse on 3 (\(p=7\times10^{-4}\), 0.002 after correction). This is the pre-specified confirmatory comparison. So after a tabu stage, adding plain PT is not enough; the second stage needs D-core. For completeness we also report all six even-split portfolios of two configurations: 293 for tabu+D-core with PT+D-core, 285 for the portfolio above, 283 for tabu+D-core with PT, 282 for tabu with tabu+D-core, 258 for tabu with PT, and 241 for PT with PT+D-core. Against plain tabu, the portfolio above remains significant after a Holm correction over the six (adjusted \(p=0.002\)), as do the portfolios of tabu+D-core with PT+D-core and of tabu with tabu+D-core; the two that do not are tabu with PT and PT with PT+D-core, and tabu+D-core with PT falls just short (adjusted \(p=0.051\)). Tabu+D-core with PT scores 283, close to the portfolio above, so the point estimates suggest that D-core helps in either stage, but that portfolio is not significant against plain tabu after correction. Against tabu+D-core, only the portfolio of tabu+D-core with PT+D-core is significant after correction (adjusted \(p=0.002\)). \pending{Portfolio choice validated on held-out seeds or new runs.} None of the five large \((d,w)\) groups loses, and the largest gain is on \((10,8)\), 48 against 37. On the dedicated RTX 4090 the portfolio solves 97 of 160 trials against 89 for tabu on \((10,7)\) and \((10,8)\), and 49 against 41 on \((10,8)\) alone. \pending{Portfolio run as a single process.}
 
 \section{Verified Lower-Bound Improvements}
 \label{sec:bounds}
@@ -221,14 +303,14 @@ Our solver produced certificates that improve the lower bounds in the public tab
 
 \section{Scope and Limitations}
 
-The controlled results describe extensions of known-feasible targets. Open targets may behave differently. \pending{Limitations of the new runs: start-code provenance, hardware and load, post hoc grouping.}
+The controlled results describe extensions of known-feasible targets. Open targets may behave differently. Most paired runs shared their GPUs with other jobs. Pairing gives both arms of a comparison the same background load, and the direct engine comparison used a dedicated GPU, but absolute solve times on idle hardware would be shorter. Pairing does not equalize everything: while D-core pauses its walks, the concurrent arm may get a larger share of the GPU. Comparisons across the two kinds of pair in the shared runs, including the portfolio, are matched by target and seed but did not run concurrently. The portfolio is evaluated from trial records rather than run as one process. Section~\ref{sec:experiments} separates the confirmatory tests from the exploratory ones; the engine reversal and the portfolio's comparisons with single configurations are exploratory and need confirmation on new runs. \pending{Start-code provenance: the near-subset group.}
 
 The consensus threshold, trigger interval, PT temperatures, and restart threshold were set during development. We use the same settings across targets within a configuration. The implementation supports \(n\le64\). The benchmark covers \(d\in\{8,10\}\). The host clique search uses one thread per trial.
 
 
 \section{Conclusion}
 
-\pending{Conclusion, rewritten from the new results.} Separately, the solver has improved the public lower bounds for 56 triples with verifiable certificates.
+D-core turns the agreement among thousands of GPU walks into exact completion problems for the CPU. In paired trials on 107 targets with independent feasibility evidence, it improves PT across the benchmark, while its effect on tabu is not confirmed. Neither engine is best everywhere. A portfolio of tabu followed by PT+D-core, pre-specified before these runs, beats the same portfolio with plain PT; in exploratory comparisons it also beats plain tabu but not tabu+D-core. Separately, the solver has improved the public lower bounds for 56 triples with verifiable certificates.
 
 \bibliography{references}
 
