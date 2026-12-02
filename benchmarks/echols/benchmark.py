@@ -93,6 +93,18 @@ METHODS = {
             ("b1e5", "100000", []),
         )
     },
+    # Real two-stage portfolios (not the virtual ones below): run the first engine for half of
+    # the time budget; if it ends without a code, start the second from the seed code for the rest
+    # of the budget within the same trial. Timed mode only.
+    "portfolio_tabu_pt": dict(
+        device="gpu", args=["-tabu"], stages=[["-tabu"], ["-pt", "0.3", "3.0"]], best_ever=True
+    ),
+    "portfolio_tabu_pt_dcore_b1m": dict(
+        device="gpu",
+        args=["-tabu"],
+        stages=[["-tabu"], ["-pt", "0.3", "3.0", "-dcore", "10", "-clique-budget", "1000000"]],
+        best_ever=True,
+    ),
     "cpu_pt_dcore": dict(device="cpu", args=["-pt", "0.3", "3.0", "-dcore", "10"]),
     # The CPU port of pt_dcore_b1m (same arguments), for the same-hardware comparison with Echols.
     "cpu_pt_dcore_b1m": dict(
@@ -191,6 +203,9 @@ def run_trial(
         OMP_NUM_THREADS="1",
         OPENBLAS_NUM_THREADS="1",
     )
+    stages = METHODS.get(method, {}).get("stages")
+    if stages and (iters is not None or checkpoint_iters is not None or seconds is None):
+        raise ValueError(f"{method}: staged portfolios run in timed mode only")
     states, attempts, stuck = [], [], []
     monitor = None
     if monitor_interval is not None:
@@ -243,8 +258,12 @@ def run_trial(
         else:
             work = directory
             output = work / "raw.positions"
-            flags = METHODS[method]["args"].copy()
-            if iters is None and checkpoint_iters is None:
+            flags = (stages[attempt] if stages else METHODS[method]["args"]).copy()
+            if stages:
+                # Each stage but the last gets an equal share; the last gets what is left.
+                share = seconds / len(stages) if attempt < len(stages) - 1 else deadline - time.monotonic()
+                budget = ["-iters", "1e12", "-time", f"{max(share, 0.0):.3f}"]
+            elif iters is None and checkpoint_iters is None:
                 # The harness deadline ends the search if the solver's own timer runs late.
                 budget = ["-iters", "1e12", "-time", str(seconds)]
             else:
@@ -289,7 +308,7 @@ def run_trial(
                 str(output),
             ]
             affinity = cpus
-        log = work / "stdout.log"
+        log = work / ("stdout.log" if method == "echols" or attempt == 0 else f"stdout.attempt{attempt}.log")
         process = launch(command, work, log, affinity, env)
         info = dict(
             worker=worker,
@@ -341,6 +360,10 @@ def run_trial(
                 if method != "echols":
                     log = Path(state["info"]["log"]).read_text(errors="replace")
                     normal = rc == 1 and re.search(r"RESULT found=0\b", log)
+                    attempt = state["info"]["attempt"]
+                    if normal and stages and attempt + 1 < len(stages) and time.monotonic() < deadline:
+                        states[index] = spawn(0, attempt + 1)
+                        continue
                     record.update(status="NOT_FOUND" if normal else "ERROR", returncode=rc)
                     if not normal:
                         record["reason"] = "solver exited without a verified certificate; inspect stdout.log"
