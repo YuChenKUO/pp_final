@@ -75,7 +75,29 @@ METHODS = {
     "pt_dcore_b1m": dict(
         device="gpu", args=["-pt", "0.3", "3.0", "-dcore", "10", "-clique-budget", "1000000"], best_ever=True
     ),
+    # Reviewer ablations on the b1m setting: _reseed_only keeps the backbone reseeding but skips
+    # pool enumeration and completion; _single builds the backbone from the lowest-cost walk only;
+    # _single_matched also trims it to the consensus backbone's size each round (critique M7);
+    # _b1e5 lowers the host clique budget once more (budget sweep 1e5 / 1e6 / 1e7 = pt_dcore).
+    **{
+        f"{prefix}dcore_{suffix}": dict(
+            device="gpu",
+            args=engine + ["-dcore", "10", "-clique-budget", budget] + extra,
+            best_ever=True,
+        )
+        for prefix, engine in (("", []), ("pt_", ["-pt", "0.3", "3.0"]))
+        for suffix, budget, extra in (
+            ("b1m_reseed_only", "1000000", ["-dcore-reseed-only"]),
+            ("b1m_single", "1000000", ["-dcore-single"]),
+            ("b1m_single_matched", "1000000", ["-dcore-single-matched"]),
+            ("b1e5", "100000", []),
+        )
+    },
     "cpu_pt_dcore": dict(device="cpu", args=["-pt", "0.3", "3.0", "-dcore", "10"]),
+    # The CPU port of pt_dcore_b1m (same arguments), for the same-hardware comparison with Echols.
+    "cpu_pt_dcore_b1m": dict(
+        device="cpu", args=["-pt", "0.3", "3.0", "-dcore", "10", "-clique-budget", "1000000"]
+    ),
     "cpu_pt_dcore_adaptive": dict(
         device="cpu", args=["-pt", "0.3", "3.0", "-dcore", "10", "-dcore-adaptive"]
     ),
@@ -154,6 +176,7 @@ def run_trial(
     dcore_iters=20000,
     pool_iters=5000,
     checkpoint_iters=None,
+    wall_deadline=None,
 ):
     directory.mkdir(parents=True)
     n, d, w, target = (case[k] for k in ("n", "d", "w", "target"))
@@ -181,6 +204,8 @@ def run_trial(
     start = time.monotonic()
     wall_start = time.time()
     limit = seconds if seconds is not None and checkpoint_iters is None else float("inf")
+    if wall_deadline is not None:
+        limit = min(limit, max(0.0, wall_deadline - start))
     deadline = start + limit
     record = dict(
         case=case["id"],
@@ -199,6 +224,8 @@ def run_trial(
         walks=None if method == "echols" else walks,
         attempts=attempts,
     )
+    if wall_deadline is not None:
+        record["search_started_monotonic"] = start
     if iters is not None:
         record["iters"] = iters
     if checkpoint_iters is not None:
@@ -395,7 +422,7 @@ def run_trial(
                 # come from a coarse clock that can lag a few ms behind time.time().
                 if state is None or not state.get("output_before_stop"):
                     continue
-                if not published_by(state["output"], wall_start + seconds):
+                if not published_by(state["output"], wall_start + limit):
                     continue
                 try:
                     winner = certificate(state["output"], case, method == "echols")
@@ -403,7 +430,7 @@ def run_trial(
                     continue
                 record.update(
                     status="SUCCESS",
-                    success_seconds=seconds,
+                    success_seconds=limit,
                     time_note="valid certificate saved by deadline; detection censored at budget",
                 )
                 break

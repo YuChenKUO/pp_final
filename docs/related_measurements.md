@@ -1,6 +1,6 @@
 # Evaluation Metrics in Related Work
 
-This survey was first compiled on 2026-11-27 and revised on 2026-12-01. The [experiments section of the research positioning](research_positioning.md#v-experiments) gives the current evaluation plan.
+This survey was first compiled on 2026-11-27 and revised on 2026-12-01.
 
 The **Source coverage** column indicates how each entry was checked. **Full text** means the evaluation section was reviewed. **Abstract** means the entry draws only on the abstract or search results, and the details need to be checked against the paper.
 

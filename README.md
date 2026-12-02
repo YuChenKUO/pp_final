@@ -23,8 +23,6 @@ The [old-code dataset](data/datasets/old_codes/README.md) contains the same 233 
 
 The original [147-file archive](data/datasets/old_codes_archive/README.md) remains available for provenance. These archives are mixed-source collections, not independent held-out tests or a complete reconstruction of one historical table date.
 
-The retrospective Set A results summarized in the [benchmark guide](benchmarks/echols/README.md) cover 28 previously improved targets with five seeds and a 300-second budget: GPU tabu 73/140, tabu+D-core 85/140, PT 69/140, PT+D-core 98/140, Echols 42/140 and CPU PT+D-core 51/140. All six runs are complete. Matched LNS results are not available in those runs. Selected targets, cross-run timing and interference prevent a general-superiority or synergy claim.
-
 Historical logs document 41 improved parameter entries obtained with several methods. The archived certificates establish legal code sizes, not a live claim about acceptance or current world records. Formal claims about consensus will use the fixed benchmark and analysis specified before new measurements.
 
 ## Repository layout

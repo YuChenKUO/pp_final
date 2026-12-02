@@ -2,7 +2,7 @@
 
 這個 project 從一組已知合法的 constant-weight code 出發，用 GPU 同時搜尋多條路徑，嘗試找到多一個碼字的新 code。系統由 GPU 負責探索、CPU 負責補完：多條路徑的共識選出骨幹，CPU 的 clique 搜尋嘗試補滿剩下的碼字。目前的研究重點是：**這個 GPU/CPU 混合系統怎麼讓兩邊不互相等待，以及補完在固定預算下能帶來多少額外的成功？**
 
-這份文件用來快速理解方法與程式架構。論文定位與章節安排見 [研究定位](research_positioning.md)。研究範圍與方法名稱見 [專案說明](../README.md)，實驗規則見 [Benchmark 說明](../benchmarks/echols/README.md)。
+這份文件用來快速理解方法與程式架構。研究範圍與方法名稱見 [專案說明](../README.md)，實驗規則見 [Benchmark 說明](../benchmarks/echols/README.md)。
 
 ## 1. 我們在解什麼問題？
 
@@ -127,20 +127,7 @@ results/found/：找到的 code
 
 ## 6. 目前進度與接下來要回答的問題
 
-**Phase 1 已完成。** 125 個已知可延伸的目標，每題五個 seeds，比較 GPU Tabu、Tabu+D-core、PT、PT+D-core、LNS 與 CPU Echols。每次 GPU trial 同時量 100,000 步與 300 秒兩個檢查點。[逐次結果](results/phase1-trials.csv) · [分工與參數](phase1_work_split.md)
-
-| 方法 | 100,000 步 | 300 秒 |
-| --- | ---: | ---: |
-| Tabu | 261/625 | 354/625 |
-| Tabu+D-core | 260/625 | 321/625 |
-| PT | 159/625 | 258/625 |
-| PT+D-core | 202/625 | 294/625 |
-
-D-core 對 PT 有效；對 Tabu 在固定步數下持平，在 300 秒內變差。
-
-**Phase 1 log 找出的瓶頸。** Phase 1 用 deterministic 模式，CPU clique 搜尋執行時 walks 會停下來等。300 秒內未解出的試驗中，Tabu+D-core 中位有 44% 的時間在等，PT+D-core 有 91%。長回合的時間有 97% 花在 CPU clique 搜尋，而且用完 10^7 節點預算的回合從未補出碼。全部 37 次 CPU 補完最多只用了 385,058 個節點。[分析腳本](results/dcore_overhead.py) · [逐次資料](results/phase1-dcore-overhead.csv)
-
-**接下來。** 以 `-clique-budget`（降低節點預算）加上 `-dcore-overlap`（CPU 搜尋與 walks 重疊）重跑 Tabu+D-core 與 PT+D-core，和 Phase 1 比較。不含 D-core 的方法程式路徑沒變，沿用 Phase 1 結果。跨批次補完與自適應排程（Phase 2/3）不在本次論文範圍。
+舊的 Phase 1（同步 D-core、10^7 節點預算）與 Set A 結果已於 2026-12-02 封存到 `~/cw-archive/`，**不要再引用其中的數字**。目前的主要評估是非同步 D-core（`-dcore 10 -clique-budget 1000000`）在 125 個目標上的成對實驗，結果出來前論文中以 `\pending{}` 占位。跨批次補完與自適應排程（Phase 2/3）不在本次論文範圍。
 
 ## 7. 演算法 pseudocode：共用狀態與成本更新
 
@@ -337,7 +324,7 @@ CPU clique job 何時交回結果，取決於執行模式；一次只保留一�
 | 模式 | CPU clique 搜尋時 walks 是否繼續 | 結果何時套用 | 可重現 |
 | --- | --- | --- | --- |
 | 按秒觸發（`-dcore period`） | 繼續 | 做完的那一刻 | 否 |
-| deterministic（Phase 1） | **停下來等** | 立刻 | 是 |
+| deterministic（同步） | **停下來等** | 立刻 | 是 |
 | deterministic + `-dcore-overlap` | 繼續 | 下一次觸發；還沒做完才等 | 是 |
 
 `nodeBudget` 預設 10^7，可用 `-clique-budget N` 調整，加上這個旗標時也會在 log 印出每回合用掉的節點數。骨幹抽取、GPU pool 枚舉與 GPU pool heuristic 位於觸發流程中，在三種模式下都不與主搜尋重疊。

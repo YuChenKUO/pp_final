@@ -10,6 +10,12 @@
 //   seeding: [-init code.txt] [-keep K]
 //   D-core:  [-dcore period] [-dtheta 0.9] [-dgpu secs (0 = no GPU pool heuristic)] [-noreseed]
 //            [-dcore-adaptive] reuse infeasibility proofs and release blockers from repeated backbones
+//            ablations: [-dcore-reseed-only] build the backbone and reseed from it, without pool
+//            enumeration or completion; [-dcore-single] backbone = largest legal subcode of the
+//            single lowest-cost walk snapshot instead of the multi-walk consensus;
+//            [-dcore-single-matched] as -dcore-single, then drop random words until the backbone
+//            is no larger than the consensus backbone of the same round, so both variants shrink
+//            on the same theta schedule and differ only in which words are fixed
 //   kernel variants (throughput work, same search; see benchmarks/throughput):
 //            [-ptk 0|1|2|3] PT kernel: 0 = annealKernel, 1 = ptWarpKernel, 2 = ptBlockKernel,
 //            3 = ptSmemKernel (words + conflict bitmask in shared memory); default 0 for M < 1024, else 2
@@ -1626,6 +1632,8 @@ struct SearchOptions {
     int mwisCap = 60000;
     long long cliqueBudget = 0;  // 0: the default 1e7 nodes, without printing nodes per round
     bool pt = false, noreseed = false, adaptiveCore = false, dcoreOverlap = false;
+    bool dcoreReseedOnly = false, dcoreSingle = false;  // ablations of completion and consensus
+    bool dcoreSingleMatched = false;                    // -dcore-single with the consensus backbone's size
     float ptMin = 0.1f, ptMax = 1.5f;
     const char* out = "code.txt";
     const char* init = nullptr;
@@ -1768,6 +1776,12 @@ static bool parseSearchOptions(int argc, char** argv, SearchOptions& options) {
             options.dcoreOverlap = true;
         else if (!strcmp(argv[a], "-clique-budget"))
             options.cliqueBudget = parseWorkCount(argv[++a]);
+        else if (!strcmp(argv[a], "-dcore-reseed-only"))
+            options.dcoreReseedOnly = true;
+        else if (!strcmp(argv[a], "-dcore-single"))
+            options.dcoreSingle = true;
+        else if (!strcmp(argv[a], "-dcore-single-matched"))
+            options.dcoreSingle = options.dcoreSingleMatched = true;
         else if (!strcmp(argv[a], "-dcore-adaptive"))
             options.adaptiveCore = true;
         else if (!strcmp(argv[a], "-pt")) {
@@ -1810,6 +1824,13 @@ static bool parseSearchOptions(int argc, char** argv, SearchOptions& options) {
     }
     if (options.cliqueBudget < 0) {
         fprintf(stderr, "-clique-budget needs a positive node count\n");
+        return false;
+    }
+    if ((options.dcoreReseedOnly || options.dcoreSingle) &&
+        (options.adaptiveCore || options.noreseed || (options.dcoreReseedOnly && options.dcoreSingle))) {
+        fprintf(stderr,
+                "-dcore-reseed-only and -dcore-single are separate ablations; they exclude each other, "
+                "-dcore-adaptive and -noreseed\n");
         return false;
     }
     if (options.dcoreOverlap && !options.work.deterministic) {
@@ -2578,6 +2599,7 @@ static int runWalkSearch(const SearchOptions& options, const SearchTimer& secs) 
                     int ne = 0;
                     while (ne < walks / 2 && (ne < 8 || hc[order[ne]] <= hc[order[0]] + 1)) ne++;
                     ne = std::max(ne, 1);
+                    if (options.dcoreSingle && !options.dcoreSingleMatched) ne = 1;
                     auto snapshot = [&](int elite) { return allW.data() + (size_t)order[elite] * p.M; };
                     auto candidates = consensusWords(ne, p.M, dtheta, snapshot);
                     double tc2 = secs();
@@ -2587,7 +2609,27 @@ static int runWalkSearch(const SearchOptions& options, const SearchTimer& secs) 
                     R.ne = ne;
                     R.c0 = hc[order[0]];
                     R.c1 = hc[order[ne - 1]];
-                    R.B = compatibleBackbone(candidates, p.d);
+                    R.B = options.dcoreSingle
+                              ? legalSubcode(std::vector<uint64_t>(snapshot(0), snapshot(0) + p.M), p.d)
+                              : compatibleBackbone(candidates, p.d);
+                    if (options.dcoreSingleMatched) {
+                        // Same size as this round's consensus backbone; the dropped words are random.
+                        size_t target = compatibleBackbone(candidates, p.d).size();
+                        if (R.B.size() > target) {
+                            std::mt19937_64 rng(options.seed * 1000003ull + (uint64_t)dcoreRounds);
+                            std::shuffle(R.B.begin(), R.B.end(), rng);
+                            R.B.resize(target);
+                        }
+                        printf("  dcore single-matched: walk subcode trimmed to consensus size %zu\n",
+                               target);
+                    }
+                    if (options.dcoreReseedOnly && (int)R.B.size() < p.M) {
+                        // Ablation: keep the reseeding side effect, skip enumeration and completion.
+                        printf("  dcore %.1fs: theta %.3f, backbone %zu, reseed only\n", secs(), dtheta,
+                               R.B.size());
+                        if (!R.B.empty()) reseed(R.B);
+                        continue;
+                    }
                     if (options.adaptiveCore &&
                         !backboneHistory.prepare(
                             R.B, p.d, [&] { return consensusWords(ne, p.M, 0.0, snapshot); },

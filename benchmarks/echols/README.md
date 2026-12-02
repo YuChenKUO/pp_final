@@ -89,6 +89,7 @@ python3 benchmarks/echols/benchmark.py \
 | `pt_dcore_nopool` | 消融：`pt_dcore` 加 `-dgpu 0`（不用 GPU pool heuristic，只靠精確 clique 補完） |
 | `portfolio_pt_dcore`、`portfolio_dcore_pt` | **推算、不實際執行**：同一 seed 的 `pt` 與 `dcore` 各取前一半時限（先 PT 後 D-core，或相反；第二個從 seed code 重新開始），由 `REPORT.md` 與 `merge.py` 自動算出；不含第二次啟動的開銷 |
 | `cpu_pt_dcore` | CPU 版（`--ours-cpu-bin`，預設 `bin/cwsa_cpu`）的 `-pt 0.3 3.0 -dcore 10` |
+| `cpu_pt_dcore_b1m` | CPU 版的 `pt_dcore_b1m`（加 `-clique-budget 1000000`），用來和 Echols 在相同硬體上比較 |
 | `pt_dcore_adaptive`、`cpu_pt_dcore_adaptive` | 各自的 PT+D-core 方法加 `-dcore-adaptive`，遇到已證明無法補完的骨幹時嘗試移除阻礙補完的碼字 |
 
 `cpu_*` 方法跑在 `--cpu-workers` 個核心上：命令列加上 `-threads N`（CPU 版用 `std::thread`，不是 OpenMP；
@@ -175,7 +176,7 @@ A(33,8,7)≥558、A(31,8,8)≥1353、A(38,8,6)≥304、A(40,8,7)≥1231。
 
 本輪預計比較 `gpu_tabu,dcore,pt,pt_dcore,lns`，以 `echols` 作外部參照；CPU port 為補充。LNS 與 D-core 的 profile／enumeration 均計入時限，不能只計 pool 搜尋。LNS 若因資料或容量無法執行，依共同資格規則處理，不把 ERROR 當成方法失敗。
 
-既有 Set A 六個 run 各完成 140 次：PT+D-core 98、tabu+D-core 85、GPU tabu 73、PT 69、Echols 42、CPU PT+D-core 51 次成功。這批不包含對應的 LNS 成績，也不包含新 233／117 題資料集的正式比較。
+舊的 Set A 與 Phase 1 成績已於 2026-12-02 封存到 `~/cw-archive/`，不再引用。
 
 保留的舊 suite、raw run 與自動產生的 REPORT.md 是歷史實驗證據，不回寫成新題組；論文中的方法名稱使用上面的映射，CLI 和 trial ID 保持相容。
 
