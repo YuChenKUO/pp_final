@@ -69,3 +69,16 @@
   - 論文中的「planned before the runs」改為「pre-specified before the runs reported here」，並寫明 (10,8) 假設和 portfolio 都是在同一批題目的早期開發 run 之後才選的，所以不獨立。
   - §5.6 改為先陳述計畫中的 portfolio，互補性的數字改成事後描述。
   - §5.1 加上「計畫原文可在審稿後向作者索取」。
+
+## 12-02 14:00：ablation 分析、portfolio held-out 檢查，並開跑實際 portfolio 與 Echols 重跑
+
+- `docs/results/ablation_analysis.py` → `ablation-trials.csv`、`ablation-summary.md`。19 題 (10,8)，每組 95 對，exact sign-flip test：
+  - B2 consensus 對 size-matched single walk：PT 64 對 46（0:8 個 target，p = 0.008），tabu 66 對 54（1:5，p = 0.16）。
+  - B3 completion 對 reseed-only：PT 65 對 47（0:7，p = 0.016），tabu 64 對 53（0:6，p = 0.031）。
+  - B4 預算：PT 的 1e5/1e7 與 1e6 幾乎相同（p ≥ 0.5）；tabu 1e5 為 65 對 60（4:0 偏向 1e5，p = 0.125）。tabu 1e7 正在 Leibniz 重跑。
+- `docs/results/portfolio_cv.py` → `portfolio-cv.md`：在訓練資料上從 4 個單一設定和 6 個 portfolio 選最好的，拿 held-out 資料評估。
+  - Leave one seed out：293 對只選單一設定的 265（18:1 個 target，p = 3e-4）。
+  - 200 次隨機 5-fold target 切分：平均 291.6 對 254.0，p 中位數 9e-5，最大 0.046。
+- `benchmark.py` 新增實際的兩階段 method `portfolio_tabu_pt`、`portfolio_tabu_pt_dcore_b1m`（先跑 tabu 一半預算，若沒解出，在同一個 trial 內從 seed code 以剩餘時間跑第二個 engine），並加上測試（commit 5ae4ad7）。
+- 實際 portfolio：`~/cw-port/run_port.sh`，配對 `portfolio_tabu_pt:portfolio_tabu_pt_dcore_b1m`，107 題 primary，新的 seed 6–10，binary `cwsa-6794cb6`（與 pairs6 相同）。分在 Leibniz GPU 4、5（CPU 44–47、52–55）和 Turing GPU 0、2（CPU 40–43、48–51），輸出 `port-{LG4,LG5,TG0,TG2}`，約 14:00 開跑。
+- C6 Echols：已有 11/29 的 `phase1-echols-rerun`（core 4–11，125 題 × 5 seeds）。為了和 C5 同條件，`scratch/run_echols_after_c5.sh` 會在 C5 結束後自動以相同的兩個 socket（4–11、20–27）、相同題目分配重跑，輸出 `phase1-echols8-S{0,1}`，約一天。
