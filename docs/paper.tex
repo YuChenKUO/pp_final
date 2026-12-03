@@ -16,7 +16,7 @@
 \newcommand{\pending}[1]{\textcolor{blue}{[#1]}}
 
 \begin{document}
-\title{GPU-Parallel Local Search with Consensus Backbones for Extending Binary Constant-Weight Codes}
+\title[GPU Consensus-Backbone Search for Constant-Weight Codes]{GPU-Parallel Local Search with Consensus Backbones for Extending Binary Constant-Weight Codes}
 
 \begin{abstract}
 Finding a binary constant-weight code one word larger than a known code can improve a public lower bound. During development, versions of our GPU solver produced independently verified constructions that improve the bounds for 56 parameter triples, including \(A(46,8,8)\) from 9,875 to 10,002. The solver runs 2,048 tabu-search or parallel-tempering (PT) walks on a GPU. To guide completion, D-core fixes a mutually compatible subset of words shared by the best walks and enumerates candidate words compatible with that backbone on the GPU. A GPU heuristic and an exact CPU clique search can complete the backbone from a small candidate pool. The exact search can also certify that no completion exists for that backbone. Across 12 targets, an RTX 4090 achieves median step throughputs of \(67\times\) for tabu and \(31\times\) for PT relative to a CPU port of the same algorithms running on 72 cores. In paired 300-second trials on 107 targets with independent feasibility evidence, D-core raises PT success from 36\% to 48\% (Holm-adjusted \(p<10^{-6}\)). Its effect on tabu remains uncertain.
@@ -157,7 +157,7 @@ A round starts at most every 10 seconds. The walks pause while their snapshots a
     \State Reseed selected walks from \(B\)
   \EndIf
 \Else
-  \State Handle unresolved \(B\), including optional reseeding
+  \State Reseed selected walks from \(B\)
 \EndIf
 \State Resume GPU walks if the round has not completed the code
 \end{algorithmic}
@@ -180,7 +180,7 @@ The feasibility evidence for 107 of the 117 targets was found outside this proje
 The search parameters below were set during development, which used some of the same triples, and are not tuned per target. Tabu and PT use 2,048 walks. Tabu restarts a walk after 20,000 stagnant moves. PT uses temperatures between 0.3 and 3.0. D-core runs in the asynchronous mode with a 10-second trigger, initial \(\theta=0.9\), and a \(10^6\)-node host budget. Each trial has a 300-second wall-clock budget that includes setup, enumeration, and completion. Independent certificate verification is timed separately.
 
 \paragraph{Pairing and statistics.}
-Each target runs with five seeds. A plain engine and its D-core variant run as a pair: concurrently, on the same GPU, with the same target and seed, so that background load and clock behavior affect both arms alike. These runs used RTX 3090 GPUs in the lab cluster, hosted by Intel Xeon Silver 4316 and Xeon Gold 6230 CPUs, with two host cores per trial. A second set pairs plain tabu directly with PT+D-core on a dedicated RTX 4090 for the \((8,7)\), \((10,7)\), and \((10,8)\) targets. A trial is solved when it returns a verified size-\(M\) code within its budget. For each comparison we report the difference in success rate with a 95\% bootstrap interval that resamples targets, and a two-sided sign-flip permutation test on the per-target differences in solved seeds, so that the five seeds of a target count as one observation. Targets with no difference contribute nothing, and the null distribution is computed exactly by dynamic programming over the targets. Bootstrap intervals over few targets are too narrow, so where an interval and the test disagree we rely on the test and use the intervals only to describe effect sizes. A plan committed to our repository on 2026-12-01, before the runs reported here started, fixes four confirmatory comparisons: each engine with and without D-core over all primary targets, tabu with and without D-core on \((10,8)\), and the portfolio of Section~\ref{sec:portfolio} against the same portfolio with plain PT. The \((10,8)\) hypothesis and the portfolio were chosen after earlier development runs on the same targets, so they are pre-specified but not independent of those runs. The plan is available from the authors on request after review. We correct these four with Holm's method and call an adjusted \(p<0.05\) significant. Per-group results, the comparison between engines, and the portfolio's comparisons with single configurations are exploratory. Unless stated otherwise, results refer to the 107 primary targets, that is, 535 trials per configuration.
+Each target runs with five seeds. A plain engine and its D-core variant run as a pair: concurrently, on the same GPU, with the same target and seed, so that background load and clock behavior affect both arms alike. These runs used RTX 3090 GPUs in the lab cluster, hosted by Intel Xeon Silver 4316 and Xeon Gold 6230 CPUs, with two host cores per trial. A second set pairs plain tabu directly with PT+D-core on a dedicated RTX 4090 for the \((8,7)\), \((10,7)\), and \((10,8)\) targets. A trial is solved when it returns a verified size-\(M\) code within its budget. For each comparison we report a two-sided sign-flip permutation test on the per-target differences in solved seeds, so that the five seeds of a target count as one observation, and for the two all-target D-core comparisons a 95\% bootstrap interval over targets. Targets with no difference contribute nothing, and the null distribution is computed exactly by dynamic programming over the targets. Bootstrap intervals over few targets are too narrow, so we rely on the test. A plan committed to our repository on 2026-12-01, before the runs reported here started, fixes four confirmatory comparisons: each engine with and without D-core over all primary targets, tabu with and without D-core on \((10,8)\), and the portfolio of Section~\ref{sec:portfolio} against the same portfolio with plain PT. The \((10,8)\) hypothesis and the portfolio were chosen after earlier development runs on the same targets, so they are pre-specified but not independent of those runs. The plan is available from the authors on request after review. We correct these four with Holm's method and call an adjusted \(p<0.05\) significant. Per-group results, the comparison between engines, and the portfolio's comparisons with single configurations are exploratory. Unless stated otherwise, results refer to the 107 primary targets, that is, 535 trials per configuration.
 
 \subsection{GPU system}
 \label{sec:gpu-system}
@@ -214,10 +214,10 @@ Tabu & 62   & 47.6 & 46.8 & 99.0 & 66.7 \\
 Tabu & 1202 & 12.2 & 13.8 & 27.5 & 32.3 \\
 Tabu & 4233 &  2.6 &  6.2 & 13.0 & 17.6 \\
 Tabu & 7753 & --   &  6.2 &  9.7 & 14.0 \\
-PT   & 62   & 1153 &      &      & 1153 \\
-PT   & 1202 &  171 &      &      &  208 \\
-PT   & 4233 & 43.4 &      &      & 74.2 \\
-PT   & 7753 &  9.2 &      &      & 42.5 \\
+PT   & 62   & 1153 & n/a  & n/a  & 1153 \\
+PT   & 1202 &  171 & n/a  & n/a  &  208 \\
+PT   & 4233 & 43.4 & n/a  & n/a  & 74.2 \\
+PT   & 7753 &  9.2 & n/a  & n/a  & 42.5 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -229,7 +229,7 @@ PT   & 7753 &  9.2 &      &      & 42.5 \\
 \label{fig:scaling}
 \end{figure}
 
-\paragraph{Same search on CPU and GPU.}
+\paragraph{Same search on CPU and GPU}
 A CPU port runs the same search, dividing the walks among threads with one thread per core. It builds unbounded near lists and evaluates moves entry by entry with the hardware population count, without bit slicing. It follows the same moves, tabu rule, and restarts as the GPU engines but draws its own random numbers, so its trajectories are not bit-identical to the GPU's. Bit slicing gave the GPU kernel 1.5--2.3\(\times\); a CPU port with it might gain a similar factor, which would narrow the throughput ratio below but not close it. On the 12 throughput targets and a two-socket server with 72 cores (Intel Xeon Platinum 8352V), the port with 144 walks, compiled with g++ \texttt{-O3 -mpopcnt}, speeds up by a median of 15\(\times\) (tabu) and 13\(\times\) (PT) on 16 cores and 37\(\times\) and 26\(\times\) on all 72 (Figure~\ref{fig:scaling}a). Parallel efficiency at 72 cores is thus 51\% (tabu) and 36\% (PT); we did not separate the causes, such as lower clock rates with more active cores and the shared last-level cache. Hyper-threading adds little for tabu (39\(\times\)) and lowers PT to 20\(\times\). A \(t\)-thread run is confined by \texttt{taskset} to the first \(t\) physical cores, socket 0 first (SMT siblings only at 144); threads take walks dynamically, and memory is first-touch without \texttt{numactl}. One RTX 4090 with 2,048 walks runs a median of 170\(\times\) (tabu, range 114--251) and 62\(\times\) (PT, 32--81) the steps per second of 16 of these cores, and 67\(\times\) (37--144) and 31\(\times\) (25--61) those of all 72, with each ratio computed per target. This compares one GPU with one host, not equal hardware. Such ratios are not automatic for code search: GPU ports of a large-neighborhood search for covering codes reached at most 1.24\(\times\) the throughput of a 64-core ARM CPU~\cite{marosi2026}. Throughput is not time to solution: walks on the GPU run the same moves faster, but whether a target is solved also depends on the walk count, the budget, and the target, so a throughput ratio does not imply an equal ratio in success or solve time. On the 107 primary targets with seeds 1--5, the port of PT+D-core on 8 pinned cores solves 201 of 535 trials, against 255 for PT+D-core on the GPU (better on 28 targets, worse on 6, \(p=7\times10^{-5}\), exploratory).
 
 \paragraph{Comparison with an external CPU baseline.}
@@ -245,7 +245,7 @@ We run the published seeded tabu search of Echols~\cite{echols2026} on the same 
 \toprule
 Configuration & Hardware & Solved & \(+\) & \(-\) & \(p\) \\
 \midrule
-Echols, 8 runs & 8 Xeon cores & 162 & & & \\
+Echols, 8 runs & 8 Xeon cores & 162 & n/a & n/a & n/a \\
 PT+D-core (port) & 8 Xeon cores & 201 & 29 & 19 & 0.12 \\
 Tabu & RTX 3090 (paired) & 254 & 37 & 11 & \(9\times10^{-5}\) \\
 PT+D-core & RTX 3090 (paired) & 255 & 41 & 14 & \(3\times10^{-4}\) \\
@@ -278,8 +278,8 @@ All        & 107 & 254 & 265 & 193 & 255 \\
 \end{tabular}
 \end{table}
 
-\paragraph{D-core on PT.}
-D-core raises PT from 193 to 255 solved trials, a paired difference of \(+11.6\) points (95\% CI \([+7.1,+16.6]\)). PT+D-core solves more seeds on 28 targets and fewer on 2 (exact \(p=2\times10^{-7}\), \(8\times10^{-7}\) after correction). The gain points the same way on four of the five large groups: \(+27\) points on \((8,6)\) (better on 6 targets, worse on none), \(+9\) on \((8,7)\) (5 to 0), \(+9\) on \((10,7)\) (5 to 0), and \(+20\) on \((10,8)\) (7 to 0). With 14 to 23 targets per group, the per-group tests give \(p\) between 0.016 and 0.062, and none remains significant after a Holm correction over the five groups. On \((8,8)\) the change is small (30 to 32). No group shows a loss.
+\paragraph{D-core on PT}
+D-core raises PT from 193 to 255 solved trials, a paired difference of \(+11.6\) points (95\% CI \([+7.1,+16.6]\)). PT+D-core solves more seeds on 28 targets and fewer on 2 (exact \(p=2\times10^{-7}\), \(8\times10^{-7}\) after correction). The gain points the same way on four of the five large groups: \(+27\) points on \((8,6)\) (better on 6 targets, worse on none), \(+9\) on \((8,7)\) (5 to 0), \(+9\) on \((10,7)\) (5 to 0), and \(+20\) on \((10,8)\) (7 to 0). With 13 to 23 targets per group, the per-group tests give \(p\) between 0.016 and 0.062, and none remains significant after a Holm correction over the five groups. On \((8,8)\) the change is small (30 to 32). No group shows a loss.
 
 \paragraph{D-core on tabu.}
 Over all targets, tabu+D-core solves 265 trials against 254 for tabu (\(+2.1\) points, CI \([-2.4,+6.5]\), \(p=0.42\)). On \((10,8)\), tabu+D-core solves more seeds on 5 of the 15 targets and fewer on none (\(+17\) points). The hypothesis for this group was committed to our repository before the runs reported here started, but it came from an analysis of earlier development runs on the same targets, so this is a rerun under new settings rather than an independent confirmation. Only 5 targets differ, all in favor of D-core. With 5 differing targets the smallest \(p\) the exact test can reach is 0.0625, and the observed \(p\) is that minimum (0.125 after correction): the direction is fully consistent, but too few targets differ to confirm it. The bootstrap interval \([+5.3,+33.3]\) is unreliable at this size. Neither confirmatory test for tabu succeeds, so D-core has no confirmed effect on tabu. These runs use the pre-specified \(10^6\)-node budget; the ablation in Section~\ref{sec:ablations} suggests that tabu+D-core may be understated at that budget, but we do not retune it after the fact. On \((10,7)\) and the pooled small groups tabu+D-core is slightly behind (48 to 44 and 47 to 42), which is not significant. Pausing the walks during D-core rounds is a candidate cost, but removing its main source, the GPU pool heuristic, lowers success further (Section~\ref{sec:ablations}).
