@@ -134,15 +134,12 @@ A round that ends without a completion or a proof reseeds walks from the backbon
 A round starts at most every 10 seconds. The walks pause while their snapshots are copied, the backbone is built, the pool is enumerated, the quick check runs, and the GPU pool heuristic runs. The host clique search, with a budget of \(10^6\) nodes, then runs in a background thread while the walks continue. At most one host search is in flight. A trigger that arrives while one is running is skipped. The walks poll for the result between batches and apply it when it arrives. A reseed therefore uses the backbone from the start of the round, which may be stale by then. The host clique search is single-threaded, so most host cores stay idle. We traced 92 runs of this mode with Nsight Systems: 23 targets (the 12 throughput targets of Section~\ref{sec:gpu-system} plus a second outcome-blind draw from each stratum that has one), two seeds, both engines, 300 seconds each, on a dedicated RTX 4090. Runs that do not solve their target pause their walks for a median of 11--29\% of the run in each \(d=8\) group and 25--30\% for \((10,13)\), and up to 48\% in single runs, while \((10,6)\) and \((10,12)\) stay near zero. Runs that solve their target, 42 of the 92, pause far less. Most of this pause is the GPU pool heuristic. It runs to its 3-second time cap in most rounds, and rounds start every 10 seconds. On the two targets with \(\binom{63}{8}\) and \(\binom{64}{8}\) candidate words, enumeration adds 17--22\% of the run.
 
 \begin{algorithm}[t]
-\caption{One D-core round. The CPU clique search (line 11) runs in a background thread, and its outcome is applied when it arrives. The quick exact check that can skip line 8 is omitted.}
+\caption{One D-core round. The CPU clique search (line 8) runs in a background thread, and its outcome is applied when it arrives. The quick exact check that can skip line 5 is omitted.}
 \label{alg:dcore}
 \begin{algorithmic}[1]
 \Require Target \(M\), threshold \(\theta\), host budget \(N\)
 \State \(S\gets\Call{ReadEliteSnapshots}{}\)
 \State \(B\gets\Call{CompatibleConsensus}{S,\theta}\)
-\If{\(|B|\ge M\)}
-  \State \Return verified size-\(M\) subset of \(B\)
-\EndIf
 \State \(P\gets\Call{EnumerateOnGPU}{B}\)
 \State \(k\gets M-|B|\)
 \If{an eligible pool yields a size-\(k\) clique in the GPU heuristic}
