@@ -32,7 +32,8 @@
 //   hand-off: [-elite FILE] on failure, write the largest legal subcode (>= M-1 words) of the best
 //            walk snapshots, e.g. as a new starting code for -lns
 //   no walks: [-complete (with -init backbone: pool enumeration + clique/MIS completion to M)] [-scan]
-//   [-exchange] [-lns K]
+//   [-exchange] [-lns K] [-rand-repair r0 (with -init and -time: random removal of r words + D-core
+//   completion, r grows after each proof and shrinks after an oversized pool; no walks, no consensus)]
 //   fixed work: [-deterministic] [-dcore-iters N] [-pool-iters N] [-mis-iters N] [-dcore-overlap]
 //            -dcore-overlap: the host clique/MWIS of a round runs beside the walks and its result is
 //            applied at the next D-core trigger (waiting there if needed), so runs stay repeatable
@@ -54,6 +55,7 @@
 #include <cstring>
 #include <future>
 #include <map>
+#include <numeric>
 #include <random>
 #include <string>
 #include <vector>
@@ -1643,6 +1645,7 @@ struct SearchOptions {
     int keep = 1 << 30;
     const char* eliteOut = nullptr;
     bool complete = false;
+    int randRepair = 0;  // -rand-repair r0: no-walk baseline, random removal + D-core completion
 };
 
 struct SearchTimer {
@@ -1690,6 +1693,7 @@ static bool parseSearchOptions(int argc, char** argv, SearchOptions& options) {
                                 "-mwiscap",
                                 "-nearcap",
                                 "-lns",
+                                "-rand-repair",
                                 "-restart",
                                 "-o",
                                 "-init",
@@ -1797,7 +1801,9 @@ static bool parseSearchOptions(int argc, char** argv, SearchOptions& options) {
         else if (!strcmp(argv[a], "-lns")) {
             options.scan = true;
             options.lnsK = std::min(KMAX, atoi(argv[++a]));
-        } else if (!strcmp(argv[a], "-restart"))
+        } else if (!strcmp(argv[a], "-rand-repair"))
+            options.randRepair = atoi(argv[++a]);
+        else if (!strcmp(argv[a], "-restart"))
             options.restart = (int)atof(argv[++a]);
         else if (!strcmp(argv[a], "-o"))
             options.out = argv[++a];
@@ -1820,6 +1826,11 @@ static bool parseSearchOptions(int argc, char** argv, SearchOptions& options) {
     if (options.pt) options.tabu = false;  // -pt -dcore: PT walks with the difference core on top
     if (options.work.deterministic && (timeOption || options.dperiod != 0)) {
         fprintf(stderr, "-deterministic uses -iters and -dcore-iters instead of -time and -dcore\n");
+        return false;
+    }
+    if (options.randRepair && (options.randRepair < 1 || options.work.deterministic || !timeOption ||
+                               options.complete || options.scan || !options.init)) {
+        fprintf(stderr, "-rand-repair needs r0 >= 1, -init, -time, and no -deterministic/-complete/-scan\n");
         return false;
     }
     if (options.cliqueBudget < 0) {
@@ -2013,6 +2024,114 @@ static int runCompletion(const SearchOptions& options, const SearchTimer& secs) 
         completionBackbone.size(), (int)selected.size(), completionMethod, secs(), code.size());
     printf("verified, written to %s\n", options.out);
     return 0;
+}
+
+// -rand-repair r0: the "re-solve around the start code" baseline, with no walks and no consensus.
+// Each round removes r random words from the -init code (so |B| = L - r) and completes B to M words
+// with D-core's completion pipeline: GPU pool enumeration (pool <= 2000), quick exact check (1e5
+// nodes), GPU pool heuristic (-dgpu s), host clique search (-clique-budget, default 1e7). When a
+// round proves its backbone dead (exact clique < need), r grows to r + max(1, r/2), like D-core
+// raising theta after a proof; a pool over 2000 words (or an incomplete scan) shrinks r to 4r/5, so r
+// settles where pools are still searched; a round whose search hits the budget keeps r.
+static int runRandRepair(const SearchOptions& options, const SearchTimer& secs) {
+    const Params& p = options.params;
+    std::vector<uint64_t> base = readCode(options.init, p);
+    if (base.empty() || !verify(Params{p.n, p.d, p.w, (int)base.size(), 0, 0, 0}, base)) {
+        fprintf(stderr, "-rand-repair: -init code missing or not a legal code\n");
+        return 2;
+    }
+    const int L = (int)base.size();
+    const long long budget = options.cliqueBudget > 0 ? options.cliqueBudget : 10000000;
+    auto deadline = secs.deadline(options.limit, false);
+    std::mt19937_64 rng(options.seed);
+    int r = std::min(options.randRepair, L - 1);
+    long long rounds = 0, dead = 0, undecided = 0, large = 0;
+    std::vector<int> idx(L);
+    while (!gStop && secs() < options.limit) {
+        rounds++;
+        std::iota(idx.begin(), idx.end(), 0);
+        for (int i = 0; i < r; i++) std::swap(idx[i], idx[i + rng() % (L - i)]);
+        std::vector<char> removed(L, 0);
+        for (int i = 0; i < r; i++) removed[idx[i]] = 1;
+        std::vector<uint64_t> B, pool;
+        for (int j = 0; j < L; j++)
+            if (!removed[j]) B.push_back(base[j]);
+        int need = p.M - (int)B.size();
+        double t0 = secs();
+        PoolScan scan = gpuFreeWords(p, B, 1u << 20, pool, deadline);
+        if (gStop || SearchClock::now() >= deadline) break;
+        if (scan != PoolScan::complete || pool.size() > 2000) {
+            large++;
+            int old = r;
+            r = std::max(1, r * 4 / 5);
+            printf("  rr %.1fs: r %d, backbone %zu, need %d, pool %s%zu, skipped (enum %.2fs)\n", secs(), old,
+                   B.size(), need, scan == PoolScan::complete ? "" : ">", pool.size(), secs() - t0);
+            continue;
+        }
+        std::vector<int> sel;
+        const char* by = nullptr;
+        bool exact = false;
+        int got = 0;
+        long long nodes = -1;
+        ColorClique q(pool, p.d, 100000, deadline);
+        if (q.expired()) break;
+        if (q.budget >= 0) {  // settled by the quick exact check
+            exact = true;
+            got = (int)q.best.size();
+            nodes = 100000 - q.budget;
+            if (got >= need) sel.assign(q.best.begin(), q.best.begin() + need), by = "quick exact check";
+        } else {
+            int gbest = -1;
+            uint64_t roundSeed = options.seed + static_cast<uint64_t>(secs() * 1000);
+            if (options.dgpu > 0 &&
+                gpuPoolClique(pool, p.d, need, std::min(options.dgpu, std::max(0.0, options.limit - secs())),
+                              512, roundSeed, sel, gbest)) {
+                by = "GPU pool heuristic";
+                got = need;
+            } else {
+                if (gStop || SearchClock::now() >= deadline) break;
+                ColorClique cq(pool, p.d, budget, deadline);
+                if (cq.expired()) break;
+                exact = cq.budget >= 0;
+                got = (int)cq.best.size();
+                nodes = budget - std::max(0ll, cq.budget);
+                if (got >= need) sel.assign(cq.best.begin(), cq.best.begin() + need), by = "host clique";
+            }
+        }
+        printf("  rr %.1fs: r %d, backbone %zu, need %d, pool %zu, clique %d (%s), nodes %lld, %.2fs%s\n",
+               secs(), r, B.size(), need, pool.size(), got,
+               by      ? "completed"
+               : exact ? "exact"
+                       : "budget hit",
+               nodes, secs() - t0,
+               by      ? "  -> CODE COMPLETED"
+               : exact ? "  -> backbone dead"
+                       : "");
+        if (by) {
+            std::vector<uint64_t> code = B;
+            for (int i : sel) code.push_back(pool[i]);
+            if ((int)code.size() != p.M || !verify(p, code)) {
+                printf("BUG: rand-repair code fails verification\n");
+                return 3;
+            }
+            if (!writeCodeFile(options.out, p.n, p.d, p.w, code)) return 4;
+            printf("rr: completed by %s in round %lld, r %d\nRESULT found=1 best=0 secs=%.2f code_size=%zu\n",
+                   by, rounds, r, secs(), code.size());
+            printf("verified, written to %s\n", options.out);
+            return 0;
+        }
+        if (exact) {
+            dead++;
+            r = std::min(r + std::max(1, r / 2), L - 1);
+        } else {
+            undecided++;
+        }
+        fflush(stdout);
+    }
+    printf("rr: %lld rounds in %.1fs (%lld dead, %lld undecided, %lld pools skipped), final r %d\n", rounds,
+           secs(), dead, undecided, large, r);
+    printf("RESULT found=0 best=1 secs=%.2f\n", secs());
+    return 1;
 }
 
 static int runScan(const SearchOptions& options, const SearchTimer& secs) {
@@ -2878,6 +2997,7 @@ int main(int argc, char** argv) {
                options.work.coreEvery, options.work.poolMoves, options.work.misIterations);
     SearchTimer timer;
     if (options.complete) return runCompletion(options, timer);
+    if (options.randRepair) return runRandRepair(options, timer);
     if (options.scan) return runScan(options, timer);
     return runWalkSearch(options, timer);
 }
