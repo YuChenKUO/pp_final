@@ -69,6 +69,10 @@ METHODS = {
         device="gpu", args=["-pt", "0.3", "3.0", "-dcore", "10", "-dgpu", "0"], best_ever=True
     ),
     "lns": dict(device="gpu", args=["-lns", "6"]),
+    # No-walk, no-consensus baseline (review W4): remove r random seed words and complete with
+    # D-core's pipeline (GPU pool enumeration, GPU pool heuristic, host clique with a 10^6 budget);
+    # r starts at 1, grows after each proven-dead round and shrinks after an oversized pool.
+    "rand_repair_b1m": dict(device="gpu", args=["-rand-repair", "1", "-clique-budget", "1000000"]),
     # Timed D-core with a 10^6-node host clique budget (Phase 1 used 10^7, and no budget-exhausted
     # round ever completed a code; the largest completion took 385,058 nodes).
     "dcore_b1m": dict(device="gpu", args=["-dcore", "10", "-clique-budget", "1000000"], best_ever=True),

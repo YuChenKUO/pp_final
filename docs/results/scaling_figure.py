@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Figure fig_scaling.pdf: (a) CPU strong scaling of cwsa_cpu on a 2x36-core Xeon Platinum 8352V (ws6,
-docs/results/cpu-scaling/, 7 of the 12 throughput targets: the run was stopped at the host admin's request);
+docs/results/cpu-scaling/: 7 targets on ws6, the other 5 on ws3, the same model; column host);
 (b) GPU total throughput versus walk count on an RTX 4090 (gpu-performance/gpu-strat-throughput.csv).
 Lines: median over targets; bands: min-max.   python3 docs/results/scaling_figure.py"""
 
