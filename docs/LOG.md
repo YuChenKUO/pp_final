@@ -91,3 +91,12 @@
 - 2,000 字門檻：1,001–2,000 字的 pool 共 1,516 個，host clique 只確定 32 個，其餘都撞到 10^6 預算；這區間貢獻 131 次 completion 中的 9 次，全由 GPU heuristic 完成。論文寫明門檻是開發時設定、未調。
 - Portfolio 實跑 port2（meow1 4090 ×3 獨占、Murphy GPU 0 共用，seed 6–10，binary `cwsa-6794cb6`）：`old233_64_8_7` 的 5 對因 Murphy 上的 OOM 失敗，已在 meow1 GPU 2 整對重跑（`port2-fix`，兩側都 TIMEOUT）。複本在 Murphy `/data1/ernestii26/cw-results/port2/`。`docs/results/port2_analysis.py` → `port2-summary.md`：tabu→PT+D-core 302 對 tabu→PT 281（535 對，13:4 個 target，p = 0.017），與 confirmatory 比較的方向一致。
 - 論文 §5.6 補上 held-out（leave-one-seed-out，`portfolio-cv.md`）與實跑結果；為維持正文 10 頁而精簡文字。只剩 56 個 bound 的 `\pending`，由 reviewer session 處理。
+
+## 12-03 16:10：W4 不用 walk 的 baseline
+
+- 新增 `-rand-repair r0`（commit 0b16a94，binary `cwsa-0b16a94`）：不跑 walk、不用 consensus。每回合從起始碼隨機移除 r 個字，用 D-core 的 completion（GPU pool 枚舉、GPU heuristic、10^6 節點 clique）。r 從 1 開始，backbone 被證明 dead 就乘 1.5，pool 超過 2,000 字就乘 0.8。另一個 baseline 是既有的 `lns`（`-lns 6`，依衝突選字、精確修補）。
+- meow1 GPU 2（只用這一張），先 4 個 job，15:10 依使用者要求改成 16 個 slot（`run_rr2.py`），16:05 跑完。共 280 個 trial，沒有無效的。原始資料在 Murphy `/data1/ernestii26/cw-results/rr/`。
+- `docs/results/rr_analysis.py` → `rr-summary.md`，依 target、seed 對照 pairs6：
+  - (10,8) 19 題：rand repair 45/95、LNS 40/95、tabu 52、PT 46、tabu+D-core 68（對兩個 baseline 都是 8:0，p = 0.008）、PT+D-core 66（p ≤ 0.014）。
+  - 12 題 throughput：rand repair 6/60、LNS 16、tabu+D-core 22、PT+D-core 20。
+- 論文 §5.4 新增段落「Repair without walks」，貢獻列表補一句。使用者表示不需說明同卡同時跑幾個 job。
