@@ -1,6 +1,13 @@
-\documentclass[sigplan,10pt,review,anonymous]{acmart}
+\newif\ifsubmission
+\submissiontrue
+%\submissionfalse
 
-\settopmatter{printfolios=true,printccs=false,printacmref=false}
+\ifsubmission
+  \documentclass[sigplan,10pt,anonymous]{acmart}
+  \settopmatter{printfolios=true,printccs=false,printacmref=false}
+\else
+  \documentclass[sigplan,10pt]{acmart}
+\fi
 \setcopyright{none}
 \acmConference[PPoPP '27]{ACM SIGPLAN Annual Symposium on Principles and Practice of Parallel Programming}
   {March 20--24, 2027}{Salt Lake City, UT, USA}
