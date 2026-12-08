@@ -100,3 +100,14 @@
   - (10,8) 19 題：rand repair 45/95、LNS 40/95、tabu 52、PT 46、tabu+D-core 68（對兩個 baseline 都是 8:0，p = 0.008）、PT+D-core 66（p ≤ 0.014）。
   - 12 題 throughput：rand repair 6/60、LNS 16、tabu+D-core 22、PT+D-core 20。
 - 論文 §5.4 新增段落「Repair without walks」，貢獻列表補一句。使用者表示不需說明同卡同時跑幾個 job。
+
+## 12-08：rebuttal 實驗整理
+
+- 寫了 `docs/rebuttal_experiments.md`，整理 E1、E1b（15m/1h/3h）、E2、reseed 統計、D-core 例子，給組員寫 rebuttal 用。
+- E1b-3h 到第 15/17 格，新增超過現表：A(46,8,6) 605、A(58,8,6) 1238、A(49,10,8) 1048。
+- reseed 統計（`docs/results/reseed_counts.py`）：tabu+D-core 的 216 個 walk 解出中，193 個在第一輪 D-core 之前，0 個在 reseed 之後。
+- E2 原始檔：ws2、ws3 的 /tmp 只剩空目錄，ws5、ws6 已不存在；只有 ws4 完整，已備份到 Murphy `cw-results/e2/`。
+- E1、E1b、E1b-1h 和 GPU 監控 log 備份到 Murphy `cw-results/bounds/`。
+- 清理 workspace：論文用的 benchmark 結果（Echols baseline、CPU 8 核、port2-TG2、samehost）備份到 Murphy `cw-results/echols/`；
+  47 個舊的 Phase 1／Set A／pilot 結果搬到 `cw-results/old-benchmarks/`（207 MB）；review 稿移到 `docs/reviews/`；
+  刪除 `draft_gpu_tabu_ppopp.tex`、`rebuttal_draft.md`（被 `rebuttal_experiments.md` 取代）、scratch 舊腳本和快取。
