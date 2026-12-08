@@ -111,3 +111,9 @@
 - 清理 workspace：論文用的 benchmark 結果（Echols baseline、CPU 8 核、port2-TG2、samehost）備份到 Murphy `cw-results/echols/`；
   47 個舊的 Phase 1／Set A／pilot 結果搬到 `cw-results/old-benchmarks/`（207 MB）；review 稿移到 `docs/reviews/`；
   刪除 `draft_gpu_tabu_ppopp.tex`、`rebuttal_draft.md`（被 `rebuttal_experiments.md` 取代）、scratch 舊腳本和快取。
+
+## 12-09：E1b-3h 跑完
+
+- 01:26 全部 17 格跑完（每格 10,800 秒求解時間，meow1 GPU 2，約 23% 的時間有其他使用者）。最後三格：A(30,8,8) 1179（PT+D-core，第 6,566 秒），A(31,8,8)、A(47,8,7) 沒有進展。
+- 合計 5 格超過現表，共多 7 個字：A(45,8,6) 589、A(46,8,6) 605、A(58,8,6) 1238、A(49,10,8) 1048、A(30,8,8) 1179；其餘 12 格沒有進展。
+- 結果備份到 Murphy `cw-results/bounds/e1b3h/`；`docs/rebuttal_experiments.md` 第 2 節已更新。
