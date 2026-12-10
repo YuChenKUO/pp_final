@@ -34,23 +34,34 @@
 %% Use the reviewer IDs shown on OpenReview (e.g., Reviewer poT9).
 %% Tip: quote each concern briefly, then answer it.
 
-\section*{General Response}
-% TODO
+\section*{Common Concerns}
+\noindent\textbf{C1. Final method and the 56 bounds (y25N 1, 8Pak Q2, D5Ez W1, TQNf W1+Q1).}
+Agree. We didn’t record the parameters and methods used in the development process. To verify the final method can improve the bounds as well, we add two new experiments with the final setting, the pre-specified portfolio in Sec.~5.6 for each one-word extension.
+(1). Reproduction: We selected 12 triples, from the largest to the smallest gains, spanning five $(d,w)$ groups. For each, we started from the 11-26 prior value in Appendix A and ran for one GPU hour on an RTX 4090. All of them reach the appendix value and seven exceed it. For example, $A(46,8,8)$ reached 10,041, while the appendix value is 10,002. Each successful extension seeds the next one, so the +127 of $A(46,8,8)$ came from 127 chained one-word extensions; with the final method, it takes 220s (127 of 127 attempts), and one hour reaches 10,041 (166 of 180). All seven also exceed the 12-03 table.
+(2). open target: The experiment starts from the best code on the current public table, covering 17 triples whose current values exceed the results in our development process, each with up to 3 GPU hours. Five of the triples exceed the current table, e.g. $A(45,8,6)$ 589 and $A(30,8,8)$ 1,179, which are verified by an independent verifier.
 
-\section*{Reviewer y25N}
-% TODO
+\noindent\textbf{C2. D-core on tabu (y25N 2, 8Pak W2+Q1, TQNf W2+Q2).}
+We agree that D-core has no significant effect on tabu, and PT+D-core (255) only matches plain tabu (254). However, our suggestion is using D-core in a portfolio, not only adding D-core to tabu, it makes PT solve the targets that tabu miss. The pre-specified portfolio (tabu 150s then PT+D-core 150s) solves 302/535 on new seeds, and only 281/535 when D-core is replaced by pure PT (p = 0.017). Tabu+D-core then PT+D-core is the best of six portfolios (293, exploratory).
+Why D-core rarely helps tabu: of the trials that tabu+D-core’s walks solve, 193 of 216 (89\%) are solved within 10s before the first D-core round, and the codes completed by D-core in tabu are only 49 of 265 times, compared to 82 of 255 for PT+D-core. Reseeding may also hurt tabu: tabu reseeds after 61\% of rounds on $(10,7)$ where D-core loses, but 13\% on $(10,8)$ where it wins. With $10^7$ nodes, tabu reseeds after 8\% of rounds instead of 23\% and solves 72 against 62 on the 19 $(10,8)$ targets (6 vs. 0 targets, $p=0.031$, not significant after correction, not rerun).
+When to use PT+D-core: the two engines solve different targets, so it depends on $(d,w)$. In direct pairs on a dedicated RTX 4090, PT+D-core leads on $(10,8)$ (51 vs. 41 of 75 trials) and $(8,7)$ (61 vs. 50 of 115), while tabu leads on $(10,7)$ (48 vs. 33 of 85); only this reversal is significant ($p=0.02$).
 
-\section*{Reviewer 8Pak}
-% TODO
+\noindent\textbf{C3. Different GPUs (8Pak W3, TQNf W5+Q5).}
+Every comparison is within pairs on the same GPU. We reran the size-matched single walk and reseed-only ablations (4 of the 8) for both engines on RTX 4090s, with the same settings. All directions hold. Full vs. variant: size-matched single walk, PT 67 vs. 46, tabu 64 vs. 55; reseed-only, PT 65 vs. 47, tabu 64 vs. 52 (both tabu rows not significant). PT+D-core's gap on $(10,7)$ (33 vs. 25) may come from pairing: while D-core pauses its walks, the concurrent arm takes a larger share of the GPU.
 
-\section*{Reviewer rDgz}
-% TODO
+\section*{Other Comments}
+\noindent\textbf{8Pak W1 (scope).}
+$n \le 64$ is a practical choice: one word represented with a 64-bit mask, and the public table itself lists $d \le 12$ only up to $n=64$. The solver is not limited to $d\in\{8,10\}$: odd $d$ reduces to even $d$, and Appendix A includes improvements at $d=6,12,14$; the benchmark uses $d\in\{8,10\}$ because these have enough entries with old codes to start from.
 
-\section*{Reviewer D5Ez}
-% TODO
+\noindent\textbf{rDgz W1+Q1 (example).}
+When extending $A(29,8,7)$ from 351 to 352 words with PT+D-core, the first round keeps 338 words, and only 14 words are missing; Yet, it’s proved to have no solution. The following four rounds also fall short by only one word. After $\theta$ raises from 0.9 to 0.997, backbone shrinks to 284 words, and the GPU pool heuristic finds the missing 68 words in the 331 candidates to complete the code.
 
-\section*{Reviewer TQNf}
-% TODO
+\noindent\textbf{TQNf W3+Q3 (CPU baseline).}
+We didn’t implement the most optimized CPU version baseline. Even if a CPU port gains the same 1.5--2.3$\times$ from bit-slicing and scales perfectly to 72 cores, which bounds any gain from NUMA pinning, the speedup of tabu becomes 15--23$\times$ and PT (no bit-slicing) about 11$\times$.
+
+\noindent\textbf{TQNf W4+Q4 (small $M$).}
+We agree that these bottlenecks remain; we didn’t try several walks per block or a persistent kernel, to keep one kernel in all experiments. Only 14 of the 107 targets have $M \le 215$.
+
+\noindent\textbf{Revisions.} (1) Sec.~6: add the reproduction and open-target runs with the setting, update $A(46,8,8)$. (2) Abstract, Sec.~8: PT+D-core only matches tabu; recommend the portfolio. (3) Sec.~5.3--5.5: add the reseed rates and their link to tabu. (4) Sec.~5.2: the CPU estimate above. (5) Table~4: use the RTX 4090 reruns. (6) Sec.~7: the pairing effect and why $n\le64$. (7) Add the D-core example and 128-thread runs at small $M$.
 
 %% If you cite papers, keep the references short and within the ONE page.
 %% \bibliographystyle{ACM-Reference-Format}
