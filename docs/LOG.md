@@ -117,3 +117,13 @@
 - 01:26 全部 17 格跑完（每格 10,800 秒求解時間，meow1 GPU 2，約 23% 的時間有其他使用者）。最後三格：A(30,8,8) 1179（PT+D-core，第 6,566 秒），A(31,8,8)、A(47,8,7) 沒有進展。
 - 合計 5 格超過現表，共多 7 個字：A(45,8,6) 589、A(46,8,6) 605、A(58,8,6) 1238、A(49,10,8) 1048、A(30,8,8) 1179；其餘 12 格沒有進展。
 - 結果備份到 Murphy `cw-results/bounds/e1b3h/`；`docs/rebuttal_experiments.md` 第 2 節已更新。
+
+## 12-09–12-10 消融重跑（RTX 4090）
+
+- 23:02 在 meow1 GPU 3（RTX 4090，UUID GPU-d8561bf9-...，當時完全閒置；GPU 2 被其他使用者占用）開始 `~/cw-rr/run_abl_ded.sh`，
+  CPU 24-27。重跑 (10,8) 19 個 target × 5 seed、每對 300 秒，用原本的 binary（B2：cwsa-33cb59b；B3：cwsa-718589f）。
+- 順序：B2 PT → B3 PT → B3 tabu → B2 tabu，輸出 `~/cw-rr/results/ded-*`；`ded_gpumon.log` 每分鐘記錄 GPU 3 上的所有 process，用來確認獨占。
+- 12-10 13:21 B2 tabu 剩下的 case 63、64 移到 Murphy GPU 2、3（`/data1/ernestii26/abl-ded` worktree，同一個 binary），meow1 在 13:59 進入 case 63 時停止。
+- 結果（`docs/results/ablation_ded_analysis.py`）：B2 PT 67 vs 46（p = 0.0039）、B3 PT 65 vs 47（p = 0.020），重現原始結果；
+  B3 tabu 64 vs 52（p = 0.125，原始 p = 0.031）、B2 tabu 64 vs 55（p = 0.22），方向相同但不顯著。
+- 結果備份到 Murphy `cw-results/ablation-ded/`。

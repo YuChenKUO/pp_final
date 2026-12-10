@@ -189,7 +189,9 @@ D-core 為非同步 `-dcore 10 -clique-budget 1000000`（每 10 秒一輪，θ �
    - 沒解出的 run 中，D-core 讓 walk 暫停 11–29%（中位數，依類別），幾乎都花在 GPU pool heuristic（每輪上限 3 秒）。
    - 在獨占 4090 上把 heuristic 拿掉（`-dgpu 0`，(10,7) 17 格 + (8,6) 14 格，seed 1–3，93 對）：
      walk 步數多 1.36 倍，但成功從 57 降到 51（targets 1 好 / 7 差，p = 0.070）。heuristic 值得它的暫停時間。
-5. **單純 reseed 也幫不了 tabu**（消融，(10,8) 19 個 target）：完整 completion 64 vs 只 reseed 53（0/6 個 target 較好，p = 0.031）。
+5. **單純 reseed 也幫不了 tabu**（消融，(10,8) 19 個 target）：完整 completion 64 vs 只 reseed 53（原始，0/6，p = 0.031）；
+   12-10 在單一 RTX 4090 重跑為 64 vs 52（0/4，p = 0.125，不顯著）。兩次都沒有任何 target 是只 reseed 較好，
+   rebuttal 只寫「兩次獨立重跑中只 reseed 從未在任何 target 勝過完整 completion」，不要再引用 p = 0.031。
    增益來自 consensus + completion，而不是 reseed 或暫停。
 
 ---
@@ -309,16 +311,24 @@ tabu 150 秒 → PT+D-core 150 秒 解 **302/535**，tabu 150 秒 → 純 PT 150
 
 ---
 
-## 9. 消融在單一獨占 GPU 型號上是否穩定
+## 9. 消融在單一 GPU 型號上是否穩定（12-10 重跑）
 
-- **[未做]** 沒有在單一型號的獨占 GPU 上重跑全部消融。
-- 現況（`docs/results/ablation-summary.md`）：consensus、只 reseed、budget 消融跑在 RTX 2080 Ti、3080、4060 Ti、共用的 5090 上，
-  每一對兩個 arm 在同一張 GPU 上同時跑，所以比較本身是配對的，但不同 target 落在不同型號。
-- 在同一型號獨占 GPU 上的只有：pool heuristic 消融（4090，§3 第 4 點）和 tabu 1e5 budget 那組（4090）。
-- 間接證據：獨占 4090 的 pairs7（tabu vs PT+D-core）在 (10,7)、(10,8) 的方向和主實驗相同；
-  但共用會壓低 D-core arm（(10,7) PT+D-core 獨占 33/85、共用 25/85），所以主結果中 D-core 的增益偏保守。
-- 若要補：可用 meow1 GPU 2 重跑 (10,8) 的 B2/B3 消融（19 target × 5 seed × 2 arm，每對 300 秒，約 8 GPU 小時）。
-  需要使用者同意（meow1 每人一張 GPU 的規定）。
+- 原始消融（`docs/results/ablation-summary.md`）跑在 RTX 2080 Ti、3080、4060 Ti、共用的 3090／5090 上；
+  每一對兩個 arm 在同一張 GPU 上同時跑，比較本身是配對的，但不同 target 落在不同型號。
+- **12-09 23:02 – 12-10 13:59 重跑**：B2（consensus vs 同大小單一 walk）和 B3（completion vs 只 reseed），PT 和 tabu 各一組，
+  (10,8) 19 target × 5 seed、每對 300 秒，用原本的 binary（B2：cwsa-33cb59b；B3：cwsa-718589f）和原本的設定。
+  全部在 RTX 4090：meow1 GPU 3；B2 tabu 的 case 63、64 移到 Murphy GPU 2、3 以提早跑完。
+- 結果（`docs/results/ablation_ded_analysis.py`，資料在 Murphy `cw-results/ablation-ded/`）：
+
+| 消融（19 target，95 對） | 原始（混合 GPU） | 重跑（RTX 4090） |
+|---|---|---|
+| B2 consensus vs 單一 walk，PT | 64 vs 46，0/8，p = 0.0078 | **67 vs 46**，0/9，p = 0.0039 |
+| B3 completion vs 只 reseed，PT | 65 vs 47，0/7，p = 0.016 | **65 vs 47**，1/8，p = 0.020 |
+| B3 completion vs 只 reseed，tabu | 64 vs 53，0/6，p = 0.031 | **64 vs 52**，0/4，p = 0.125 |
+| B2 consensus vs 單一 walk，tabu | 66 vs 54，1/5，p = 0.16 | **64 vs 55**，1/5，p = 0.22 |
+
+  （「0/8」= variant 較好／較差的 target 數。primary 15：B2 PT p = 0.016，B3 PT p = 0.039，B3 tabu p = 0.25，B2 tabu p = 0.375。）
+- 結論：PT 的兩個消融幾乎完全重現且仍顯著；tabu 的兩個方向相同但都不顯著，和論文「D-core 對 tabu 沒有確認的效果」一致。
 
 ---
 
