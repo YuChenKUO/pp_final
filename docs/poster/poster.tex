@@ -75,7 +75,7 @@
 
 \begin{block}{Problem}
   \(A(n,d,w)\): the largest set of length-\(n\), weight-\(w\) binary words with pairwise distance
-  \(\ge d\). Any larger legal code raises a lower bound in the public table.
+  \(\ge d\). Any larger legal code raises a lower bound in the public table [1].
 
   \vskip 1ex
   \textbf{Extension task.} From a legal code of size \(L\), find one of size \(M=L+1\) in a fixed time
@@ -87,7 +87,7 @@
 
   \vskip 1ex
   \textbf{Why it is hard.} A code is a clique in a graph on \(\binom{n}{w}\) words (up to
-  \(4.4\times10^{9}\)), too large to build. CPU tabu search runs one walk per process; walks share nothing.
+  \(4.4\times10^{9}\)), too large to build. CPU tabu search [2,3] runs one walk per process; walks share nothing.
 \end{block}
 
 \begin{block}{GPU local search}
@@ -114,7 +114,7 @@
 \end{block}
 
 \begin{block}{D-core: consensus backbones}
-  Every 10 s, D-core turns agreement among the best walks into a small completion problem.
+  Inspired by CHILS [4]. Every 10 s, D-core turns agreement among the best walks into a small completion problem.
   \vskip 1.5ex
   \begin{center}
   \begin{tikzpicture}[node distance=1.6cm,font=\normalsize]
@@ -194,7 +194,7 @@
 \end{block}
 
 \begin{block}{Against the CPU baseline}
-  Same 107 targets, start codes and 300 s; solved trials out of 535. Echols' published seeded tabu
+  Same 107 targets, start codes and 300 s; solved trials out of 535. Echols' [2] published seeded tabu
   search runs 8 copies on 8 cores.
   \vskip 1.5ex
   \begin{center}
@@ -249,8 +249,8 @@
   \begin{center}
   \begin{tabular}{@{}llrr@{}}
     \toprule
-    & & Original & Rerun, \\
-    Engine & Replace D-core by & GPUs & one 4090 \\
+    & & Mixed & One \\
+    Engine & Replace D-core by & GPUs & RTX 4090 \\
     \midrule
     PT   & single best walk  & 64 / 46 & 67 / 46 \\
     PT   & reseed only       & 65 / 47 & 65 / 47 \\
@@ -260,7 +260,7 @@
   \end{tabular}
   \end{center}
   \gnote{Solved trials out of 95, full D-core / variant. Single best walk: backbone from one walk.
-  Reseed only: no enumeration or clique search. Original pairs ran on six GPU models.} On one GPU model,
+  Reseed only: no enumeration or clique search. Mixed: pairs spread over six GPU models.} On one GPU model,
   PT reproduces; tabu keeps the direction but is not significant.
 \end{block}
 
@@ -316,6 +316,17 @@
   Controlled runs extend known-feasible targets; \(n\le64\); the benchmark covers \(d\in\{8,10\}\);
   the host clique search uses one CPU thread.
 \end{block}
+
+\begin{block}{References}
+  \gnote{
+  [1] A.\,E. Brouwer. Bounds for binary constant weight codes. aeb.win.tue.nl/codes/Andw.html.\par
+  [2] W. Echols. New lower bounds for constant-weight codes via seeded bit-swap tabu search.
+      arXiv:2608.13906, 2026.\par
+  [3] C.\,D. Rosin. Automated discovery of improved constant weight binary codes. arXiv:2603.00174, 2026.\par
+  [4] E. Gro\ss mann, K. Langedal, C. Schulz. Concurrent iterated local search for the maximum weight
+      independent set problem. SEA 2025.\par}
+\end{block}
+
 
 \end{column}
 
