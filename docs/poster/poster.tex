@@ -279,24 +279,25 @@
 \end{block}
 \vfill
 \begin{block}{Improved lower bounds}
-  During development, our codes beat the public table for 56 triples when found. \textbf{Rerun with the final
-  configuration}: tabu 150 s, then PT+D-core 150 s per one-word step, 1 h per triple, one RTX 4090.
+  During development, our codes improved 56 public lower bounds when submitted; 55 were added to the
+  table, and 18 are still the best known on 2026-12-15. \textbf{Rerun with the final configuration}: tabu 150 s, then PT+D-core 150 s per one-word step, 1 h per triple, one RTX 4090.
   \vskip 1ex
   \begin{center}
   \begin{tabular}{@{}lrrr@{}}
     \toprule
-    Triple & Table 11-26 & Paper & 1 h rerun \\
+    Triple & Prior & Paper & 1 h rerun \\
     \midrule
-    \(A(46,8,8)\)  & 9,875  & 10,002 & \textbf{10,041} \\
-    \(A(45,8,8)\)  & 8,192  & 8,258  & \textbf{8,273} \\
-    \(A(47,8,8)\)  & 10,672 & 10,750 & \textbf{10,753} \\
-    \(A(42,8,8)\)  & 5,350  & 5,391  & \textbf{5,402} \\
+    \(A(46,8,8)\)  & 9,875  & 10,002 & \textbf{10,041}\(^\star\) \\
+    \(A(45,8,8)\)  & 8,192  & 8,258  & \textbf{8,273}\(^\star\) \\
+    \(A(47,8,8)\)  & 10,672 & 10,750 & \textbf{10,753}\(^\star\) \\
+    \(A(42,8,8)\)  & 5,350  & 5,391  & \textbf{5,402}\(^\star\) \\
     \(A(63,10,8)\) & 4,230  & 4,232  & \textbf{4,237} \\
     \bottomrule
   \end{tabular}
   \end{center}
-  \gnote{5 of the 12 rerun triples. All 12 reach the paper's value and 7 exceed it. A gain is many
-  chained one-word steps: \(A(46,8,8)\) takes 166 steps in the hour.}
+  \gnote{Prior: the table value our submitted code replaced. 5 of the 12 rerun triples; all 12 reach the
+  paper's value and 7 exceed it. \(^\star\)Exceeds the public table of 2026-12-15. A gain is many chained
+  one-word steps: \(A(46,8,8)\) takes 166 steps in the hour.}
 \end{block}
 \vfill
 \begin{block}{Open targets}
@@ -305,7 +306,7 @@
   \begin{center}
   \begin{tabular}{@{}lrr@{}}
     \toprule
-    Triple & Table 12-03 & Ours \\
+    Triple & Table 12-15 & Ours \\
     \midrule
     \(A(45,8,6)\)  & 588   & \textbf{589} \\
     \(A(46,8,6)\)  & 603   & \textbf{605} \\
@@ -315,9 +316,9 @@
     \bottomrule
   \end{tabular}
   \end{center}
-  \gnote{5 of 17 triples improve, 12 do not. Open targets are much harder than the development
-  extensions. The GPU was shared with other users for about 23\% of the 3 h run.} All codes independently
-  verified.
+  \gnote{5 of 17 triples improve, all still above the table on 2026-12-15; 12 do not. Open targets are much harder than the development
+  extensions. The GPU was shared with other users for about 23\% of the 3 h run.} With these, our
+  codes are the best known for 24 triples. All codes independently verified.
 \end{block}
 \vfill
 \begin{block}{Limits}
