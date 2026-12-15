@@ -33,13 +33,6 @@
 \setbeamertemplate{block end}{\vskip 1ex}
 \renewcommand{\arraystretch}{1.15}
 
-% Big number with a caption underneath, for the key-results strip.
-\newcommand{\keynum}[2]{%
-  \begin{minipage}[t]{0.3\linewidth}\centering
-    {\color{navy}\fontsize{100}{110}\selectfont\bfseries #1}\par\vskip 0.6ex
-    {\large #2}
-  \end{minipage}}
-
 \tikzset{
   box/.style={draw=navy,line width=2pt,rounded corners=8pt,fill=white,
               text width=#1,align=left,inner sep=14pt},
@@ -70,13 +63,21 @@
 {\color{navy}\rule{\textwidth}{6pt}}
 \vskip 2.5ex
 
-% ================= Key results =================
+% ================= Summary =================
 \begin{center}
-\keynum{56}{lower bounds on \(A(n,d,w)\) beaten when found,\\ by up to 127 words}\hfill
-\keynum{67\(\times\) / 31\(\times\)}{tabu / PT steps per second: one RTX 4090\\ vs.\ the same search on 72 CPU cores}\hfill
-\keynum{36\% \(\to\) 48\%}{PT success with D-core\\ (paired trials, 107 targets)}
+\begin{minipage}[t]{0.31\linewidth}\raggedright\Large
+  {\color{navy}\bfseries 56 lower bounds} on \(A(n,d,w)\) beaten when found, by up to 127 words.
+\end{minipage}\hfill
+\begin{minipage}[t]{0.31\linewidth}\raggedright\Large
+  {\color{navy}\bfseries One RTX 4090} runs 67\(\times\) (tabu) and 31\(\times\) (PT) the steps/s of 72 CPU cores.
+\end{minipage}\hfill
+\begin{minipage}[t]{0.31\linewidth}\raggedright\Large
+  {\color{navy}\bfseries D-core} raises PT success from 36\% to 48\% on 107 targets.
+\end{minipage}
 \end{center}
-\vskip 2ex
+\vskip 1ex
+{\color{navy}\rule{\textwidth}{2pt}}
+\vskip 1ex
 
 \begin{columns}[t]
 
