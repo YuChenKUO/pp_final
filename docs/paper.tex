@@ -1,12 +1,13 @@
 \newif\ifsubmission
-\submissiontrue
-%\submissionfalse
+%\submissiontrue
+\submissionfalse
 
 \ifsubmission
   \documentclass[sigplan,10pt,anonymous]{acmart}
   \settopmatter{printfolios=true,printccs=false,printacmref=false}
 \else
   \documentclass[sigplan,10pt]{acmart}
+  \settopmatter{printfolios=true,printccs=false,printacmref=false}
 \fi
 \setcopyright{none}
 \acmConference[PPoPP '27]{ACM SIGPLAN Annual Symposium on Principles and Practice of Parallel Programming}
@@ -25,8 +26,21 @@
 \begin{document}
 \title[GPU Consensus-Backbone Search for Constant-Weight Codes]{GPU-Parallel Local Search with Consensus Backbones for Extending Binary Constant-Weight Codes}
 
+\author{Sarah To}
+\affiliation{\institution{National Taiwan University}\city{Taipei}\country{Taiwan}}
+\email{\todo{email}}
+\additionalaffiliation{\institution{Student ID \todo{ID}}}
+\author{Guan-Ying Huang}
+\affiliation{\institution{National Taiwan University}\city{Taipei}\country{Taiwan}}
+\email{\todo{email}}
+\additionalaffiliation{\institution{Student ID \todo{ID}}}
+\author{Yu-Chen Kuo}
+\affiliation{\institution{National Taiwan University}\city{Taipei}\country{Taiwan}}
+\email{\todo{email}}
+\additionalaffiliation{\institution{Student ID \todo{ID}}}
+
 \begin{abstract}
-Finding a binary constant-weight code one word larger than a known code can improve a public lower bound. During development, versions of our GPU solver produced independently verified constructions that improve the bounds for 56 parameter triples, including \(A(46,8,8)\) from 9,875 to 10,002. The solver runs 2,048 tabu-search or parallel-tempering (PT) walks on a GPU. To guide completion, D-core fixes a mutually compatible subset of words shared by the best walks and enumerates candidate words compatible with that backbone on the GPU. A GPU heuristic and an exact CPU clique search can complete the backbone from a small candidate pool. The exact search can also certify that no completion exists for that backbone. Across 12 targets, an RTX 4090 achieves median step throughputs of \(67\times\) for tabu and \(31\times\) for PT relative to a CPU port of the same algorithms running on 72 cores. In paired 300-second trials on 107 targets with independent feasibility evidence, D-core raises PT success from 36\% to 48\% (Holm-adjusted \(p<10^{-6}\)). Its effect on tabu remains uncertain.
+Finding a binary constant-weight code one word larger than a known code can improve a public lower bound. During development, versions of our GPU solver produced independently verified constructions that improved the bounds for 56 parameter triples when submitted, including \(A(46,8,8)\) from 9,875 to 10,002, still the best known. The solver runs 2,048 tabu-search or parallel-tempering (PT) walks on a GPU. To guide completion, D-core fixes a mutually compatible subset of words shared by the best walks and enumerates candidate words compatible with that backbone on the GPU. A GPU heuristic and an exact CPU clique search can complete the backbone from a small candidate pool. The exact search can also certify that no completion exists for that backbone. Across 12 targets, an RTX 4090 achieves median step throughputs of \(67\times\) for tabu and \(31\times\) for PT relative to a CPU port of the same algorithms running on 72 cores. In paired 300-second trials on 107 targets with independent feasibility evidence, D-core raises PT success from 36\% to 48\% (Holm-adjusted \(p<10^{-6}\)). Its effect on tabu remains uncertain.
 \end{abstract}
 
 \begin{CCSXML}
@@ -43,7 +57,7 @@ Finding a binary constant-weight code one word larger than a known code can impr
 
 \section{Introduction}
 
-A binary constant-weight code consists of length-\(n\) binary words of weight \(w\) whose pairwise Hamming distances are at least \(d\). The maximum size \(A(n,d,w)\) is unknown for many parameter triples, and a public table records lower bounds established by explicit constructions~\cite{brouwer1990table,brouwer_table}. Each construction certifies a lower bound through checks of its word weights and pairwise distances. Recent automated searches have improved many table entries~\cite{rosin2026,echols2026,dzoba2026,lysenstoen2026}. During its development, the GPU solver presented here produced larger constructions for 56 triples, including a code of size 10,002 for \(A(46,8,8)\), up from the table's 9,875.
+A binary constant-weight code consists of length-\(n\) binary words of weight \(w\) whose pairwise Hamming distances are at least \(d\). The maximum size \(A(n,d,w)\) is unknown for many parameter triples, and a public table records lower bounds established by explicit constructions~\cite{brouwer1990table,brouwer_table}. Each construction certifies a lower bound through checks of its word weights and pairwise distances. Recent automated searches have improved many table entries~\cite{rosin2026,echols2026,dzoba2026,lysenstoen2026}. During its development, the GPU solver presented here produced larger constructions for 56 triples, 55 of which were added to the table as new records, including a code of size 10,002 for \(A(46,8,8)\), up from the table's 9,875.
 
 We study the search step behind these improvements. Given a code of size \(L\), we use it to seed a search for a code of size \(M=L+1\) within a fixed time budget. The search can replace words from the starting code. If weight-\(w\) words are vertices and edges join words at distance at least \(d\), a code is a clique. The graph has \(\binom{n}{w}\) vertices, reaching \(4.4\times10^{9}\) on our benchmark, so we work with the graph implicitly. The seeded bit-swap tabu search of Echols~\cite{echols2026}, based on Rosin's search~\cite{rosin2026}, sidesteps graph construction by making local moves. Each CPU process runs one walk and evaluates candidate moves sequentially. Running independent copies increases exploration, but gives the walks no way to use the words they agree on.
 
@@ -54,7 +68,7 @@ To use information from multiple walks, we introduce D-core, inspired by the dif
 We make three contributions.
 
 \begin{itemize}
-  \item \textbf{Improved lower bounds.} During development, several versions of the solver produced constructions that raise 56 public lower bounds by up to 127 words. An independent verifier checked every construction (Section~\ref{sec:bounds}).
+  \item \textbf{Improved lower bounds.} During development, several versions of the solver produced constructions that raised 56 public lower bounds by up to 127 words when submitted. An independent verifier checked every construction, and the final configuration reproduces a random sample (Section~\ref{sec:bounds}).
   \item \textbf{GPU-parallel local search.} To our knowledge, this is the first GPU-parallel local search for binary constant-weight codes. We implement both tabu search and parallel tempering (PT). The tabu kernel is up to \(6.8\times\) faster than our initial GPU kernel. Across 12 stratified targets, one RTX 4090 achieves median step throughputs of \(67\times\) for tabu and \(31\times\) for PT relative to the corresponding CPU implementations on 72 cores (Section~\ref{sec:gpu-system}).
   \item \textbf{Consensus-guided completion.} D-core combines multi-walk consensus, GPU enumeration, and clique search, with the longer CPU search overlapping the GPU walks. In paired 300-second trials on 107 targets with independent feasibility evidence, it raises PT success from 36\% to 48\% (Holm-adjusted \(p<10^{-6}\)). Its effect on tabu remains uncertain. On the \((10,8)\) targets, both D-core configurations beat a no-walk repair from the start code. A pre-specified portfolio also benefits from using PT with D-core in its second stage, an improvement we reproduce with new seeds and a single process per trial (Section~\ref{sec:portfolio}).
 \end{itemize}
@@ -353,18 +367,29 @@ The portfolio solves 285 of 535 trials, against 254 for tabu over the full 300 s
 \section{Verified Lower-Bound Improvements}
 \label{sec:bounds}
 
-Our solver produced certificates that improved the lower bounds in the public table~\cite{brouwer_table} at the time they were found for 56 distinct parameter triples. They were found during development with the engines and D-core described above, under several versions and parameter settings. We count each triple once, using the largest verified construction. There are 36 triples at \(d=8\), 17 at \(d=10\), and one each at \(d=6,12,14\). Examples include 9,875 to 10,002 for \(A(46,8,8)\), 10,672 to 10,750 for \(A(47,8,8)\), and 8,192 to 8,258 for \(A(45,8,8)\). Appendix~\ref{app:bounds} lists all 56 comparisons, and every certificate is checked by an independent verifier. Because the configurations and compute varied, we do not attribute individual bounds to a specific engine or to D-core, and we do not use them to compare configurations. Section~\ref{sec:experiments} instead evaluates the final configuration under a fixed budget. The reference for each triple is the table value when its construction was found. Some of these bounds have since been passed by constructions from others.
+Our solver produced certificates that improved the lower bounds in the public table~\cite{brouwer_table} for 56 distinct parameter triples (\(d=6\) to 14). They come from several development versions, so we do not attribute them to an engine or to D-core. In three submissions to the table maintainer (2026-10-20, 11-22, and 11-30), 73 of our codes were added as new records, pushing 55 of these triples forward, some of them more than once. Others have since improved many entries; as of 2026-12-15, 18 remain the best known. Appendix~\ref{app:bounds} lists all 56, each checked by an independent verifier.
+
+\paragraph{Final configuration.}
+We reran the portfolio of Section~\ref{sec:portfolio} as repeated one-word extensions, one GPU hour on an RTX 4090 per triple, from the Prior codes of 12 randomly chosen triples. All 12 reach the appendix size and 7 exceed it; the 127 extensions of \(A(46,8,8)\) take 220 seconds, and one hour reaches 10,041. Started from the table's best code on 17 open triples, with up to three GPU hours each, it exceeds the current table on 5. In all, 9 verified codes from these runs exceed the 2026-12-15 table (Table~\ref{tab:new-bounds}), so our constructions are the best known for 24 triples.
 
 \section{Scope and Limitations}
 
-The controlled results describe extensions of known-feasible targets. Open targets may behave differently. On an idle RTX 4090, two to four concurrent tabu or PT jobs lower aggregate throughput by 5--13\%, so each arm of a pair runs at roughly half of a dedicated GPU. Absolute solve times may be shorter when each arm runs alone. While D-core pauses its walks, the concurrent arm may get a larger share of the GPU. This competition may handicap D-core: on \((10,7)\), PT+D-core solves 33 of 85 trials on the dedicated RTX 4090 but 25 in the main RTX 3090 runs, while tabu solves 48 on both. Comparisons across the two kinds of pair in the main RTX 3090 experiments, including the portfolio, are matched by target and seed but did not run concurrently. Only the portfolio's comparison with its plain-PT version was rerun as one process; the others use trial records. Section~\ref{sec:experiments} separates the confirmatory tests from the exploratory ones; the engine reversal and the portfolio's comparisons with single configurations are exploratory and need confirmation on new runs.
+The controlled results describe extensions of known-feasible targets. Open targets may behave differently. On an idle RTX 4090, two to four concurrent tabu or PT jobs lower aggregate throughput by 5--13\%, so each arm of a pair runs at roughly half of a dedicated GPU. Absolute solve times may be shorter when each arm runs alone. While D-core pauses its walks, the concurrent arm may get a larger share of the GPU. This competition may handicap D-core: on \((10,7)\), PT+D-core solves 33 of 85 trials on the dedicated RTX 4090 but 25 in the main RTX 3090 runs, while tabu solves 48 on both. Comparisons across the two kinds of pair in the main RTX 3090 experiments, including the portfolio, are matched by target and seed but did not run concurrently. Only the portfolio's comparison with its plain-PT version was rerun as one process; the others use trial records.
 
 The implementation supports \(n\le64\). The benchmark covers \(d\in\{8,10\}\). The host clique search uses one thread per trial.
 
 
 \section{Conclusion}
 
-During development, our GPU solver improved the public lower bounds for 56 triples with verified certificates. Its D-core step turns the agreement among thousands of GPU walks into small completion problems; the exact search proves many dead, and the few direct completions come mostly from the GPU heuristic. In paired trials on 107 targets with independent feasibility evidence, it improves PT across the benchmark, while its effect on tabu is not confirmed. Neither engine is best everywhere. A portfolio of tabu followed by PT+D-core, pre-specified before these runs, beats the same portfolio with plain PT; in exploratory comparisons it also beats plain tabu but not tabu+D-core. In this design the host side mainly certifies: it proves backbones dead and completes few codes, and it uses one core. Future work can make it parallel, with several host searches in flight over different thresholds or elite subsets on the idle cores, a clique search that stops at size \(k\), and the GPU pool heuristic overlapped with the walks on a separate stream.
+During development, our GPU solver improved the public lower bounds for 56 triples with verified certificates, and its final configuration reproduces them. D-core turns the agreement among thousands of GPU walks into small completion problems. It improves PT across the benchmark, but PT+D-core only matches plain tabu and its effect on tabu is not confirmed, so we recommend the pre-specified portfolio of tabu followed by PT+D-core, which beats the same portfolio with plain PT.
+
+\section*{Workload Distribution}
+\todo{One line per member: who did what (e.g., GPU kernels, D-core, experiments, CPU port, writing), and an approximate share of the work.}
+\begin{itemize}
+  \item \textbf{Sarah To}: \todo{tasks}.
+  \item \textbf{Guan-Ying Huang}: \todo{tasks}.
+  \item \textbf{Yu-Chen Kuo}: \todo{tasks}.
+\end{itemize}
 
 \label{endmain}
 \bibliography{references}
@@ -374,10 +399,10 @@ During development, our GPU solver improved the public lower bounds for 56 tripl
 \section{Certificate list}
 \label{app:bounds}
 
-Table~\ref{tab:all-bounds} gives one construction per triple. Prior is the lower bound in the public table when the construction was found, taken from the table snapshot we held at that time. Size is the number of words in that construction and the lower bound it certifies. Each file is named \texttt{aN.D.W.M} for parameters \(N,D,W\) and size \(M\). The verifier checks the number and uniqueness of the words, their lengths and weights, and all pairwise distances.
+Table~\ref{tab:all-bounds} gives one construction per triple. Prior is the lower bound in the public table that the construction replaced when it was submitted. Size is the number of words in that construction and the lower bound it certifies. Each file is named \texttt{aN.D.W.M} for parameters \(N,D,W\) and size \(M\). The verifier checks the number and uniqueness of the words, their lengths and weights, and all pairwise distances.
 
 \begin{table}[H]
-\caption{Lower-bound improvements over the public table at the time each construction was found.}
+\caption{Lower-bound improvements over the public table at the time of submission (2026-10-20, 11-22, and 11-30).}
 \label{tab:all-bounds}
 \centering
 \small
@@ -404,7 +429,7 @@ Table~\ref{tab:all-bounds} gives one construction per triple. Prior is the lower
 42 & 8 & 8 & 5350 & 5391 & 55 & 10 & 8 & 2424 & 2432 \\
 43 & 8 & 8 & 6421 & 6447 & 56 & 10 & 8 & 2794 & 2797 \\
 44 & 8 & 8 & 7738 & 7752 & 57 & 10 & 8 & 2864 & 2872 \\
-45 & 8 & 6 & 492 & 493 & 58 & 10 & 8 & 2927 & 2936 \\
+45 & 8 & 6 & 492 & 493 & 58 & 10 & 8 & 2926 & 2927 \\
 45 & 8 & 8 & 8192 & 8258 & 59 & 10 & 8 & 3011 & 3013 \\
 46 & 8 & 6 & 526 & 527 & 60 & 10 & 7 & 638 & 639 \\
 46 & 8 & 8 & 9875 & 10002 & 60 & 10 & 8 & 3088 & 3098 \\
@@ -415,6 +440,28 @@ Table~\ref{tab:all-bounds} gives one construction per triple. Prior is the lower
 49 & 8 & 6 & 740 & 741 & 64 & 10 & 8 & 4798 & 4800 \\
 50 & 8 & 6 & 768 & 769 & 29 & 12 & 12 & 120 & 121 \\
 51 & 8 & 6 & 791 & 793 & 40 & 14 & 14 & 492 & 494 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\caption{Verified constructions from the final configuration (Section~\ref{sec:bounds}) that exceed the public table as accessed on 2026-12-15. Run: reproduction (one GPU hour) or open target (up to three GPU hours), RTX 4090.}
+\label{tab:new-bounds}
+\centering
+\small
+\begin{tabular}{@{}rrrrrl@{}}
+\toprule
+\(n\) & \(d\) & \(w\) & Table & Ours & Run \\
+\midrule
+30 & 8 & 8 & 1178 & 1179 & open target \\
+42 & 8 & 8 & 5391 & 5402 & reproduction \\
+45 & 8 & 6 & 588 & 589 & open target \\
+45 & 8 & 8 & 8271 & 8273 & reproduction \\
+46 & 8 & 6 & 603 & 605 & open target \\
+46 & 8 & 8 & 10002 & 10041 & reproduction \\
+47 & 8 & 8 & 10750 & 10753 & reproduction \\
+49 & 10 & 8 & 1047 & 1048 & open target \\
+58 & 8 & 6 & 1236 & 1238 & open target \\
 \bottomrule
 \end{tabular}
 \end{table}
