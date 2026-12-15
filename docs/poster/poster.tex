@@ -63,25 +63,8 @@
 {\color{navy}\rule{\textwidth}{6pt}}
 \vskip 2.5ex
 
-% ================= Summary =================
-\begin{center}
-\begin{minipage}[t]{0.31\linewidth}\raggedright\Large
-  {\color{navy}\bfseries 56 lower bounds} on \(A(n,d,w)\) beaten when found, by up to 127 words.
-\end{minipage}\hfill
-\begin{minipage}[t]{0.31\linewidth}\raggedright\Large
-  {\color{navy}\bfseries One RTX 4090} runs 67\(\times\) (tabu) and 31\(\times\) (PT) the steps/s of 72 CPU cores.
-\end{minipage}\hfill
-\begin{minipage}[t]{0.31\linewidth}\raggedright\Large
-  {\color{navy}\bfseries D-core} raises PT success from 36\% to 48\% on 107 targets.
-\end{minipage}
-\end{center}
-\vskip 1ex
-{\color{navy}\rule{\textwidth}{2pt}}
-\vskip 1ex
-
 \begin{columns}[t]
 
-% ================= Column 1 =================
 \begin{column}{0.305\paperwidth}
 
 \begin{block}{Problem}
@@ -124,39 +107,6 @@
   in \([0.3,3.0]\).
 \end{block}
 
-\begin{block}{GPU performance}
-  \begin{center}
-  \begin{tabular}{@{}lrrr@{}}
-    \toprule
-    \multicolumn{4}{@{}l}{Tabu, million steps/s on an RTX 4090} \\
-    \(M\) & First kernel & Tuned & Gain \\
-    \midrule
-    62    & 47.6 & 66.7 & 1.4\(\times\) \\
-    1,202 & 12.2 & 32.3 & 2.6\(\times\) \\
-    4,233 & 2.6  & 17.6 & 6.8\(\times\) \\
-    \bottomrule
-  \end{tabular}
-  \end{center}
-  \vskip 1ex
-  \includegraphics[width=\linewidth]{fig_scaling.pdf}
-  \vskip 0.5ex
-  \gnote{(a) Our CPU port reaches 37\(\times\) (tabu) and 26\(\times\) (PT) on 72 cores.
-  (b) GPU throughput still rises past 2,048 walks.}
-  \vskip 1ex
-  Median over 12 targets, one RTX 4090 runs \textbf{67\(\times\)} (tabu) and \textbf{31\(\times\)} (PT)
-  the steps/s of the CPU port on 72 cores. One GPU vs.\ one host, not equal hardware.
-\end{block}
-
-\begin{block}{Limits}
-  Controlled runs extend known-feasible targets; \(n\le64\); the benchmark covers \(d\in\{8,10\}\);
-  the host clique search uses one CPU thread.
-\end{block}
-
-\end{column}
-
-% ================= Column 2 =================
-\begin{column}{0.305\paperwidth}
-
 \begin{block}{D-core: consensus backbones}
   Every 10 s, D-core turns agreement among the best walks into a small completion problem.
   \vskip 1.5ex
@@ -190,6 +140,10 @@
   \(\theta\) gives a smaller \(B\) and a larger pool for the next round.
 \end{block}
 
+\end{column}
+
+\begin{column}{0.305\paperwidth}
+
 \begin{block}{Example: \(A(29,8,7)\), 351 \(\to\) 352}
   One PT+D-core trial: five backbones are proved one word short, then round 6 completes.
   \gnote{\(|B|\): backbone size; \(k\): words still needed; \(|P(B)|\): candidate pool.}
@@ -210,10 +164,27 @@
   \end{center}
 \end{block}
 
-\begin{block}{Portfolio: tabu, then PT+D-core}
-  Neither engine wins everywhere (tabu leads on \((10,7)\), PT+D-core on \((10,8)\)). Pre-specified:
-  tabu 150 s, then PT+D-core 150 s. It solves 285/535 vs.\ 254 for tabu (exploratory); on new seeds,
-  302 vs.\ 281 with plain PT as stage 2 (\(p=0.017\)).
+\begin{block}{GPU performance}
+  \begin{center}
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+    \multicolumn{4}{@{}l}{Tabu, million steps/s on an RTX 4090} \\
+    \(M\) & First kernel & Tuned & Gain \\
+    \midrule
+    62    & 47.6 & 66.7 & 1.4\(\times\) \\
+    1,202 & 12.2 & 32.3 & 2.6\(\times\) \\
+    4,233 & 2.6  & 17.6 & 6.8\(\times\) \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 1ex
+  \includegraphics[width=\linewidth]{fig_scaling.pdf}
+  \vskip 0.5ex
+  \gnote{(a) Our CPU port reaches 37\(\times\) (tabu) and 26\(\times\) (PT) on 72 cores.
+  (b) GPU throughput still rises past 2,048 walks.}
+  \vskip 1ex
+  Median over 12 targets, one RTX 4090 runs \textbf{67\(\times\)} (tabu) and \textbf{31\(\times\)} (PT)
+  the steps/s of the CPU port on 72 cores. One GPU vs.\ one host, not equal hardware.
 \end{block}
 
 \begin{block}{Against the CPU baseline}
@@ -237,11 +208,6 @@
   (\(p=7\times10^{-5}\)). Exploratory.
 \end{block}
 
-\end{column}
-
-% ================= Column 3 =================
-\begin{column}{0.305\paperwidth}
-
 \begin{block}{Does D-core help?}
   107 targets known to be feasible from outside evidence; 5 seeds \(\times\) 300 s. Each engine and its
   D-core variant run as a pair on one GPU.
@@ -264,10 +230,14 @@
   \end{center}
   \gnote{Solved trials; each target runs 5 seeds, so a group of \(t\) targets has \(5t\) trials.}
   \begin{itemize}
-    \item \textbf{PT:} 193 \(\to\) 255; better on 28 targets, worse on 2 (Holm-adjusted \(p<10^{-6}\)).
+    \item \textbf{PT:} 193 \(\to\) 255 (36\% \(\to\) 48\%); better on 28 targets, worse on 2 (Holm-adjusted \(p<10^{-6}\)).
     \item \textbf{Tabu:} 254 \(\to\) 265, \(p=0.42\). No confirmed effect.
   \end{itemize}
 \end{block}
+
+\end{column}
+
+\begin{column}{0.305\paperwidth}
 
 \begin{block}{Ablations on 19 \((10,8)\) targets}
   \begin{center}
@@ -286,6 +256,12 @@
   \gnote{Solved trials out of 95, full D-core / variant. Single best walk: backbone from one walk.
   Reseed only: no enumeration or clique search. Original pairs ran on six GPU models.} On one GPU model,
   PT reproduces; tabu keeps the direction but is not significant.
+\end{block}
+
+\begin{block}{Portfolio: tabu, then PT+D-core}
+  Neither engine wins everywhere (tabu leads on \((10,7)\), PT+D-core on \((10,8)\)). Pre-specified:
+  tabu 150 s, then PT+D-core 150 s. It solves 285/535 vs.\ 254 for tabu (exploratory); on new seeds,
+  302 vs.\ 281 with plain PT as stage 2 (\(p=0.017\)).
 \end{block}
 
 \begin{block}{Improved lower bounds}
@@ -330,9 +306,13 @@
   verified.
 \end{block}
 
-
+\begin{block}{Limits}
+  Controlled runs extend known-feasible targets; \(n\le64\); the benchmark covers \(d\in\{8,10\}\);
+  the host clique search uses one CPU thread.
+\end{block}
 
 \end{column}
+
 \end{columns}
 
 \end{frame}
