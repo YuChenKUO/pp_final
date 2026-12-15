@@ -1,5 +1,5 @@
 \documentclass[25pt, a0paper, portrait, margin=0mm, innermargin=15mm,
-  blockverticalspace=16mm, colspace=14mm, subcolspace=8mm]{tikzposter}
+  blockverticalspace=12mm, colspace=14mm, subcolspace=8mm]{tikzposter}
 % Colours from the original poster; layout after the Gemini theme.
 % Build from docs/poster:  pdflatex poster.tex
 % All charts are drawn in TikZ from the numbers in paper.tex; the only external
@@ -27,14 +27,13 @@
   \colorlet{innerblockbodybgcolor}{lav}\colorlet{innerblockbodyfgcolor}{black}
   \colorlet{notefgcolor}{black}\colorlet{notebgcolor}{lav}\colorlet{noteframecolor}{gblue}
 }
-% full-width headline band with a dark rule underneath, as in Gemini
+% full-width headline band, as in Gemini
 \definetitlestyle{GeminiTitle}{
   width=\paperwidth, roundedcorners=0, linewidth=0pt, innersep=1.6cm,
   titletotopverticalspace=0mm, titletoblockverticalspace=18mm,
   titlegraphictotitledistance=10pt
 }{
   \fill[titlebgcolor] (\titleposleft,\titleposbottom) rectangle (\titleposright,\titlepostop);
-  \fill[ntu] (\titleposleft,\titleposbottom) rectangle (\titleposright,\titleposbottom+0.6cm);
 }
 % block title in blue with a thin black separator, as in Gemini
 \defineblockstyle{GeminiBlock}{
@@ -64,10 +63,8 @@
   {\fontsize{80}{90}\selectfont\bfseries\color{ntu}#1}\\[4mm]{\large #2}\end{minipage}}
 
 \title{\parbox{0.95\textwidth}{\centering\upshape
-  {\bfseries\fontsize{84}{104}\selectfont GPU Local Search Raised Public Lower Bounds\\
-    for 56 Constant-Weight Code Triples\endgraf}\vspace{8mm}
-  {\fontsize{50}{62}\selectfont\color{black!75} GPU-Parallel Local Search with Consensus Backbones
-    for Extending Binary Constant-Weight Codes}}}
+  {\bfseries\fontsize{84}{104}\selectfont GPU-Parallel Local Search with Consensus Backbones\\
+    for Extending Binary Constant-Weight Codes\endgraf}}}
 \author{Guan-Ying Huang\textsuperscript{1} \quad Yu-Chen Kuo\textsuperscript{1} \quad
   Sarah To\textsuperscript{2}\\[5mm]
   {\large\color{black!75}\textsuperscript{1}Dept.\ of Computer Science and Information Engineering,
@@ -138,14 +135,14 @@
     \draw[ntu, ultra thick, decorate, decoration={brace, mirror, amplitude=5mm}]
       (4,-6.6) -- (14,-6.6) node[midway, below=8mm, align=center] (bb)
       {\textbf{backbone $B$}: words shared by $\ge\theta$ of them};
-    \node[box] (pool) at (5,-13.4) {\textbf{Pool $P(B)$}\\GPU lists every word
+    \node[box] (pool) at (5,-12.6) {\textbf{Pool $P(B)$}\\GPU lists every word
       compatible with all of $B$};
-    \node[box] (clq) at (17,-13.4) {\textbf{Find a $k$-clique}\\in $P(B)$, $k=M-|B|$};
+    \node[box] (clq) at (17,-12.6) {\textbf{Find a $k$-clique}\\in $P(B)$, $k=M-|B|$};
     \draw[arr] (bb.south -| pool) -- (pool);
     \draw[arr] (pool) -- (clq);
-    \node[box=6cm, fill=lav] (f) at (3.4,-20.6) {\textbf{Found}\\code of size $M$};
-    \node[box=6cm] (d) at (11,-20.6) {\textbf{Proved dead}\\raise $\theta$};
-    \node[box=6cm] (u) at (18.6,-20.6) {\textbf{Undecided}\\reseed from $B$};
+    \node[box=6cm, fill=lav] (f) at (3.4,-18.6) {\textbf{Found}\\code of size $M$};
+    \node[box=6cm] (d) at (11,-18.6) {\textbf{Proved dead}\\raise $\theta$};
+    \node[box=6cm] (u) at (18.6,-18.6) {\textbf{Undecided}\\reseed from $B$};
     \foreach \t in {f,d,u} \draw[arr] (clq.south) -- (\t.north);
   \end{tikzpicture}
   \end{tikzfigure}
@@ -153,18 +150,9 @@
   \textbf{prove} a backbone dead.
 }
 
-\block{References}{\small
-  [1] A.\,E.\ Brouwer. Bounds for binary constant weight codes. aeb.win.tue.nl/codes/Andw.html.\par
-  [2] W.\ Echols. Seeded bit-swap tabu search for constant-weight codes. arXiv:2608.13906, 2026.\par
-  [3] C.\,D.\ Rosin. Automated discovery of improved constant weight binary codes. arXiv:2603.00174, 2026.\par
-  [4] E.\ Gro{\ss}mann, K.\ Langedal, C.\ Schulz. Concurrent iterated local search for MWIS. SEA 2025.
-}
-
-% ================= column 2: does it work =================
-\column{0.33}
 \block{Example: $A(29,8,7)$, 351 $\to$ 352}{
-  One PT+D-core trial. Each round raises $\theta$: a smaller backbone, a larger pool.
-  \begin{center}\setlength{\tabcolsep}{14pt}\begin{tabular}{rcrrl}
+  One PT+D-core trial; each dead backbone raises $\theta$.
+  \begin{center}\setlength{\tabcolsep}{10pt}\begin{tabular}{rcrrl}
     \toprule
     Time & $\theta$ & need $k$ & pool & best clique \\ \midrule
     10\,s & 0.900 & 14 & 42  & 13 \quad dead \\
@@ -175,7 +163,38 @@
     \textbf{61\,s} & \textbf{0.997} & \textbf{68} & \textbf{331} & \textbf{68 \quad found} \\
     \bottomrule
   \end{tabular}\end{center}
-  Five backbones are proved \emph{one word short}; round 6 completes the code.
+}
+
+% ================= column 2: does it work =================
+\column{0.33}
+\block{GPU speed and scaling}{
+  \begin{tikzfigure}
+    \includegraphics[width=\linewidth]{fig_scaling_poster.pdf}
+  \end{tikzfigure}
+  One RTX 4090 runs \textbf{67$\times$} (tabu) and \textbf{31$\times$} (PT) the steps/s of
+  our port on 72 cores (median, 12 targets; one GPU vs.\ one host). The port scales to
+  37$\times$/26$\times$; the GPU still gains past 2,048 walks.
+}
+
+\block{Against the CPU baseline}{
+  Same 107 targets, start codes and 300\,s budget; GPU arms are the paired RTX 3090 runs.
+  \begin{tikzfigure}
+  \begin{tikzpicture}[x=1cm,y=1cm,font=\large]
+    % 300 trials = 13 cm, bars start at x=8.5
+    \foreach \t in {0,100,200,300}{
+      \draw[black!15, thick] (8.5+\t/300*13,0.9) -- (8.5+\t/300*13,-8.2);
+      \node[below] at (8.5+\t/300*13,-8.2) {\t};}
+    \node at (15,-10.0) {trials solved (of 535)};
+    \foreach \lab/\hw/\n/\c/\r in {{Echols [2]}/{8 CPU cores}/162/black!35/0,
+        {Ours, CPU port}/{8 CPU cores}/201/black!35/1,
+        {Ours, tabu}/{RTX 3090}/254/ntu/2, {Ours, PT+D-core}/{RTX 3090}/255/ntu/3}{
+      \fill[\c] (8.5,-2.4*\r-0.6) rectangle (8.5+\n/300*13,-2.4*\r+0.6);
+      \node[anchor=west, font=\normalsize\bfseries] at (8.5+\n/300*13+0.2,-2.4*\r) {\n};
+      \node[anchor=east, align=right] at (8.2,-2.4*\r) {\lab\\{\small\color{mid}\hw}};}
+  \end{tikzpicture}
+  \end{tikzfigure}
+  On equal cores our port is not significantly ahead ($p=0.12$); the clear gap is
+  CPU vs.\ GPU ($p=7\times10^{-5}$, exploratory).
 }
 
 \block{Does D-core help?}{
@@ -214,29 +233,18 @@
   \end{itemize}
 }
 
-\block{Against the CPU baseline}{
-  Same 107 targets, start codes and 300\,s budget; GPU arms are the paired RTX 3090 runs.
-  \begin{tikzfigure}
-  \begin{tikzpicture}[x=1cm,y=1cm,font=\large]
-    % 300 trials = 13 cm, bars start at x=8.5
-    \foreach \t in {0,100,200,300}{
-      \draw[black!15, thick] (8.5+\t/300*13,0.9) -- (8.5+\t/300*13,-8.2);
-      \node[below] at (8.5+\t/300*13,-8.2) {\t};}
-    \node at (15,-10.0) {trials solved (of 535)};
-    \foreach \lab/\hw/\n/\c/\r in {{Echols [2]}/{8 CPU cores}/162/black!35/0,
-        {Ours, CPU port}/{8 CPU cores}/201/black!35/1,
-        {Ours, tabu}/{RTX 3090}/254/ntu/2, {Ours, PT+D-core}/{RTX 3090}/255/ntu/3}{
-      \fill[\c] (8.5,-2.4*\r-0.6) rectangle (8.5+\n/300*13,-2.4*\r+0.6);
-      \node[anchor=west, font=\normalsize\bfseries] at (8.5+\n/300*13+0.2,-2.4*\r) {\n};
-      \node[anchor=east, align=right] at (8.2,-2.4*\r) {\lab\\{\small\color{mid}\hw}};}
-  \end{tikzpicture}
-  \end{tikzfigure}
-  On equal cores our port is not significantly ahead ($p=0.12$); the clear gap is
-  CPU vs.\ GPU ($p=7\times10^{-5}$, exploratory).
-}
-
 % ================= column 3: new codes and takeaways =================
 \column{0.33}
+\block{Portfolio: tabu, then PT+D-core}{
+  Neither engine wins everywhere: tabu leads on $(10,7)$, PT+D-core on $(10,8)$. A
+  pre-specified portfolio runs \textbf{tabu for 150\,s, then PT+D-core for 150\,s}.
+  \begin{itemize}
+    \item Solves 285 of 535 trials vs.\ 254 for tabu alone (exploratory).
+    \item On new seeds, one process per trial: 302 vs.\ 281 when the second stage is plain PT
+      ($p=0.017$). The second stage needs D-core.
+  \end{itemize}
+}
+
 \block{Improved lower bounds}{
   During development our codes improved \textbf{56 public lower bounds} ($d=6$--14) when
   submitted; 55 were added to the table and 18 are still best known on 2026-12-15.
@@ -274,24 +282,17 @@
   \end{tabular}\end{center}
 }
 
-\block{GPU speed and scaling}{
-  \begin{tikzfigure}
-    \includegraphics[width=\linewidth]{fig_scaling_poster.pdf}
-  \end{tikzfigure}
-  One RTX 4090 runs \textbf{67$\times$} (tabu) and \textbf{31$\times$} (PT) the steps/s of
-  our port on 72 cores (median, 12 targets; one GPU vs.\ one host). The port scales to
-  37$\times$/26$\times$; the GPU still gains past 2,048 walks.
+\block{Limits}{
+  Controlled runs extend targets already known to be feasible; open targets are harder.
+  The implementation supports $n\le64$, the benchmark covers $d\in\{8,10\}$, and the host
+  clique search uses one CPU thread.
 }
 
-\block{Takeaways}{
-  \begin{itemize}
-    \item \textbf{GPU walks are cheap:} one RTX 3090 solves 254--255 of 535 trials in
-      300\,s; Echols' CPU search on 8 cores solves 162.
-    \item \textbf{Consensus is a usable signal:} D-core makes agreement among walks
-      an exact, provable completion step; PT 36\%\,$\to$\,48\%.
-    \item \textbf{Portfolio:} tabu 150\,s, then PT+D-core 150\,s: 285/535 (tabu: 254).
-    \item \textbf{Limits:} known-feasible targets, $n\le64$, $d\in\{8,10\}$.
-  \end{itemize}
+\block{References}{\small
+  [1] A.\,E.\ Brouwer. Bounds for binary constant weight codes. aeb.win.tue.nl/codes/Andw.html.\par
+  [2] W.\ Echols. Seeded bit-swap tabu search for constant-weight codes. arXiv:2608.13906, 2026.\par
+  [3] C.\,D.\ Rosin. Automated discovery of improved constant weight binary codes. arXiv:2603.00174, 2026.\par
+  [4] E.\ Gro{\ss}mann, K.\ Langedal, C.\ Schulz. Concurrent iterated local search for MWIS. SEA 2025.
 }
 
 \end{columns}
