@@ -44,23 +44,30 @@
 
 \newcommand{\gnote}[1]{{\color{mid}#1}}
 
+% ---- Header band: title, authors, affiliations on the accent colour ----
+\setbeamercolor{headline}{bg=navy,fg=white}
+\setbeamertemplate{headline}{%
+  \begin{beamercolorbox}[wd=\paperwidth,center]{headline}
+    \vbox{\hbox{}\vskip 1.2cm
+      \centering
+      {\fontsize{88}{106}\selectfont\bfseries
+        GPU-Parallel Local Search with Consensus Backbones\par
+        for Extending Binary Constant-Weight Codes\par}
+      \vskip 1.2cm
+      {\LARGE Guan-Ying Huang\textsuperscript{1} \quad Yu-Chen Kuo\textsuperscript{1} \quad
+        Sarah To\textsuperscript{2}\par}
+      \vskip 0.6cm
+      {\Large \textsuperscript{1}Department of Computer Science and Information Engineering,
+        National Taiwan University, Taiwan\par
+        \textsuperscript{2}California State Polytechnic University, Pomona, USA\par}
+      \vskip 1.5cm}
+  \end{beamercolorbox}}
+
 \begin{document}
 \setlength{\tabcolsep}{0.5cm}
 \begin{frame}[t]
 
-% ================= Header =================
-\vskip 1cm
-\begin{center}
-  {\color{navy}\fontsize{88}{100}\selectfont\bfseries
-    GPU-Parallel Local Search with Consensus Backbones\\[0.3ex]
-    for Extending Binary Constant-Weight Codes\par}
-  \vskip 2.2ex
-  {\LARGE Guan-Ying Huang\textsuperscript{1} \quad Yu-Chen Kuo\textsuperscript{1} \quad Sarah To\textsuperscript{2}}\par\vskip 0.8ex
-  {\Large \textsuperscript{1}Department of Computer Science and Information Engineering, National Taiwan University, Taiwan\par
-   \textsuperscript{2}California State Polytechnic University, Pomona, USA}
-\end{center}
 \vskip 1ex
-
 \begin{columns}[t]
 
 \begin{column}{0.305\paperwidth}
