@@ -16,7 +16,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 D = Path(__file__).resolve().parent.parent / "results"
-COL = {"tabu": "#1447E6", "pt": "#8a8a8a"}
+COL = {"tabu": "#5D0EC0", "pt": "#8a8a8a"}
 MARK = {"tabu": "o", "pt": "s"}
 NAME = {"tabu": "Tabu", "pt": "PT"}
 INK, INK2, GRID = "#1a1a1a", "#6b6b6b", "#e3e3e3"
