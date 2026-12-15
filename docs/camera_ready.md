@@ -40,7 +40,7 @@ Status 2026-12-15 17:00: B1 plan committed and pushed (`benchmarks/echols/camera
 before any B1 trial. **No run started**: no RTX 4090 is idle (Murphy GPUs 0 and 3 run the user's DGCG jobs,
 GPU 2 another user's job, GPU 1 another user's vLLM server; all meow1 4090s are taken by other users).
 Start with `benchmarks/echols/camera_ready/run.sh <B1|B2|B4> <gpu-uuid> <cpus> <local-outdir> [shard nshards]`
-once GPUs free up. B3 is blocked: the 8352V hosts are ws3/ws6, which need the user's OK. Proposed paper text
+once GPUs free up. B3 (user allowed CPU runs, 17:05): running on ws6 (2× Xeon Platinum 8352V, idle) since 17:08, `/tmp/ernestii26-b3/b3.csv` via `docs/results/cpu-scaling/optimized.py`, ETA about 19:00; tar the results to `/data1/ernestii26/cw-results/b3-ws6` when done. GPU runs: later, per the user. Proposed paper text
 for all items is in `docs/camera_ready_paper_text.md`.
 
 Times assume dedicated RTX 4090s, one pair (two processes) per GPU, 300-s trials. Trials stop when solved,
