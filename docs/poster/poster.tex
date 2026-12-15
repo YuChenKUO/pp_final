@@ -40,7 +40,7 @@
   titlewidthscale=1, bodywidthscale=1, titleleft,
   titleoffsetx=0pt, titleoffsety=0pt, bodyoffsetx=0pt, bodyoffsety=0pt,
   bodyverticalshift=0pt, roundedcorners=0, linewidth=0pt,
-  titleinnersep=1cm, bodyinnersep=1cm
+  titleinnersep=0.6cm, bodyinnersep=1cm
 }{
   \ifBlockHasTitle
     \fill[blockbodybgcolor] (blockbody.south west) rectangle (blockbody.north east);
@@ -89,7 +89,7 @@
 \begin{columns}
 % ================= column 1: problem and method =================
 \column{0.33}
-\block{Problem}{
+\block{Problem\strut}{
   $A(n,d,w)$: the largest set of length-$n$, weight-$w$ binary words with pairwise
   distance $\ge d$. Any larger code raises a lower bound in Brouwer's public table~[1].
 
@@ -102,7 +102,7 @@
   \emph{share nothing}.
 }
 
-\block{GPU local search}{
+\block{GPU local search\strut}{
   2,048 independent walks on one GPU, \textbf{one walk per thread block}:
   \begin{itemize}
     \item Near-word lists: first 512 in shared memory, the rest in global memory.
@@ -118,7 +118,7 @@
   \textbf{Parallel tempering (PT):} the same walks as 64 ladders $\times$ 32 temperatures.
 }
 
-\block{D-core: consensus backbones}{
+\block{D-core: consensus backbones\strut}{
   Every 10\,s, turn \textbf{agreement among the best walks} into a small exact
   completion problem (inspired by CHILS~[4]).
   \begin{tikzfigure}
@@ -150,10 +150,10 @@
   \end{tikzfigure}
   Because the pool holds \emph{every} compatible word, the exact search can
   \textbf{prove} a backbone dead.
-}
 
-\block{Example: $A(29,8,7)$, 351 $\to$ 352}{
-  One PT+D-core trial; each dead backbone raises $\theta$.
+  \vspace{8mm}
+  {\color{ntu}\textbf{Example: $A(29,8,7)$, 351 $\to$ 352.}} One PT+D-core trial; each dead backbone
+  raises $\theta$.
   \begin{center}\setlength{\tabcolsep}{10pt}\begin{tabular}{rcrrl}
     \toprule
     Time & $\theta$ & need $k$ & pool & best clique \\ \midrule
@@ -169,7 +169,7 @@
 
 % ================= column 2: does it work =================
 \column{0.33}
-\block{GPU speed and scaling}{
+\block{GPU speed and scaling\strut}{
   \begin{tikzfigure}
     \includegraphics[width=\linewidth]{fig_scaling_poster.pdf}
   \end{tikzfigure}
@@ -178,7 +178,7 @@
   37$\times$/26$\times$; the GPU still gains past 2,048 walks.
 }
 
-\block{Against the CPU baseline}{
+\block{Against the CPU baseline\strut}{
   Same 107 targets, start codes and 300\,s budget; GPU arms are the paired RTX 3090 runs.
   \begin{tikzfigure}
   \begin{tikzpicture}[x=1cm,y=1cm,font=\large]
@@ -199,7 +199,7 @@
   CPU vs.\ GPU ($p=7\times10^{-5}$, exploratory).
 }
 
-\block{Does D-core help?}{
+\block{Does D-core help?\strut}{
   107 targets known to be feasible, 5 seeds $\times$ 300\,s. Each engine runs paired
   with its D-core variant on the same GPU.
   \begin{tikzfigure}
@@ -237,7 +237,7 @@
 
 % ================= column 3: new codes and takeaways =================
 \column{0.33}
-\block{Portfolio: tabu, then PT+D-core}{
+\block{Portfolio: tabu, then PT+D-core\strut}{
   Neither engine wins everywhere: tabu leads on $(10,7)$, PT+D-core on $(10,8)$. A
   pre-specified portfolio runs \textbf{tabu for 150\,s, then PT+D-core for 150\,s}.
   \begin{itemize}
@@ -247,7 +247,7 @@
   \end{itemize}
 }
 
-\block{Improved lower bounds}{
+\block{Improved lower bounds\strut}{
   During development our codes improved \textbf{56 public lower bounds} ($d=6$--14) when
   submitted; 55 were added to the table and 18 are still best known on 2026-12-15.
   Final configuration rerun, 1\,h per triple, one RTX 4090:
@@ -284,13 +284,13 @@
   \end{tabular}\end{center}
 }
 
-\block{Limits}{
+\block{Limitations\strut}{
   Controlled runs extend targets already known to be feasible; open targets are harder.
   The implementation supports $n\le64$, the benchmark covers $d\in\{8,10\}$, and the host
   clique search uses one CPU thread.
 }
 
-\block{References}{\small
+\block{References\strut}{\small
   [1] A.\,E.\ Brouwer. Bounds for binary constant weight codes. aeb.win.tue.nl/codes/Andw.html.\par
   [2] W.\ Echols. Seeded bit-swap tabu search for constant-weight codes. arXiv:2608.13906, 2026.\par
   [3] C.\,D.\ Rosin. Automated discovery of improved constant weight binary codes. arXiv:2603.00174, 2026.\par
