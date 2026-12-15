@@ -35,10 +35,11 @@
 
 \tikzset{
   box/.style={draw=navy,line width=2pt,rounded corners=8pt,fill=white,
-              text width=#1,align=left,inner sep=14pt},
+              text width=#1,align=left,inner sep=14pt,
+              execute at begin node={\hyphenpenalty=10000}},
   box/.default=22cm,
   outbox/.style={draw=navy,line width=2pt,rounded corners=8pt,fill=soft,
-              text width=7.0cm,align=center,inner sep=10pt,minimum height=5cm},
+              text width=7.0cm,align=center,inner sep=10pt,minimum height=7.6cm},
   arr/.style={-{Latex[length=16pt,width=14pt]},line width=3pt,color=navy},
 }
 
@@ -64,6 +65,9 @@
       \vskip 1.5cm}
   \end{beamercolorbox}}
 
+\newlength{\colheight}
+\setlength{\colheight}{94cm}
+
 \begin{document}
 \setlength{\tabcolsep}{0.5cm}
 \begin{frame}[t]
@@ -72,6 +76,7 @@
 \begin{columns}[t]
 
 \begin{column}{0.305\paperwidth}
+\begin{minipage}[t][\colheight]{\linewidth}
 
 \begin{block}{Problem}
   \(A(n,d,w)\): the largest set of length-\(n\), weight-\(w\) binary words with pairwise distance
@@ -89,7 +94,7 @@
   \textbf{Why it is hard.} A code is a clique in a graph on \(\binom{n}{w}\) words (up to
   \(4.4\times10^{9}\)), too large to build. CPU tabu search [2,3] runs one walk per process; walks share nothing.
 \end{block}
-
+\vfill
 \begin{block}{GPU local search}
   \begin{description}[C1]
     \item[C1] \textbf{Each step is small and sequential.}\\
@@ -102,7 +107,7 @@
   \vskip 1ex
   \begin{center}
   \begin{tikzpicture}[font=\large,
-      seg/.style={draw=navy,line width=2pt,minimum height=2.6cm,align=center,inner sep=4pt}]
+      seg/.style={draw=navy,line width=2pt,minimum height=3.2cm,align=center,inner sep=4pt}]
     \node[seg,fill=soft,minimum width=9cm] (a) {\(\Delta\)cost\\(24 bits)};
     \node[seg,minimum width=6cm,right=0pt of a] (b) {random\\(16 bits)};
     \node[seg,fill=soft,minimum width=9cm,right=0pt of b] (c) {move index\\(24 bits)};
@@ -112,12 +117,12 @@
   \textbf{Parallel tempering (PT)}: the same 2,048 walks as 64 ladders \(\times\) 32 temperatures
   in \([0.3,3.0]\).
 \end{block}
-
+\vfill
 \begin{block}{D-core: consensus backbones}
   Inspired by CHILS [4]. Every 10 s, D-core turns agreement among the best walks into a small completion problem.
   \vskip 1.5ex
   \begin{center}
-  \begin{tikzpicture}[node distance=1.6cm,font=\normalsize]
+  \begin{tikzpicture}[node distance=2.3cm,font=\large]
     \node[box] (s1) {\textbf{1. Elite walks.} Take the lowest-cost snapshots (at least 8, at most half
       the walks).};
     \node[box,below=of s1] (s2) {\textbf{2. Backbone \(B\).} Keep words found in at least a fraction
@@ -129,8 +134,7 @@
     \node[outbox,below=2.4cm of s4.south west,anchor=north west] (o1)
       {\textbf{Found}\\[0.5ex] \(B\) + clique is a code of size \(M\). Done.};
     \node[outbox,right=0.6cm of o1] (o2)
-      {\textbf{Proved dead}\\[0.5ex] Max clique \(<k\).\\ Raise \(\theta\):\\
-       \(0.9\to0.95\to\cdots\)};
+      {\textbf{Proved dead}\\[0.5ex] Max clique \(<k\).\\ Raise \(\theta\).};
     \node[outbox,right=0.6cm of o2] (o3)
       {\textbf{Undecided}\\[0.5ex] Budget out or pool too large. Reseed walks from \(B\).};
     \draw[arr] (s1) -- (s2);
@@ -146,9 +150,11 @@
   \(\theta\) gives a smaller \(B\) and a larger pool for the next round.
 \end{block}
 
+\end{minipage}
 \end{column}
 
 \begin{column}{0.305\paperwidth}
+\begin{minipage}[t][\colheight]{\linewidth}
 
 \begin{block}{Example: \(A(29,8,7)\), 351 \(\to\) 352}
   One PT+D-core trial: five backbones are proved one word short, then round 6 completes.
@@ -169,7 +175,7 @@
   \end{tabular}
   \end{center}
 \end{block}
-
+\vfill
 \begin{block}{GPU performance}
   \begin{center}
   \begin{tabular}{@{}lrrr@{}}
@@ -192,7 +198,7 @@
   Median over 12 targets, one RTX 4090 runs \textbf{67\(\times\)} (tabu) and \textbf{31\(\times\)} (PT)
   the steps/s of the CPU port on 72 cores. One GPU vs.\ one host, not equal hardware.
 \end{block}
-
+\vfill
 \begin{block}{Against the CPU baseline}
   Same 107 targets, start codes and 300 s; solved trials out of 535. Echols' [2] published seeded tabu
   search runs 8 copies on 8 cores.
@@ -213,7 +219,7 @@
   On equal cores our port is not significantly ahead (\(p=0.12\)); the clear gap is CPU vs.\ GPU
   (\(p=7\times10^{-5}\)). Exploratory.
 \end{block}
-
+\vfill
 \begin{block}{Does D-core help?}
   107 targets known to be feasible from outside evidence; 5 seeds \(\times\) 300 s. Each engine and its
   D-core variant run as a pair on one GPU.
@@ -241,9 +247,11 @@
   \end{itemize}
 \end{block}
 
+\end{minipage}
 \end{column}
 
 \begin{column}{0.305\paperwidth}
+\begin{minipage}[t][\colheight]{\linewidth}
 
 \begin{block}{Ablations on 19 \((10,8)\) targets}
   \begin{center}
@@ -263,13 +271,13 @@
   Reseed only: no enumeration or clique search. Mixed: pairs spread over six GPU models.} On one GPU model,
   PT reproduces; tabu keeps the direction but is not significant.
 \end{block}
-
+\vfill
 \begin{block}{Portfolio: tabu, then PT+D-core}
   Neither engine wins everywhere (tabu leads on \((10,7)\), PT+D-core on \((10,8)\)). Pre-specified:
   tabu 150 s, then PT+D-core 150 s. It solves 285/535 vs.\ 254 for tabu (exploratory); on new seeds,
   302 vs.\ 281 with plain PT as stage 2 (\(p=0.017\)).
 \end{block}
-
+\vfill
 \begin{block}{Improved lower bounds}
   During development, our codes beat the public table for 56 triples when found. \textbf{Rerun with the final
   configuration}: tabu 150 s, then PT+D-core 150 s per one-word step, 1 h per triple, one RTX 4090.
@@ -290,7 +298,7 @@
   \gnote{5 of the 12 rerun triples. All 12 reach the paper's value and 7 exceed it. A gain is many
   chained one-word steps: \(A(46,8,8)\) takes 166 steps in the hour.}
 \end{block}
-
+\vfill
 \begin{block}{Open targets}
   Start from the best code in the public table of 2026-12-03, up to 3 h per triple:
   \vskip 1ex
@@ -311,12 +319,12 @@
   extensions. The GPU was shared with other users for about 23\% of the 3 h run.} All codes independently
   verified.
 \end{block}
-
+\vfill
 \begin{block}{Limits}
   Controlled runs extend known-feasible targets; \(n\le64\); the benchmark covers \(d\in\{8,10\}\);
   the host clique search uses one CPU thread.
 \end{block}
-
+\vfill
 \begin{block}{References}
   \gnote{
   [1] A.\,E. Brouwer. Bounds for binary constant weight codes. aeb.win.tue.nl/codes/Andw.html.\par
@@ -328,6 +336,7 @@
 \end{block}
 
 
+\end{minipage}
 \end{column}
 
 \end{columns}
