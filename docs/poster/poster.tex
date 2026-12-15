@@ -76,14 +76,19 @@
 \begin{document}
 \maketitle
 
-% ---------------- key results: four lines ----------------
+% ---------------- key results: four boxes on a light-blue fill ----------------
 \block{}{\centering
-  \begin{minipage}{0.86\linewidth}\centering\LARGE
-    \textbf{\huge\color{ntu}56 public lower bounds} on $A(n,d,w)$ improved when submitted, by up to 127 words.\par\vspace{6mm}
-    \textbf{\huge\color{ntu}67$\times$ / 31$\times$:} one RTX 4090 vs.\ our CPU port on 72 cores, in tabu / PT steps per second.\par\vspace{6mm}
-    \textbf{\huge\color{ntu}36\% $\to$ 48\%:} D-core raises PT success on 107 targets (paired trials).\par\vspace{6mm}
-    \textbf{\huge\color{ntu}24 triples} where our code is the best known (public table of 2026-12-15).
-  \end{minipage}
+  \begin{tikzpicture}[stat/.style={fill=lav, rounded corners=3mm, text width=16.6cm,
+      minimum height=9.5cm, inner sep=8mm, align=center, anchor=north}]
+    \foreach \i/\num/\txt in {
+        0/{56}/{public lower bounds improved\\when submitted (up to +127)},
+        1/{67$\times$\,/\,31$\times$}/{tabu\,/\,PT steps per second:\\RTX 4090 vs.\ 72 CPU cores},
+        2/{36\%\,$\to$\,48\%}/{PT trials solved once\\D-core is added (107 targets)},
+        3/{24}/{triples where our code is best\\known (table of 2026-12-15)}}{
+      \node[stat] at (\i*19.8,0) {{\fontsize{80}{90}\selectfont\bfseries\color{ntu}\num}\\[5mm]
+        {\Large\txt}};
+    }
+  \end{tikzpicture}
 }
 
 \begin{columns}
