@@ -353,7 +353,7 @@ The portfolio solves 285 of 535 trials, against 254 for tabu over the full 300 s
 \section{Verified Lower-Bound Improvements}
 \label{sec:bounds}
 
-Our solver produced certificates that improve the lower bounds in the public table~\cite{brouwer_table}, as accessed on 2026-11-26, for 56 distinct parameter triples. They were found during development with the engines and D-core described above, under several versions and parameter settings. We count each triple once, using the largest verified construction. There are 36 triples at \(d=8\), 17 at \(d=10\), and one each at \(d=6,12,14\). Examples include 9,875 to 10,002 for \(A(46,8,8)\), 10,672 to 10,750 for \(A(47,8,8)\), and 8,192 to 8,258 for \(A(45,8,8)\). Appendix~\ref{app:bounds} lists all 56 comparisons, and every certificate is checked by an independent verifier. Because the configurations and compute varied, we do not attribute individual bounds to a specific engine or to D-core, and we do not use them to compare configurations. Section~\ref{sec:experiments} instead evaluates the final configuration under a fixed budget. The reference is the public table as accessed on 2026-11-26.
+Our solver produced certificates that improved the lower bounds in the public table~\cite{brouwer_table} at the time they were found for 56 distinct parameter triples. They were found during development with the engines and D-core described above, under several versions and parameter settings. We count each triple once, using the largest verified construction. There are 36 triples at \(d=8\), 17 at \(d=10\), and one each at \(d=6,12,14\). Examples include 9,875 to 10,002 for \(A(46,8,8)\), 10,672 to 10,750 for \(A(47,8,8)\), and 8,192 to 8,258 for \(A(45,8,8)\). Appendix~\ref{app:bounds} lists all 56 comparisons, and every certificate is checked by an independent verifier. Because the configurations and compute varied, we do not attribute individual bounds to a specific engine or to D-core, and we do not use them to compare configurations. Section~\ref{sec:experiments} instead evaluates the final configuration under a fixed budget. The reference for each triple is the table value when its construction was found. Some of these bounds have since been passed by constructions from others.
 
 \section{Scope and Limitations}
 
@@ -374,10 +374,10 @@ During development, our GPU solver improved the public lower bounds for 56 tripl
 \section{Certificate list}
 \label{app:bounds}
 
-Table~\ref{tab:all-bounds} gives one construction per triple. Prior is the lower bound in the public table as accessed on 2026-11-26. Size is the number of words in that construction and the lower bound it certifies. Each file is named \texttt{aN.D.W.M} for parameters \(N,D,W\) and size \(M\). The verifier checks the number and uniqueness of the words, their lengths and weights, and all pairwise distances.
+Table~\ref{tab:all-bounds} gives one construction per triple. Prior is the lower bound in the public table when the construction was found, taken from the table snapshot we held at that time. Size is the number of words in that construction and the lower bound it certifies. Each file is named \texttt{aN.D.W.M} for parameters \(N,D,W\) and size \(M\). The verifier checks the number and uniqueness of the words, their lengths and weights, and all pairwise distances.
 
 \begin{table}[H]
-\caption{Lower-bound improvements over the public table as accessed on 2026-11-26.}
+\caption{Lower-bound improvements over the public table at the time each construction was found.}
 \label{tab:all-bounds}
 \centering
 \small
