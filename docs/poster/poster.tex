@@ -44,13 +44,14 @@
 
 \newcommand{\gnote}[1]{{\color{mid}#1}}
 
-% ---- Header band: title, authors, affiliations on the accent colour ----
-\setbeamercolor{headline}{bg=navy,fg=white}
+% ---- Header band: light purple background, title in the accent colour ----
+\definecolor{band}{HTML}{E9D4FF}
+\setbeamercolor{headline}{bg=band,fg=black}
 \setbeamertemplate{headline}{%
   \begin{beamercolorbox}[wd=\paperwidth,center]{headline}
     \vbox{\hbox{}\vskip 1.2cm
       \centering
-      {\fontsize{88}{106}\selectfont\bfseries
+      {\color{navy}\fontsize{88}{106}\selectfont\bfseries
         GPU-Parallel Local Search with Consensus Backbones\par
         for Extending Binary Constant-Weight Codes\par}
       \vskip 1.2cm
