@@ -84,6 +84,11 @@ METHODS = {
     "pt_dcore_b1m": dict(
         device="gpu", args=["-pt", "0.3", "3.0", "-dcore", "10", "-clique-budget", "1000000"], best_ever=True
     ),
+    # Camera-ready B4: dcore_b1m that never restarts walks from the backbone, to test whether
+    # reseeding hurts tabu.
+    "dcore_b1m_noreseed": dict(
+        device="gpu", args=["-dcore", "10", "-clique-budget", "1000000", "-noreseed"], best_ever=True
+    ),
     # Reviewer ablations on the b1m setting: _reseed_only keeps the backbone reseeding but skips
     # pool enumeration and completion; _single builds the backbone from the lowest-cost walk only;
     # _single_matched also trims it to the consensus backbone's size each round (critique M7);
