@@ -36,6 +36,13 @@ addition below needs a matching cut.
 
 ## 3. Experiments
 
+Status 2026-12-15 17:00: B1 plan committed and pushed (`benchmarks/echols/camera_ready/B1_PLAN.md`, 5b3066a)
+before any B1 trial. **No run started**: no RTX 4090 is idle (Murphy GPUs 0 and 3 run the user's DGCG jobs,
+GPU 2 another user's job, GPU 1 another user's vLLM server; all meow1 4090s are taken by other users).
+Start with `benchmarks/echols/camera_ready/run.sh <B1|B2|B4> <gpu-uuid> <cpus> <local-outdir> [shard nshards]`
+once GPUs free up. B3 is blocked: the 8352V hosts are ws3/ws6, which need the user's OK. Proposed paper text
+for all items is in `docs/camera_ready_paper_text.md`.
+
 Times assume dedicated RTX 4090s, one pair (two processes) per GPU, 300-s trials. Trials stop when solved,
 so real time is about 60–70 % of the worst case shown.
 
@@ -58,22 +65,22 @@ so real time is about 60–70 % of the worst case shown.
 
 | # | Change | Files | Notes |
 |---|---|---|---|
-| C1 | Bit-sliced move evaluation in the CPU tabu port: 64 near-list entries per `uint64_t` slice, Δcost = Σ `popcnt(~H_p & H_q) - popcnt(H_p & ~H_q & LT)` (same formula as the GPU, width 64 instead of 32) | `src/cwsa_cpu.cpp` | check against the full recomputation, as for the GPU kernels |
-| C2 | NUMA: threads on socket s own the walks allocated and first-touched on s; compare with `numactl --cpunodebind/--membind` | `src/cwsa_cpu.cpp`, run script | PT too |
-| C3 | `-dcore-no-reseed` flag (B4 only); default unchanged | D-core coordinator in `src/cwsa.cu` | |
-| C4 | Methods for seeds 6–10 and the node budgets (B1, B2) | `benchmarks/echols/benchmark.py` | |
+| C1 ✅ | Bit-sliced move evaluation in the CPU tabu port: 64 near-list entries per `uint64_t` slice, Δcost = Σ `popcnt(~H_p & H_q) - popcnt(H_p & ~H_q & LT)` (same formula as the GPU, width 64 instead of 32) | `src/cwsa_cpu.cpp` | check against the full recomputation, as for the GPU kernels |
+| C2 ✅ | NUMA: threads on socket s own the walks allocated and first-touched on s; compare with `numactl --cpunodebind/--membind` | `src/cwsa_cpu.cpp`, run script | PT too |
+| C3 ✅ | already existed as `-noreseed`; new method `dcore_b1m_noreseed` | `benchmarks/echols/benchmark.py` | |
+| C4 ✅ | B1/B2/B4 driver `benchmarks/echols/camera_ready/run.sh` (B2 uses the existing `dcore`, `pt_dcore` = 10^7 and `_b1e5` methods) | `benchmarks/echols/camera_ready/` | |
 
 Do not change the main GPU kernels (for example 128 threads at small M): every reported run would have to be
 redone. Keep it as future work in the paper.
 
 ## 5. Code release (due with the camera-ready)
 
-- [ ] README: a "Reproduce the paper" section with build commands (`make`, `make bin/cwsa_cpu`,
+- [x] README: a "Reproduce the paper" section with build commands (`make`, `make bin/cwsa_cpu`,
   `make bin/echols_seed`), and one command per table and figure: Table 1 / Fig. 1 throughput and scaling,
   Table 2 Echols baseline, Table 3 paired runs, Table 4 ablations, Sec. 5.6 portfolio, Sec. 6 reproduction.
   Point each to its analysis script in `docs/results/` (`pairs_analysis.py`, `ablation_analysis.py`,
   `ablation_ded_analysis.py`, …).
-- [ ] README: "Hardware and environment" table:
+- [x] README: "Hardware and environment" table:
   - GPUs: RTX 4090 (throughput, profiling, dedicated pairs, reruns), RTX 3090 (main paired runs), and RTX
     2080 Ti / 3080 / 4060 Ti / 5090 (original ablations).
   - CPUs: 2× Xeon Platinum 8352V (CPU port scaling), Xeon Silver 4316 and Gold 6230 (hosts of the paired
@@ -81,11 +88,11 @@ redone. Keep it as future work in the paper.
   - Software: Ubuntu 24.04, NVIDIA driver 610.43.02, CUDA `TODO version`, g++ 13.3 (`-O3 -mpopcnt`),
     Python 3.12, Nsight Compute / Systems `TODO versions`.
   - Build targets: sm_75/86/89/120.
-- [ ] Mark or remove the scripts that only work in the original lab environment (`after.sh`, `after_reset.sh`,
+- [x] (README already marks them "original environment only"; result paths now come from `$CW_RESULTS`) Mark or remove the scripts that only work in the original lab environment (`after.sh`, `after_reset.sh`,
   `at_midnight.sh`, `night_hi.sh`, `quota_guard.sh`), and remove hard-coded home paths and host names.
-- [ ] Include the 56 certificates (`results/submit/`) and the verifier (`src/verify_submit.py`).
+- [x] Include the 56 certificates and the 9 new codes (`results/found/`, listed in `docs/results/lower-bounds.csv` and `new-records.csv`); `scripts/verify_paper_bounds.sh` verifies all 65.
 - [ ] Add a LICENSE. Echols' code stays under its MIT license in `third_party/`.
-- [ ] Fix the stale README text ("41 improved parameter entries", "benchmark eligibility … not yet frozen").
+- [x] Fix the stale README text ("41 improved parameter entries", "benchmark eligibility … not yet frozen").
 
 ## 6. Timeline
 

@@ -7,8 +7,15 @@
 //        [-deterministic] [-dcore-iters N] [-pool-iters N]
 //        [-dcore-adaptive] [-elite FILE] [-complete (with -init backbone)]
 //        [-clique-budget N] node budget of D-core's host clique search (default 1e7), as in cwsa
+//        [-slice] tabu: bit-sliced move evaluation (64 near-list entries per uint64_t slice), the CPU
+//                 analogue of the GPU kernel's scan; same moves as without it
+//        [-numa]  pin worker t to the t-th CPU of the affinity mask and give it a fixed block of walks,
+//                 so each walk's memory is first-touched and used on one socket
 // -dgpu is the time given to the pool clique heuristic (named after the GPU flag); -weight and
 // -exchange are not ported (-weight was a negative result, -exchange is the k<=2 case of -lns).
+#include <pthread.h>
+#include <sched.h>
+
 #include <algorithm>
 #include <atomic>
 #include <cctype>
@@ -97,7 +104,40 @@ static inline int pickConflict(const int* c, int M, uint64_t& s) {
     return pick;
 }
 
+static bool gSlice = false, gNuma = false;  // -slice, -numa
+
+// -numa: pin the calling thread to the t-th CPU of the process's affinity mask.
+static void pinToNth(int t) {
+    static cpu_set_t mask;
+    static std::vector<int> cpus = [] {
+        std::vector<int> v;
+        sched_getaffinity(0, sizeof(mask), &mask);
+        for (int c = 0; c < CPU_SETSIZE; c++)
+            if (CPU_ISSET(c, &mask)) v.push_back(c);
+        return v;
+    }();
+    if (cpus.empty()) return;
+    cpu_set_t one;
+    CPU_ZERO(&one);
+    CPU_SET(cpus[t % cpus.size()], &one);
+    pthread_setaffinity_np(pthread_self(), sizeof(one), &one);
+}
+
 static void parFor(int n, int threads, const std::function<void(int)>& f) {
+    if (gNuma) {  // fixed blocks of items per pinned thread, so a walk always runs on one core
+        int T = std::max(1, std::min(threads, n));
+        auto block = [&](int t) {
+            pinToNth(t);
+            for (int i = (int)((long long)n * t / T);
+                 i < (int)((long long)n * (t + 1) / T) && !stopRequested(); i++)
+                f(i);
+        };
+        std::vector<std::thread> ts;
+        for (int t = 1; t < T; t++) ts.emplace_back(block, t);
+        block(0);
+        for (auto& t : ts) t.join();
+        return;
+    }
     std::atomic<int> next{0};
     auto work = [&] {
         for (int i; !stopRequested() && (i = next++) < n;) f(i);
@@ -335,9 +375,41 @@ static void buildNear(const Params& p, const std::vector<uint64_t>& w, int self,
 // `restartAfter` steps without improvement. Only words at distance <= d from the moved word can
 // change penalty (a swap moves a distance by at most 2), so the scan runs over the "near" lists.
 // Ties between equally good moves are broken uniformly at random.
+// -slice: transpose a near list into 64-entry bit slices. H[b * S + s] has bit l set when bit b of
+// entry 64 s + l is set; LT[s] marks the entries at distance below d. Swapping bit p (1 -> 0) and
+// bit q (0 -> 1) of x raises the distance to an entry by 2 when it has p but not q, which lowers its
+// penalty by 1 if it was in conflict, and lowers the distance by 2 when it has q but not p, which
+// raises its penalty by 1 (near entries have distance <= d). Hence
+//   delta = sum_s popc(~H_p & H_q) - popc(H_p & ~H_q & LT).
+struct Slices {
+    int S = 0;
+    std::vector<uint64_t> H, LT;
+};
+
+static void buildSlices(const Params& p, const std::vector<Near>& near, Slices& sl) {
+    sl.S = (int)((near.size() + 63) / 64);
+    sl.H.assign((size_t)p.n * sl.S, 0);
+    sl.LT.assign(sl.S, 0);
+    for (size_t e = 0; e < near.size(); e++) {
+        int s = (int)(e / 64);
+        uint64_t bit = 1ull << (e % 64);
+        for (uint64_t x = near[e].w; x; x &= x - 1) sl.H[(size_t)__builtin_ctzll(x) * sl.S + s] |= bit;
+        if (near[e].dist < p.d) sl.LT[s] |= bit;
+    }
+}
+
+static inline int sliceDelta(const Slices& sl, int pb, int qb) {
+    const uint64_t* hp = sl.H.data() + (size_t)pb * sl.S;
+    const uint64_t* hq = sl.H.data() + (size_t)qb * sl.S;
+    int delta = 0;
+    for (int s = 0; s < sl.S; s++) delta += popc(~hp[s] & hq[s]) - popc(hp[s] & ~hq[s] & sl.LT[s]);
+    return delta;
+}
+
 static void tabuSteps(const Params& p, Walk& k, long long t0, int steps, int restartAfter, const Seed& sd,
                       bool snap, std::atomic<int>* found, int id) {
     thread_local std::vector<Near> near[2];
+    thread_local Slices slices[2];
     uint64_t& s = k.rng;
     for (int step = 0; step < steps; step++) {
         long long t = t0 + step;
@@ -366,6 +438,8 @@ static void tabuSteps(const Params& p, Walk& k, long long t0, int steps, int res
             buildNear(p, k.w, pick, word[1], near[1]);
         }
         int bestDelta = 1 << 30, bsel = 0, bpb = 0, bqb = 0, ties = 0;
+        if (gSlice)
+            for (int sel = 0; sel < nsel; sel++) buildSlices(p, near[sel], slices[sel]);
         for (int sel = 0; sel < nsel; sel++) {
             int ones[64], zeros[64], a = 0, b = 0;
             for (int bit = 0; bit < p.n; bit++) (word[sel] >> bit & 1 ? ones[a++] : zeros[b++]) = bit;
@@ -373,10 +447,27 @@ static void tabuSteps(const Params& p, Walk& k, long long t0, int steps, int res
             for (int pi = 0; pi < a; pi++)
                 for (int qi = 0; qi < b; qi++) {
                     int pb = ones[pi], qb = zeros[qi], delta = 0;
-                    for (auto& e : near[sel]) {
-                        int d1 = e.dist + ((e.w >> pb & 1) ? 1 : -1) + ((e.w >> qb & 1) ? -1 : 1);
-                        delta += penD(d1, p.d) - penD(e.dist, p.d);
+                    if (gSlice) {
+                        delta = sliceDelta(slices[sel], pb, qb);
+                    } else {
+                        for (auto& e : near[sel]) {
+                            int d1 = e.dist + ((e.w >> pb & 1) ? 1 : -1) + ((e.w >> qb & 1) ? -1 : 1);
+                            delta += penD(d1, p.d) - penD(e.dist, p.d);
+                        }
                     }
+#ifdef SLICE_CHECK
+                    if (gSlice) {
+                        int ref = 0;
+                        for (auto& e : near[sel]) {
+                            int d1 = e.dist + ((e.w >> pb & 1) ? 1 : -1) + ((e.w >> qb & 1) ? -1 : 1);
+                            ref += penD(d1, p.d) - penD(e.dist, p.d);
+                        }
+                        if (ref != delta) {
+                            fprintf(stderr, "SLICE_CHECK: sliced delta %d != reference %d\n", delta, ref);
+                            abort();
+                        }
+                    }
+#endif
                     bool tabu = tw[pb] > t || tw[qb] > t;
                     if (tabu && k.cur + delta >= k.best) continue;
                     if (delta < bestDelta) ties = 0;
@@ -407,6 +498,17 @@ static void tabuSteps(const Params& p, Walk& k, long long t0, int steps, int res
             if (snap) k.bw = k.w;
         }
     }
+#ifdef SLICE_CHECK
+    {  // full recomputation of the walk state after every batch
+        Walk ref = k;
+        recompute(p, ref);
+        if (ref.cur != k.cur || ref.c != k.c) {
+            fprintf(stderr, "SLICE_CHECK: walk %d state differs from full recomputation (%d vs %d)\n", id,
+                    k.cur, ref.cur);
+            abort();
+        }
+    }
+#endif
     if (k.cur == 0 && found) {
         int expect = -1;
         found->compare_exchange_strong(expect, id);
@@ -748,6 +850,10 @@ int main(int argc, char** argv) {
             workOption = true;
         } else if (!strcmp(argv[a], "-dtheta"))
             dtheta = atof(argv[++a]);
+        else if (!strcmp(argv[a], "-slice"))
+            gSlice = true;
+        else if (!strcmp(argv[a], "-numa"))
+            gNuma = true;
         else if (!strcmp(argv[a], "-noreseed"))
             noreseed =
                 true;  // ablation: the D-core only tries to complete a code, walks never restart from B

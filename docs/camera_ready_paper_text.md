@@ -8,6 +8,14 @@ lists cuts that pay for the additions (about 25 lines of a column are added in t
 
 ### A2. Analytic CPU bound next to 67× / 31× (AC request)
 
+> **Warning (12-15, after C1 was implemented).** The estimate below assumes the CPU gains 1.5–2.3× from bit
+> slicing, as the GPU did. The implemented `-slice` CPU scan is 4.5–8.6× faster than the loop on four
+> throughput targets (M = 62, 1,202, 4,233, 7,753; deterministic tabu, 16 walks, 8 threads on Murphy's Xeon
+> Silver 4514Y, single runs on a shared host, setup included). With that gain and perfect scaling, the tabu
+> ratio would be about 67 / (4.5–8.6 × 1.95) ≈ 4–8×, not 15–23×. Do not publish 15–23× as a bound. Either
+> run B3 (needs the 8352V on ws3/ws6, user's OK) or measure the slice gain on one host and state the
+> ratio with that caveat.
+
 **Abstract**: after "relative to a CPU port of the same algorithms running on 72 cores", insert:
 
 ```latex
