@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Real two-stage portfolio runs (port2): tabu->PT vs tabu->PT+D-core, run concurrently as pairs.
 
-Usage: python3 docs/results/port2_analysis.py [/data1/ernestii26/cw-results/port2] > docs/results/port2-summary.md
+Usage: python3 docs/results/port2_analysis.py [$CW_RESULTS/port2] > docs/results/port2-summary.md
 
 Each portfolio trial is one process call of benchmark.py: tabu for 150 s, then, if unsolved, the second
 engine restarts from the start code for the remaining time. Seeds 6-10 (new; the simulated portfolio
@@ -10,6 +10,7 @@ dedicated; TG2 on a shared Murphy GPU). Rows in the `fix` directory replace whol
 """
 
 import json
+import os
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -18,7 +19,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ablation_analysis import flip_p  # noqa: E402
 from pairs_analysis import HU, ROOT, VALID, boot_ci  # noqa: E402
 
-RAW = Path(sys.argv[1] if len(sys.argv) > 1 else "/data1/ernestii26/cw-results/port2")
+RAW = Path(
+    sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.environ.get("CW_RESULTS", "cw-results"), "port2")
+)
 A, B = "portfolio_tabu_pt", "portfolio_tabu_pt_dcore_b1m"
 
 

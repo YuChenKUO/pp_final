@@ -1,8 +1,9 @@
 NVCC ?= $(if $(wildcard /usr/local/cuda/bin/nvcc),/usr/local/cuda/bin/nvcc,nvcc)
+GENCODE ?= -gencode arch=compute_86,code=sm_86 -gencode arch=compute_89,code=sm_89
 
 bin/cwsa: src/cwsa.cu src/code_io.h src/dcore.h src/work_budget.h
 	mkdir -p bin
-	$(NVCC) -O3 -std=c++17 -gencode arch=compute_86,code=sm_86 -gencode arch=compute_89,code=sm_89 -o $@ $<
+	$(NVCC) -O3 -std=c++17 $(GENCODE) -o $@ $<
 
 clean:
 	rm -f bin/cwsa bin/cwsa_cpu bin/echols_seed code.txt

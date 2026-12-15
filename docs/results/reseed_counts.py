@@ -5,13 +5,14 @@ import csv
 import re
 import statistics as st
 import sys
+from pathlib import Path
 
-sys.path.insert(0, "/data1/ernestii26/cw/docs/results")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from dcore_rounds import trial_dir
 
 rows = [
     r
-    for r in csv.DictReader(open("/data1/ernestii26/cw/docs/results/pairs-trials.csv"))
+    for r in csv.DictReader(open(Path(__file__).resolve().parent / "pairs-trials.csv"))
     if r["run"] == "pairs6" and r["group"] == "primary107"
 ]
 for m in ["dcore_b1m", "pt_dcore_b1m"]:

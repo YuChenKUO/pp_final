@@ -19,11 +19,11 @@ The CLI method `dcore` means **tabu+D-core**, not a standalone or pure D-core so
 
 ## Data and evidence
 
-The [old-code dataset](data/datasets/old_codes/README.md) contains the same 233 parameter groups as the [current-code dataset](data/datasets/current_codes/README.md), choosing the smallest validated code among collected sources. There are 117 strictly smaller versions and 116 groups with no smaller version found. All 117 are retained in the main known-feasible L+1 candidate pool, including the four historical pilot groups. The former 3750 target-size cutoff is obsolete: GPU tabu supports global-memory overflow for near lists. Actual capacity depends on the method, settings and GPU memory. Final benchmark eligibility and prior-exposure rules are not yet frozen, and no new formal run is implied by this count.
+The [old-code dataset](data/datasets/old_codes/README.md) contains the same 233 parameter groups as the [current-code dataset](data/datasets/current_codes/README.md), choosing the smallest validated code among collected sources. There are 117 strictly smaller versions and 116 groups with no smaller version found. All 117 are retained in the main known-feasible L+1 candidate pool, including the four historical pilot groups. The former 3750 target-size cutoff is obsolete: GPU tabu supports global-memory overflow for near lists. Actual capacity depends on the method, settings and GPU memory. The paper's benchmark uses these 117 targets: 107 primary targets whose feasibility evidence was found outside this project, and 10 whose evidence came from our group (reported separately).
 
 The original [147-file archive](data/datasets/old_codes_archive/README.md) remains available for provenance. These archives are mixed-source collections, not independent held-out tests or a complete reconstruction of one historical table date.
 
-Historical logs document 41 improved parameter entries obtained with several methods. The archived certificates establish legal code sizes, not a live claim about acceptance or current world records. Formal claims about consensus will use the fixed benchmark and analysis specified before new measurements.
+During development the solver improved the public table for 56 triples (`docs/results/lower-bounds.csv`, Appendix A of the paper); 55 of them were added to the table as new records. The final configuration also produced 9 codes that exceed the table as of 2026-12-15 (`docs/results/new-records.csv`). All certificates are in `results/found/aN.D.W.M`; `scripts/verify_paper_bounds.sh` checks them all with the independent verifier.
 
 ## Repository layout
 
@@ -53,10 +53,50 @@ Everything runs from the repository root; scripts `cd` there themselves, so path
 relative to the root.
 
 ```bash
-make                                         # build bin/cwsa (needs nvcc, sm_86 / sm_89)
+make                                         # build bin/cwsa (needs nvcc; default sm_86 / sm_89)
+make GENCODE="-gencode arch=compute_75,code=sm_75 -gencode arch=compute_120,code=sm_120"  # other GPUs
 scripts/fetch_seeds.sh 8                     # download d=8 record codes into data/seeds/d8/
 make bin/cwsa_cpu                           # CPU port (g++ only): same options, -threads T (default min(cores,4))
 ```
+
+## Reproduce the paper
+
+All runs use the binary of the main paired runs, `cwsa` built from commit `6794cb6`
+(`git worktree add /tmp/b 6794cb6 && make -C /tmp/b bin/cwsa && cp /tmp/b/bin/cwsa bin/cwsa-6794cb6`).
+Trials are driven by `benchmarks/echols/benchmark.py` (see [its guide](benchmarks/echols/README.md));
+`--pairs A:B` runs the two methods concurrently on one GPU with the same target and seed. Write results
+to a local disk. Each analysis script prints the table it produces; its docstring gives the exact inputs.
+
+| Paper item | Run | Analysis |
+|---|---|---|
+| Table 1, Fig. 1b (kernel throughput, walk scaling) | `docs/results/gpu-performance/run_round4.py OUT`, `run_strat.py` | `make_report_round4.py`, `ncu_stalls.py`, `docs/results/scaling_figure.py` |
+| Fig. 1a (CPU strong scaling) | `docs/results/cpu-scaling/scaling.py` on a 2×36-core node | `docs/results/cpu-scaling/gpu_ratio.py`, `scaling_figure.py` |
+| Table 2 (Echols baseline) | `benchmark.py --methods echols,cpu_pt_dcore_b1m`, 8 cores | `docs/results/echols_analysis.py` |
+| Table 3, Sec. 5.3 (four configurations) | `benchmark.py --pairs gpu_tabu:dcore_b1m` and `--pairs pt:pt_dcore_b1m`, seeds 1–5, 300 s; direct pairs `gpu_tabu:pt_dcore_b1m` | `docs/results/pairs_analysis.py` |
+| Table 4 (ablations) | pairs of `dcore_b1m` / `pt_dcore_b1m` with `_single_matched`, `_reseed_only`, `_b1e5`, and `dcore` / `pt_dcore` (10^7 nodes) on the 19 (10,8) targets | `docs/results/ablation_analysis.py`, `ablation_ded_analysis.py` |
+| Sec. 5.4 no-walk baselines | `rand_repair_b1m`, `lns` | `docs/results/rr_analysis.py` |
+| Sec. 5.5 mechanism, reseed counts | (logs of the Table 3 runs) | `docs/results/dcore_rounds.py`, `reseed_counts.py`, `start_overlap.py` |
+| Sec. 5.6 portfolio | trial records; one-process rerun `--pairs portfolio_tabu_pt:portfolio_tabu_pt_dcore_b1m --seeds 6,7,8,9,10` | `docs/results/portfolio_cv.py`, `port2_analysis.py` |
+| Sec. 6 bounds | `benchmarks/bounds/e1_reproduce.py`, `e1b_open_targets.py` (set `BOUNDS_ROOT`, `CWSA_BIN`, `CUDA_VISIBLE_DEVICES`) | `scripts/verify_paper_bounds.sh` |
+| Camera-ready runs (B1, B2, B4) | `benchmarks/echols/camera_ready/run.sh`; B1 pre-registered in `B1_PLAN.md` | as Table 3 / Table 4 |
+
+## Hardware and environment
+
+| Use in the paper | Hardware |
+|---|---|
+| Kernel throughput, profiling, walk scaling, dedicated pairs, reruns, bound runs | NVIDIA RTX 4090 (24 GB) |
+| Main paired runs (Table 3) | NVIDIA RTX 3090 (24 GB), hosts with Intel Xeon Silver 4316 / Gold 6230, 2 cores per trial |
+| Original ablations | RTX 2080 Ti, 3080, 3090, 4060 Ti, 4090, 5090 |
+| CPU port scaling (Fig. 1a) | 2× Intel Xeon Platinum 8352V (72 cores, 144 threads) |
+| Echols baseline and CPU port on 8 cores (Table 2) | Intel Xeon Silver 4514Y |
+
+Software: Ubuntu 24.04, NVIDIA driver 610.43.02, CUDA 13.1 (nvcc 13.1.115), g++ 13.3 (`-O3 -mpopcnt`),
+Python 3.12 (standard library only for the analysis scripts), Nsight Compute 2025.4.1, Nsight Systems
+2025.5.2, TeX Live 2026 for the paper.
+
+The CPU port accepts two options that are not used for the paper's numbers: `-slice` evaluates tabu moves
+with 64-entry bit slices (the CPU form of the GPU's bit-sliced scan, same moves), and `-numa` pins worker
+`t` to the `t`-th allowed CPU with a fixed block of walks, so that each walk's memory stays on one socket.
 
 ## Common commands
 

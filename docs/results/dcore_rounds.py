@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """D-core round statistics from the pairs6 stdout logs (primary 107 targets, both D-core engines).
 
-Usage: python3 docs/results/dcore_rounds.py [/data1/ernestii26/cw-results/pairs6] > docs/results/dcore-rounds.md
+Usage: python3 docs/results/dcore_rounds.py [$CW_RESULTS/pairs6] > docs/results/dcore-rounds.md
 
 Trials are the rows of pairs-trials.csv (run pairs6, group primary107, method dcore_b1m or
 pt_dcore_b1m), so the OOM reruns replace the original pairs exactly as in pairs_analysis.py.
 """
 
 import csv
+import os
 import re
 import statistics as st
 import sys
@@ -16,7 +17,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RAW = (
-    Path(sys.argv[1] if len(sys.argv) > 1 else "/data1/ernestii26/cw-results/pairs6")
+    Path(
+        sys.argv[1]
+        if len(sys.argv) > 1
+        else os.path.join(os.environ.get("CW_RESULTS", "cw-results"), "pairs6")
+    )
     / "benchmarks/echols/results"
 )
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Review W4: no-walk baselines against D-core, matched by target and seed (not concurrent).
 
-Usage: python3 docs/results/rr_analysis.py [/data1/ernestii26/cw-results/rr] > docs/results/rr-summary.md
+Usage: python3 docs/results/rr_analysis.py [$CW_RESULTS/rr] > docs/results/rr-summary.md
 
 Baselines (meow1 RTX 4090, GPU 2 only, 4 and later 16 concurrent jobs (run_rr.sh, then run_rr2.py), binary cwsa-0b16a94, 300 s, seeds 1-5):
   rand_repair_b1m  remove r random start-code words, complete with the D-core pipeline (GPU pool
@@ -13,6 +13,7 @@ two configurations concurrent per GPU), so the hardware differs: the baselines r
 
 import csv
 import json
+import os
 import re
 import statistics as st
 import sys
@@ -24,7 +25,7 @@ from ablation_analysis import flip_p  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 RAW = (
-    Path(sys.argv[1] if len(sys.argv) > 1 else "/data1/ernestii26/cw-results/rr")
+    Path(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.environ.get("CW_RESULTS", "cw-results"), "rr"))
     / "benchmarks/echols/results"
 )
 BASE = ("rand_repair_b1m", "lns")
