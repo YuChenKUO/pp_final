@@ -76,12 +76,14 @@
 \begin{document}
 \maketitle
 
-% ---------------- key results banner ----------------
+% ---------------- key results: four lines ----------------
 \block{}{\centering
-  \stat{56}{public lower bounds\\raised during development}\hfill
-  \stat{36\%\,$\to$\,48\%}{PT trials solved\\once D-core is added}\hfill
-  \stat{67$\times$}{tabu steps/s: one RTX 4090\\vs.\ our port on 72 CPU cores}\hfill
-  \stat{24}{triples where our code is\\best known (table of 2026-12-15)}
+  \begin{minipage}{0.86\linewidth}\Large
+    \textbf{\color{ntu}56 public lower bounds} on $A(n,d,w)$ improved when submitted, by up to 127 words.\par\vspace{4mm}
+    \textbf{\color{ntu}67$\times$ / 31$\times$:} one RTX 4090 vs.\ our CPU port on 72 cores, in tabu / PT steps per second.\par\vspace{4mm}
+    \textbf{\color{ntu}36\% $\to$ 48\%:} D-core raises PT success on 107 targets (paired trials).\par\vspace{4mm}
+    \textbf{\color{ntu}24 triples} where our code is the best known (public table of 2026-12-15).
+  \end{minipage}
 }
 
 \begin{columns}
@@ -269,7 +271,7 @@
 
   \vspace{8mm}
   \textbf{Open targets} (from the table's best code, up to 3\,h each):
-  \textbf{5 of 17 improve} on the table of 2026-12-15. All codes independently verified.
+  \textbf{5 of 17 improve} on the table of 2026-12-15. All codes independently verified. With these, our codes are the best known for \textbf{24 triples}.
   \begin{center}\setlength{\tabcolsep}{14pt}\begin{tabular}{lrr}
     \toprule
     Triple & Table & Ours \\ \midrule
