@@ -1,346 +1,298 @@
-% Poster for "GPU-Parallel Local Search with Consensus Backbones for Extending
-% Binary Constant-Weight Codes". A0 portrait, beamerposter, plain white layout.
-%
-% Build (from the repository root):
-%   ~/.local/bin/tectonic docs/poster/poster.tex
-% Output: docs/poster/poster.pdf. The scaling figure is read from docs/fig_scaling.pdf.
-\documentclass[final]{beamer}
-\usepackage[orientation=portrait,size=a0,scale=1.15]{beamerposter}
-\usepackage[T1]{fontenc}
-\usepackage{lmodern}
-\usepackage{booktabs}
-\usepackage{amsmath}
-\usepackage{tikz}
-\usetikzlibrary{positioning,arrows.meta,calc}
-\graphicspath{{../}{docs/}}
+\documentclass[25pt, a0paper, portrait, margin=0mm, innermargin=15mm,
+  blockverticalspace=16mm, colspace=14mm, subcolspace=8mm]{tikzposter}
+% Colours from the original poster; layout after the Gemini theme.
+% Build from docs/poster:  pdflatex poster.tex
+% All charts are drawn in TikZ from the numbers in paper.tex; the only external
+% figure is fig_scaling_poster.pdf (python3 fig_scaling_poster.py).
 
-% ---- One accent colour, everything else black and grey ----
-\definecolor{navy}{HTML}{1447E6}
-\definecolor{soft}{HTML}{EFF6FF}
-\definecolor{mid}{HTML}{5A6B80}
-\setbeamercolor{structure}{fg=navy}
-\setbeamercolor{normal text}{fg=black,bg=white}
-\setbeamercolor{block title}{fg=navy}
-\setbeamerfont{block title}{size=\Large,series=\bfseries}
-\setbeamertemplate{navigation symbols}{}
-\setbeamertemplate{itemize items}{\textbullet}
-\setbeamertemplate{itemize subitem}{--}
-\setlength{\leftmargini}{1em}
-\setbeamertemplate{block begin}{%
-  \vskip 1.6ex
-  {\usebeamerfont{block title}\usebeamercolor[fg]{block title}\insertblocktitle\par}
-  \vskip 0.3ex{\color{navy}\rule{\linewidth}{4pt}}\par\vskip 0.8ex}
-\setbeamertemplate{block end}{\vskip 1ex}
-\renewcommand{\arraystretch}{1.15}
+\usepackage{graphicx,amsmath,amssymb,booktabs}
+\usepackage[scaled]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage[helvet]{sfmath}
+\usetikzlibrary{positioning,calc,arrows.meta,decorations.pathreplacing}
 
-\tikzset{
-  box/.style={draw=navy,line width=2pt,rounded corners=8pt,fill=white,
-              text width=#1,align=left,inner sep=14pt,
-              execute at begin node={\hyphenpenalty=10000}},
-  box/.default=22cm,
-  outbox/.style={draw=navy,line width=2pt,rounded corners=8pt,fill=soft,
-              text width=7.0cm,align=center,inner sep=10pt,minimum height=7.6cm},
-  arr/.style={-{Latex[length=16pt,width=14pt]},line width=3pt,color=navy},
+
+% original poster palette
+\definecolor{ntu}{HTML}{1447E6}% blue: structure, emphasis
+\definecolor{gblue}{HTML}{1447E6}% blue: block titles
+\definecolor{band}{HTML}{DBEAFE}% headline band
+\definecolor{lav}{HTML}{EFF6FF}% soft: highlighted boxes
+\definecolor{mid}{HTML}{5A6B80}% gray: notes
+\definecolorstyle{Gemini}{}{
+  \colorlet{backgroundcolor}{white}\colorlet{framecolor}{black}
+  \colorlet{titlefgcolor}{ntu}\colorlet{titlebgcolor}{band}
+  \colorlet{blocktitlebgcolor}{white}\colorlet{blocktitlefgcolor}{gblue}
+  \colorlet{blockbodybgcolor}{white}\colorlet{blockbodyfgcolor}{black}
+  \colorlet{innerblocktitlebgcolor}{lav}\colorlet{innerblocktitlefgcolor}{gblue}
+  \colorlet{innerblockbodybgcolor}{lav}\colorlet{innerblockbodyfgcolor}{black}
+  \colorlet{notefgcolor}{black}\colorlet{notebgcolor}{lav}\colorlet{noteframecolor}{gblue}
+}
+% full-width headline band with a dark rule underneath, as in Gemini
+\definetitlestyle{GeminiTitle}{
+  width=\paperwidth, roundedcorners=0, linewidth=0pt, innersep=1.6cm,
+  titletotopverticalspace=0mm, titletoblockverticalspace=18mm,
+  titlegraphictotitledistance=10pt
+}{
+  \fill[titlebgcolor] (\titleposleft,\titleposbottom) rectangle (\titleposright,\titlepostop);
+  \fill[ntu] (\titleposleft,\titleposbottom) rectangle (\titleposright,\titleposbottom+0.6cm);
+}
+% block title in blue with a thin black separator, as in Gemini
+\defineblockstyle{GeminiBlock}{
+  titlewidthscale=1, bodywidthscale=1, titleleft,
+  titleoffsetx=0pt, titleoffsety=0pt, bodyoffsetx=0pt, bodyoffsety=0pt,
+  bodyverticalshift=0pt, roundedcorners=0, linewidth=0pt,
+  titleinnersep=1cm, bodyinnersep=1cm
+}{
+  \ifBlockHasTitle
+    \fill[blockbodybgcolor] (blockbody.south west) rectangle (blockbody.north east);
+    \draw[ntu, line width=4pt] (blocktitle.south west) -- (blocktitle.south east);
+  \else
+    \fill[blockbodybgcolor] (blockbody.south west) rectangle (blockbody.north east);
+  \fi
+}
+\usetheme{Default}
+\usecolorstyle{Gemini}
+\usetitlestyle{GeminiTitle}
+\useblockstyle{GeminiBlock}
+\usebackgroundstyle{Empty}
+\makeatletter
+\settitle{\centering\vbox{\color{titlefgcolor}{\@title\par}\vspace*{1em}
+  {\LARGE\color{black} \@author\par}}}
+\makeatother
+
+\newcommand{\stat}[2]{\begin{minipage}[t]{0.23\linewidth}\centering
+  {\fontsize{80}{90}\selectfont\bfseries\color{ntu}#1}\\[4mm]{\large #2}\end{minipage}}
+
+\title{\parbox{0.95\textwidth}{\centering\upshape
+  {\bfseries\fontsize{84}{104}\selectfont GPU Local Search Raised Public Lower Bounds\\
+    for 56 Constant-Weight Code Triples\endgraf}\vspace{8mm}
+  {\fontsize{50}{62}\selectfont\color{black!75} GPU-Parallel Local Search with Consensus Backbones
+    for Extending Binary Constant-Weight Codes}}}
+\author{Guan-Ying Huang\textsuperscript{1} \quad Yu-Chen Kuo\textsuperscript{1} \quad
+  Sarah To\textsuperscript{2}\\[5mm]
+  {\large\color{black!75}\textsuperscript{1}Dept.\ of Computer Science and Information Engineering,
+  National Taiwan University, Taiwan \quad
+  \textsuperscript{2}California State Polytechnic University, Pomona, USA}}
+\institute{}
+
+\tikzposterlatexaffectionproofoff
+\begin{document}
+\maketitle
+
+% ---------------- key results banner ----------------
+\block{}{\centering
+  \stat{56}{public lower bounds\\raised during development}\hfill
+  \stat{36\%\,$\to$\,48\%}{PT trials solved\\once D-core is added}\hfill
+  \stat{67$\times$}{tabu steps/s: one RTX 4090\\vs.\ our port on 72 CPU cores}\hfill
+  \stat{24}{triples where our code is\\best known (table of 2026-12-15)}
 }
 
-\newcommand{\gnote}[1]{{\color{mid}#1}}
+\begin{columns}
+% ================= column 1: problem and method =================
+\column{0.33}
+\block{Problem}{
+  $A(n,d,w)$: the largest set of length-$n$, weight-$w$ binary words with pairwise
+  distance $\ge d$. Any larger code raises a lower bound in Brouwer's public table~[1].
 
-% ---- Header band: light blue background, title in the accent colour ----
-\definecolor{band}{HTML}{DBEAFE}
-\setbeamercolor{headline}{bg=band,fg=black}
-\setbeamertemplate{headline}{%
-  \begin{beamercolorbox}[wd=\paperwidth,center]{headline}
-    \vbox{\hbox{}\vskip 1.2cm
-      \centering
-      {\color{navy}\fontsize{88}{106}\selectfont\bfseries
-        GPU-Parallel Local Search with Consensus Backbones\par
-        for Extending Binary Constant-Weight Codes\par}
-      \vskip 1.2cm
-      {\LARGE Guan-Ying Huang\textsuperscript{1} \quad Yu-Chen Kuo\textsuperscript{1} \quad
-        Sarah To\textsuperscript{2}\par}
-      \vskip 0.6cm
-      {\Large \textsuperscript{1}Department of Computer Science and Information Engineering,
-        National Taiwan University, Taiwan\par
-        \textsuperscript{2}California State Polytechnic University, Pomona, USA\par}
-      \vskip 1.5cm}
-  \end{beamercolorbox}}
+  \vspace{5mm}
+  \textbf{Task.} From a legal code of size $L$, find one of size $L{+}1$ in a fixed
+  time by driving the conflict cost to zero:
+  \[ F=\sum_{i<j}\max\{0,\ (d-d_H(c_i,c_j))/2\}. \]
+  \textbf{Why it is hard.} A code is a clique among $\binom{n}{w}$ words (up to
+  $4.4\times10^{9}$): too large to build. CPU tabu search~[2,3] runs walks that
+  \emph{share nothing}.
+}
 
-\newlength{\colheight}
-\setlength{\colheight}{94cm}
-
-\begin{document}
-\setlength{\tabcolsep}{0.5cm}
-\begin{frame}[t]
-
-\vskip 1ex
-\begin{columns}[t]
-
-\begin{column}{0.305\paperwidth}
-\begin{minipage}[t][\colheight]{\linewidth}
-
-\begin{block}{Problem}
-  \(A(n,d,w)\): the largest set of length-\(n\), weight-\(w\) binary words with pairwise distance
-  \(\ge d\). Any larger legal code raises a lower bound in the public table [1].
-
-  \vskip 1ex
-  \textbf{Extension task.} From a legal code of size \(L\), find one of size \(M=L+1\) in a fixed time
-  budget. Old words may be replaced. A walk minimises the conflict cost
-  \[
-    F=\sum_{i<j}\max\{0,\,(d-d_H(c_i,c_j))/2\},
-  \]
-  and \(F=0\) is a legal code.
-
-  \vskip 1ex
-  \textbf{Why it is hard.} A code is a clique in a graph on \(\binom{n}{w}\) words (up to
-  \(4.4\times10^{9}\)), too large to build. CPU tabu search [2,3] runs one walk per process; walks share nothing.
-\end{block}
-\vfill
-\begin{block}{GPU local search}
-  \begin{description}[C1]
-    \item[C1] \textbf{Each step is small and sequential.}\\
-      One walk per thread block: 2,048 walks never synchronise with each other.
-    \item[C2] \textbf{Near lists overflow shared memory.}\\
-      Keep the first 512 near words in shared memory, spill the rest to global memory.
-    \item[C3] \textbf{A block must agree on one move per step.}\\
-      Bit-sliced popcounts score all \(2w(n-w)\) swaps; one 64-bit \texttt{atomicMin} picks the winner:
-  \end{description}
-  \vskip 1ex
-  \begin{center}
-  \begin{tikzpicture}[font=\large,
-      seg/.style={draw=navy,line width=2pt,minimum height=3.2cm,align=center,inner sep=4pt}]
-    \node[seg,fill=soft,minimum width=9cm] (a) {\(\Delta\)cost\\(24 bits)};
-    \node[seg,minimum width=6cm,right=0pt of a] (b) {random\\(16 bits)};
-    \node[seg,fill=soft,minimum width=9cm,right=0pt of b] (c) {move index\\(24 bits)};
-  \end{tikzpicture}
-  \end{center}
-  \vskip 0.5ex
-  \textbf{Parallel tempering (PT)}: the same 2,048 walks as 64 ladders \(\times\) 32 temperatures
-  in \([0.3,3.0]\).
-\end{block}
-\vfill
-\begin{block}{D-core: consensus backbones}
-  Inspired by CHILS [4]. Every 10 s, D-core turns agreement among the best walks into a small completion problem.
-  \vskip 1.5ex
-  \begin{center}
-  \begin{tikzpicture}[node distance=2.3cm,font=\large]
-    \node[box] (s1) {\textbf{1. Elite walks.} Take the lowest-cost snapshots (at least 8, at most half
-      the walks).};
-    \node[box,below=of s1] (s2) {\textbf{2. Backbone \(B\).} Keep words found in at least a fraction
-      \(\theta\) of elite walks, most common first, if compatible with all kept words.};
-    \node[box,below=of s2] (s3) {\textbf{3. Pool \(P(B)\).} The GPU enumerates every weight-\(w\) word
-      compatible with all of \(B\). Need \(k=M-|B|\) more words.};
-    \node[box,below=of s3] (s4) {\textbf{4. Complete.} Find a \(k\)-clique in \(P(B)\): a GPU pool
-      heuristic (\(\le\)3 s), then an exact CPU clique search (\(10^6\) nodes) in the background.};
-    \node[outbox,below=2.4cm of s4.south west,anchor=north west] (o1)
-      {\textbf{Found}\\[0.5ex] \(B\) + clique is a code of size \(M\). Done.};
-    \node[outbox,right=0.6cm of o1] (o2)
-      {\textbf{Proved dead}\\[0.5ex] Max clique \(<k\).\\ Raise \(\theta\).};
-    \node[outbox,right=0.6cm of o2] (o3)
-      {\textbf{Undecided}\\[0.5ex] Budget out or pool too large. Reseed walks from \(B\).};
-    \draw[arr] (s1) -- (s2);
-    \draw[arr] (s2) -- (s3);
-    \draw[arr] (s3) -- (s4);
-    \draw[arr] (s4.south) -- ++(0,-1.2) -| (o1.north);
-    \draw[arr] (s4.south) -- ++(0,-1.2) -| (o2.north);
-    \draw[arr] (s4.south) -- ++(0,-1.2) -| (o3.north);
-  \end{tikzpicture}
-  \end{center}
-  \vskip 1ex
-  The pool holds \emph{every} compatible word, so the exact search can prove \(B\) dead. A higher
-  \(\theta\) gives a smaller \(B\) and a larger pool for the next round.
-\end{block}
-
-\end{minipage}
-\end{column}
-
-\begin{column}{0.305\paperwidth}
-\begin{minipage}[t][\colheight]{\linewidth}
-
-\begin{block}{Example: \(A(29,8,7)\), 351 \(\to\) 352}
-  One PT+D-core trial: five backbones are proved one word short, then round 6 completes.
-  \gnote{\(|B|\): backbone size; \(k\): words still needed; \(|P(B)|\): candidate pool.}
-  \vskip 1.5ex
-  \begin{center}
-  \begin{tabular}{@{}rrrrrl@{}}
-    \toprule
-    Time & \(\theta\) & \(|B|\) & \(k\) & \(|P(B)|\) & Outcome \\
-    \midrule
-    10 s & 0.900 & 338 & 14 & 42  & max clique 13: dead \\
-    20 s & 0.950 & 326 & 26 & 101 & max clique 25: dead \\
-    30 s & 0.975 & 323 & 29 & 109 & max clique 28: dead \\
-    40 s & 0.988 & 316 & 36 & 139 & max clique 35: dead \\
-    50 s & 0.994 & 302 & 50 & 202 & max clique 49: dead \\
-    61 s & 0.997 & 284 & 68 & 331 & \textbf{GPU finds 68: done} \\
-    \bottomrule
-  \end{tabular}
-  \end{center}
-\end{block}
-\vfill
-\begin{block}{GPU performance}
-  \begin{center}
-  \begin{tabular}{@{}lrrr@{}}
-    \toprule
-    \multicolumn{4}{@{}l}{Tabu, million steps/s on an RTX 4090} \\
-    \(M\) & First kernel & Tuned & Gain \\
-    \midrule
-    62    & 47.6 & 66.7 & 1.4\(\times\) \\
-    1,202 & 12.2 & 32.3 & 2.6\(\times\) \\
-    4,233 & 2.6  & 17.6 & 6.8\(\times\) \\
-    \bottomrule
-  \end{tabular}
-  \end{center}
-  \vskip 1ex
-  \includegraphics[width=\linewidth]{fig_scaling.pdf}
-  \vskip 0.5ex
-  \gnote{(a) Our CPU port reaches 37\(\times\) (tabu) and 26\(\times\) (PT) on 72 cores.
-  (b) GPU throughput still rises past 2,048 walks.}
-  \vskip 1ex
-  Median over 12 targets, one RTX 4090 runs \textbf{67\(\times\)} (tabu) and \textbf{31\(\times\)} (PT)
-  the steps/s of the CPU port on 72 cores. One GPU vs.\ one host, not equal hardware.
-\end{block}
-\vfill
-\begin{block}{Against the CPU baseline}
-  Same 107 targets, start codes and 300 s; solved trials out of 535. Echols' [2] published seeded tabu
-  search runs 8 copies on 8 cores.
-  \vskip 1.5ex
-  \begin{center}
-  \begin{tabular}{@{}llr@{}}
-    \toprule
-    Method & Hardware & Solved \\
-    \midrule
-    Echols (CPU baseline) & 8 Xeon cores & 162 \\
-    Our PT+D-core, CPU port & 8 Xeon cores & 201 \\
-    Our tabu & RTX 3090 & 254 \\
-    Our PT+D-core & RTX 3090 & 255 \\
-    \bottomrule
-  \end{tabular}
-  \end{center}
-  \vskip 0.5ex
-  On equal cores our port is not significantly ahead (\(p=0.12\)); the clear gap is CPU vs.\ GPU
-  (\(p=7\times10^{-5}\)). Exploratory.
-\end{block}
-\vfill
-\begin{block}{Does D-core help?}
-  107 targets known to be feasible from outside evidence; 5 seeds \(\times\) 300 s. Each engine and its
-  D-core variant run as a pair on one GPU.
-  \vskip 1.5ex
-  \begin{center}
-  \begin{tabular}{@{}lrrrrr@{}}
-    \toprule
-    \((d,w)\) & Targets & Tabu & +D-core & PT & +D-core \\
-    \midrule
-    \((8,6)\)  & 14 & 46 & 47 & 23 & 42 \\
-    \((8,7)\)  & 23 & 47 & 49 & 50 & 60 \\
-    \((8,8)\)  & 13 & 29 & 33 & 30 & 32 \\
-    \((10,7)\) & 17 & 48 & 44 & 17 & 25 \\
-    \((10,8)\) & 15 & 37 & 50 & 34 & 49 \\
-    Other      & 25 & 47 & 42 & 39 & 47 \\
-    \midrule
-    All        & 107 & 254 & 265 & 193 & \textbf{255} \\
-    \bottomrule
-  \end{tabular}
-  \end{center}
-  \gnote{Solved trials; each target runs 5 seeds, so a group of \(t\) targets has \(5t\) trials.}
+\block{GPU local search}{
+  2,048 independent walks on one GPU, \textbf{one walk per thread block}:
   \begin{itemize}
-    \item \textbf{PT:} 193 \(\to\) 255 (36\% \(\to\) 48\%); better on 28 targets, worse on 2 (Holm-adjusted \(p<10^{-6}\)).
-    \item \textbf{Tabu:} 254 \(\to\) 265, \(p=0.42\). No confirmed effect.
+    \item Near-word lists: first 512 in shared memory, the rest in global memory.
+    \item Bit-sliced popcounts score all $2w(n-w)$ swaps; \textbf{one 64-bit
+      \texttt{atomicMin}} picks the block's move:
   \end{itemize}
-\end{block}
+  \begin{center}\begin{tikzpicture}[font=\large, every node/.style={draw=ntu, very thick,
+      minimum height=18mm, fill=lav, align=center}]
+    \node[minimum width=8cm] (a) {$\Delta$cost (24 bits)};
+    \node[minimum width=5.5cm, right=0 of a] (b) {random (16)};
+    \node[minimum width=7.5cm, right=0 of b] {move index (24)};
+  \end{tikzpicture}\end{center}
+  \textbf{Parallel tempering (PT):} the same walks as 64 ladders $\times$ 32 temperatures.
+}
 
-\end{minipage}
-\end{column}
+\block{D-core: consensus backbones}{
+  Every 10\,s, turn \textbf{agreement among the best walks} into a small exact
+  completion problem (inspired by CHILS~[4]).
+  \begin{tikzfigure}
+  \begin{tikzpicture}[
+      w/.style={minimum size=16mm, draw=white, line width=2pt},
+      box/.style={draw=ntu, very thick, rounded corners=1mm, fill=white, align=center,
+                  inner sep=4mm, text width=#1}, box/.default=9cm,
+      arr/.style={-{Stealth[length=9mm]}, ultra thick, ntu}]
+    \node at (12,1.7) {\textbf{elite walks} (lowest-cost snapshots)};
+    % four elite walks: the first five words agree (backbone), the rest differ
+    \foreach \r/\shades in {0/{30,55,70}, 1/{65,25,15}, 2/{20,45,50}, 3/{45,15,30}}{
+      \node[anchor=east] at (3.7,-1.8*\r) {walk \the\numexpr\r+1\relax};
+      \foreach \c in {0,...,4} \node[w, fill=ntu] at (5+2*\c,-1.8*\r) {};
+      \foreach \s [count=\c from 5] in \shades \node[w, fill=black!\s] at (5+2*\c,-1.8*\r) {};
+    }
+    \draw[ntu, ultra thick, decorate, decoration={brace, mirror, amplitude=5mm}]
+      (4,-6.6) -- (14,-6.6) node[midway, below=8mm, align=center] (bb)
+      {\textbf{backbone $B$}: words shared by $\ge\theta$ of them};
+    \node[box] (pool) at (5,-13.4) {\textbf{Pool $P(B)$}\\GPU lists every word
+      compatible with all of $B$};
+    \node[box] (clq) at (17,-13.4) {\textbf{Find a $k$-clique}\\in $P(B)$, $k=M-|B|$};
+    \draw[arr] (bb.south -| pool) -- (pool);
+    \draw[arr] (pool) -- (clq);
+    \node[box=6cm, fill=lav] (f) at (3.4,-20.6) {\textbf{Found}\\code of size $M$};
+    \node[box=6cm] (d) at (11,-20.6) {\textbf{Proved dead}\\raise $\theta$};
+    \node[box=6cm] (u) at (18.6,-20.6) {\textbf{Undecided}\\reseed from $B$};
+    \foreach \t in {f,d,u} \draw[arr] (clq.south) -- (\t.north);
+  \end{tikzpicture}
+  \end{tikzfigure}
+  Because the pool holds \emph{every} compatible word, the exact search can
+  \textbf{prove} a backbone dead.
+}
 
-\begin{column}{0.305\paperwidth}
-\begin{minipage}[t][\colheight]{\linewidth}
+\block{References}{\small
+  [1] A.\,E.\ Brouwer. Bounds for binary constant weight codes. aeb.win.tue.nl/codes/Andw.html.\par
+  [2] W.\ Echols. Seeded bit-swap tabu search for constant-weight codes. arXiv:2608.13906, 2026.\par
+  [3] C.\,D.\ Rosin. Automated discovery of improved constant weight binary codes. arXiv:2603.00174, 2026.\par
+  [4] E.\ Gro{\ss}mann, K.\ Langedal, C.\ Schulz. Concurrent iterated local search for MWIS. SEA 2025.
+}
 
-\begin{block}{Ablations on 19 \((10,8)\) targets}
-  \begin{center}
-  \begin{tabular}{@{}llrr@{}}
+% ================= column 2: does it work =================
+\column{0.33}
+\block{Example: $A(29,8,7)$, 351 $\to$ 352}{
+  One PT+D-core trial. Each round raises $\theta$: a smaller backbone, a larger pool.
+  \begin{center}\setlength{\tabcolsep}{14pt}\begin{tabular}{rcrrl}
     \toprule
-    & & Mixed & One \\
-    Engine & Replace D-core by & GPUs & RTX 4090 \\
-    \midrule
-    PT   & single best walk  & 64 / 46 & 67 / 46 \\
-    PT   & reseed only       & 65 / 47 & 65 / 47 \\
-    Tabu & single best walk  & 66 / 54 & 64 / 55 \\
-    Tabu & reseed only       & 64 / 53 & 64 / 52 \\
+    Time & $\theta$ & need $k$ & pool & best clique \\ \midrule
+    10\,s & 0.900 & 14 & 42  & 13 \quad dead \\
+    20\,s & 0.950 & 26 & 101 & 25 \quad dead \\
+    30\,s & 0.975 & 29 & 109 & 28 \quad dead \\
+    40\,s & 0.988 & 36 & 139 & 35 \quad dead \\
+    50\,s & 0.994 & 50 & 202 & 49 \quad dead \\
+    \textbf{61\,s} & \textbf{0.997} & \textbf{68} & \textbf{331} & \textbf{68 \quad found} \\
     \bottomrule
-  \end{tabular}
-  \end{center}
-  \gnote{Solved trials out of 95, full D-core / variant. Single best walk: backbone from one walk.
-  Reseed only: no enumeration or clique search. Mixed: pairs spread over six GPU models.} On one GPU model,
-  PT reproduces; tabu keeps the direction but is not significant.
-\end{block}
-\vfill
-\begin{block}{Portfolio: tabu, then PT+D-core}
-  Neither engine wins everywhere (tabu leads on \((10,7)\), PT+D-core on \((10,8)\)). Pre-specified:
-  tabu 150 s, then PT+D-core 150 s. It solves 285/535 vs.\ 254 for tabu (exploratory); on new seeds,
-  302 vs.\ 281 with plain PT as stage 2 (\(p=0.017\)).
-\end{block}
-\vfill
-\begin{block}{Improved lower bounds}
-  During development, our codes improved 56 public lower bounds when submitted; 55 were added to the
-  table, and 18 are still the best known on 2026-12-15. \textbf{Rerun with the final configuration}: tabu 150 s, then PT+D-core 150 s per one-word step, 1 h per triple, one RTX 4090.
-  \vskip 1ex
-  \begin{center}
-  \begin{tabular}{@{}lrrr@{}}
-    \toprule
-    Triple & Prior & Paper & 1 h rerun \\
-    \midrule
-    \(A(46,8,8)\)  & 9,875  & 10,002 & \textbf{10,041}\(^\star\) \\
-    \(A(45,8,8)\)  & 8,192  & 8,258  & \textbf{8,273}\(^\star\) \\
-    \(A(47,8,8)\)  & 10,672 & 10,750 & \textbf{10,753}\(^\star\) \\
-    \(A(42,8,8)\)  & 5,350  & 5,391  & \textbf{5,402}\(^\star\) \\
-    \(A(63,10,8)\) & 4,230  & 4,232  & \textbf{4,237} \\
-    \bottomrule
-  \end{tabular}
-  \end{center}
-  \gnote{Prior: the table value our submitted code replaced. 5 of the 12 rerun triples; all 12 reach the
-  paper's value and 7 exceed it. \(^\star\)Exceeds the public table of 2026-12-15. A gain is many chained
-  one-word steps: \(A(46,8,8)\) takes 166 steps in the hour.}
-\end{block}
-\vfill
-\begin{block}{Open targets}
-  Start from the best code in the public table of 2026-12-03, up to 3 h per triple:
-  \vskip 1ex
-  \begin{center}
-  \begin{tabular}{@{}lrr@{}}
-    \toprule
-    Triple & Table 12-15 & Ours \\
-    \midrule
-    \(A(45,8,6)\)  & 588   & \textbf{589} \\
-    \(A(46,8,6)\)  & 603   & \textbf{605} \\
-    \(A(58,8,6)\)  & 1,236 & \textbf{1,238} \\
-    \(A(30,8,8)\)  & 1,178 & \textbf{1,179} \\
-    \(A(49,10,8)\) & 1,047 & \textbf{1,048} \\
-    \bottomrule
-  \end{tabular}
-  \end{center}
-  \gnote{5 of 17 triples improve, all still above the table on 2026-12-15; 12 do not. Open targets are much harder than the development
-  extensions. The GPU was shared with other users for about 23\% of the 3 h run.} With these, our
-  codes are the best known for 24 triples. All codes independently verified.
-\end{block}
-\vfill
-\begin{block}{Limits}
-  Controlled runs extend known-feasible targets; \(n\le64\); the benchmark covers \(d\in\{8,10\}\);
-  the host clique search uses one CPU thread.
-\end{block}
-\vfill
-\begin{block}{References}
-  \gnote{
-  [1] A.\,E. Brouwer. Bounds for binary constant weight codes. aeb.win.tue.nl/codes/Andw.html.\par
-  [2] W. Echols. New lower bounds for constant-weight codes via seeded bit-swap tabu search.
-      arXiv:2608.13906, 2026.\par
-  [3] C.\,D. Rosin. Automated discovery of improved constant weight binary codes. arXiv:2603.00174, 2026.\par
-  [4] E. Gro\ss mann, K. Langedal, C. Schulz. Concurrent iterated local search for the maximum weight
-      independent set problem. SEA 2025.\par}
-\end{block}
+  \end{tabular}\end{center}
+  Five backbones are proved \emph{one word short}; round 6 completes the code.
+}
 
+\block{Does D-core help?}{
+  107 targets known to be feasible, 5 seeds $\times$ 300\,s. Each engine runs paired
+  with its D-core variant on the same GPU.
+  \begin{tikzfigure}
+  \begin{tikzpicture}[x=1cm,y=1cm,font=\large,
+      dot/.style={circle, inner sep=0pt, minimum size=7mm}]
+    % panels: PT at x=3.6, tabu at x=14.4; 100 % = 9 cm
+    \foreach \x/\name in {3.6/{PT: 193 $\to$ \textbf{255}}, 14.4/{Tabu: 254 $\to$ 265}}{
+      \node[font=\large] at (\x+4.5,1.4) {\name};
+      \foreach \t in {0,50,100}{
+        \draw[black!15, thick] (\x+0.09*\t,0.6) -- (\x+0.09*\t,-8.6);
+        \node[below] at (\x+0.09*\t,-8.6) {\t};}
+      \node at (\x+4.5,-10.6) {trials solved (\%)};}
+    \foreach \g/\r/\ta/\td/\pa/\pd in {{(8,6)}/0/65.7/67.1/32.9/60.0, {(8,7)}/1/40.9/42.6/43.5/52.2,
+        {(8,8)}/2/44.6/50.8/46.2/49.2, {(10,7)}/3/56.5/51.8/20.0/29.4,
+        {(10,8)}/4/49.3/66.7/45.3/65.3, {Other}/5/37.6/33.6/31.2/37.6}{
+      \node[anchor=east] at (3.2,-1.6*\r) {\g};
+      \draw[black!40, line width=3pt] (3.6+0.09*\pa,-1.6*\r) -- (3.6+0.09*\pd,-1.6*\r);
+      \node[dot, fill=black!35] at (3.6+0.09*\pa,-1.6*\r) {};
+      \node[dot, fill=ntu] at (3.6+0.09*\pd,-1.6*\r) {};
+      \draw[black!40, line width=3pt] (14.4+0.09*\ta,-1.6*\r) -- (14.4+0.09*\td,-1.6*\r);
+      \node[dot, fill=black!35] at (14.4+0.09*\ta,-1.6*\r) {};
+      \node[dot, fill=ntu] at (14.4+0.09*\td,-1.6*\r) {};}
+    \node[anchor=east] at (3.2,1.4) {$(d,w)$};
+    \node[dot, fill=black!35, label=right:engine alone] at (6,-12.2) {};
+    \node[dot, fill=ntu, label=right:+ D-core] at (14,-12.2) {};
+  \end{tikzpicture}
+  \end{tikzfigure}
+  \begin{itemize}
+    \item \textbf{PT:} better on 28 targets, worse on 2 (Holm-adjusted $p<10^{-6}$).
+    \item \textbf{Tabu:} $p=0.42$, no confirmed effect.
+    \item \textbf{Ablation} (PT, 19 $(10,8)$ targets): full D-core solves 64--65 of 95,
+      vs.\ 46--47 with a one-walk backbone or reseeding only.
+  \end{itemize}
+}
 
-\end{minipage}
-\end{column}
+\block{Against the CPU baseline}{
+  Same 107 targets, start codes and 300\,s budget; GPU arms are the paired RTX 3090 runs.
+  \begin{tikzfigure}
+  \begin{tikzpicture}[x=1cm,y=1cm,font=\large]
+    % 300 trials = 13 cm, bars start at x=8.5
+    \foreach \t in {0,100,200,300}{
+      \draw[black!15, thick] (8.5+\t/300*13,0.9) -- (8.5+\t/300*13,-8.2);
+      \node[below] at (8.5+\t/300*13,-8.2) {\t};}
+    \node at (15,-10.0) {trials solved (of 535)};
+    \foreach \lab/\hw/\n/\c/\r in {{Echols [2]}/{8 CPU cores}/162/black!35/0,
+        {Ours, CPU port}/{8 CPU cores}/201/black!35/1,
+        {Ours, tabu}/{RTX 3090}/254/ntu/2, {Ours, PT+D-core}/{RTX 3090}/255/ntu/3}{
+      \fill[\c] (8.5,-2.4*\r-0.6) rectangle (8.5+\n/300*13,-2.4*\r+0.6);
+      \node[anchor=west, font=\normalsize\bfseries] at (8.5+\n/300*13+0.2,-2.4*\r) {\n};
+      \node[anchor=east, align=right] at (8.2,-2.4*\r) {\lab\\{\small\color{mid}\hw}};}
+  \end{tikzpicture}
+  \end{tikzfigure}
+  On equal cores our port is not significantly ahead ($p=0.12$); the clear gap is
+  CPU vs.\ GPU ($p=7\times10^{-5}$, exploratory).
+}
+
+% ================= column 3: new codes and takeaways =================
+\column{0.33}
+\block{Improved lower bounds}{
+  During development our codes improved \textbf{56 public lower bounds} ($d=6$--14) when
+  submitted; 55 were added to the table and 18 are still best known on 2026-12-15.
+  Final configuration rerun, 1\,h per triple, one RTX 4090:
+  \begin{tikzfigure}
+  \begin{tikzpicture}[x=1cm,y=1cm,font=\large]
+    % 180 words = 11 cm, bars start at x=6
+    \foreach \t in {0,50,100,150}{
+      \draw[black!15, thick] (6+\t/180*11,0.9) -- (6+\t/180*11,-8.2);
+      \node[below] at (6+\t/180*11,-8.2) {+\t};}
+    \node at (11.5,-10.2) {codewords gained over Prior};
+    \foreach \tri/\from/\upto/\g/\r in {{A(46,8,8)}/{9,875}/{10,041$^\star$}/166/0, {A(45,8,8)}/{8,192}/{8,273$^\star$}/81/1,
+        {A(47,8,8)}/{10,672}/{10,753$^\star$}/81/2, {A(42,8,8)}/{5,350}/{5,402$^\star$}/52/3,
+        {A(63,10,8)}/{4,230}/{4,237}/7/4}{
+      \fill[ntu] (6,-1.8*\r-0.6) rectangle (6+\g/180*11,-1.8*\r+0.6);
+      \node[anchor=west] at (6+\g/180*11+0.2,-1.8*\r) {\from\,$\to$\,\textbf{\upto}};
+      \node[anchor=east] at (5.7,-1.8*\r) {$\tri$};}
+  \end{tikzpicture}
+  \end{tikzfigure}
+  Prior: the table value our submitted code replaced. $^\star$Exceeds the table of
+  2026-12-15. 5 of 12 reruns shown; all 12 reach our earlier sizes and 7 exceed them.
+
+  \vspace{8mm}
+  \textbf{Open targets} (from the table's best code, up to 3\,h each):
+  \textbf{5 of 17 improve} on the table of 2026-12-15. All codes independently verified.
+  \begin{center}\setlength{\tabcolsep}{14pt}\begin{tabular}{lrr}
+    \toprule
+    Triple & Table & Ours \\ \midrule
+    $A(45,8,6)$  & 588   & \textbf{589} \\
+    $A(46,8,6)$  & 603   & \textbf{605} \\
+    $A(58,8,6)$  & 1,236 & \textbf{1,238} \\
+    $A(30,8,8)$  & 1,178 & \textbf{1,179} \\
+    $A(49,10,8)$ & 1,047 & \textbf{1,048} \\
+    \bottomrule
+  \end{tabular}\end{center}
+}
+
+\block{GPU speed and scaling}{
+  \begin{tikzfigure}
+    \includegraphics[width=\linewidth]{fig_scaling_poster.pdf}
+  \end{tikzfigure}
+  One RTX 4090 runs \textbf{67$\times$} (tabu) and \textbf{31$\times$} (PT) the steps/s of
+  our port on 72 cores (median, 12 targets; one GPU vs.\ one host). The port scales to
+  37$\times$/26$\times$; the GPU still gains past 2,048 walks.
+}
+
+\block{Takeaways}{
+  \begin{itemize}
+    \item \textbf{GPU walks are cheap:} one RTX 3090 solves 254--255 of 535 trials in
+      300\,s; Echols' CPU search on 8 cores solves 162.
+    \item \textbf{Consensus is a usable signal:} D-core makes agreement among walks
+      an exact, provable completion step; PT 36\%\,$\to$\,48\%.
+    \item \textbf{Portfolio:} tabu 150\,s, then PT+D-core 150\,s: 285/535 (tabu: 254).
+    \item \textbf{Limits:} known-feasible targets, $n\le64$, $d\in\{8,10\}$.
+  \end{itemize}
+}
 
 \end{columns}
-
-\end{frame}
 \end{document}
