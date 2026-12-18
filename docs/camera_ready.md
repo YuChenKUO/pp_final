@@ -21,17 +21,17 @@ addition below needs a matching cut.
 
 ## 2. Still to write (no new runs)
 
-- [ ] Student IDs, emails, and the Workload Distribution text (`\todo{}` in paper.tex).
-- [ ] AC request 2: put the analytic CPU bound next to 67×/31× (Abstract, contributions, Sec. 5.2):
+- [x] Student IDs, emails, and the Workload Distribution text (2026-12-18).
+- [x] (2026-12-18, measured B3 instead of the estimate: 13× tabu vs. the bit-sliced port; NUMA slower, PT unchanged) AC request 2: put the analytic CPU bound next to 67×/31× (Abstract, contributions, Sec. 5.2):
   "an equally optimized CPU port could narrow this to about 15–23× (tabu) and 11× (PT)". If B3 runs, replace
   it with the measured numbers.
-- [ ] Tabu explanation (8Pak asked for it): 193 of 216 walk successes come within 10 s, before the first
+- [x] (2026-12-18) Tabu explanation (8Pak asked for it): 193 of 216 walk successes come within 10 s, before the first
   D-core round; D-core completes 49 of 265 tabu successes vs. 82 of 255 for PT; reseed rates 61 % on (10,7) vs.
   13 % on (10,8); 8 % vs. 23 % at 10^7 vs. 10^6 nodes. Sec. 5.3 / 5.5.
-- [ ] D-core example: A(29,8,7), 338 → proved dead ×5 → θ 0.997, 284 words, 68 found among 331 (rDgz, AC
+- [x] (2026-12-18, text only) D-core example: A(29,8,7), 338 → proved dead ×5 → θ 0.997, 284 words, 68 found among 331 (rDgz, AC
   "dense"). Sec. 4, ideally a small figure.
-- [ ] Sec. 7: why n ≤ 64; pairing effect on (10,7) (33 vs. 25).
-- [ ] Table 4: add the RTX 4090 rerun of B2/B3 (PT 67/46, 65/47; tabu 64/55, 64/52) and, after B2 below, the
+- [x] (2026-12-18; pairing effect was already there) Sec. 7: why n ≤ 64; pairing effect on (10,7) (33 vs. 25).
+- [x] (2026-12-18, rerun rows; B1/B2/B4 never ran) Table 4: add the RTX 4090 rerun of B2/B3 (PT 67/46, 65/47; tabu 64/55, 64/52) and, after B2 below, the
   node-budget rows.
 
 ## 3. Experiments
@@ -91,7 +91,7 @@ redone. Keep it as future work in the paper.
 - [x] (README already marks them "original environment only"; result paths now come from `$CW_RESULTS`) Mark or remove the scripts that only work in the original lab environment (`after.sh`, `after_reset.sh`,
   `at_midnight.sh`, `night_hi.sh`, `quota_guard.sh`), and remove hard-coded home paths and host names.
 - [x] Include the 56 certificates and the 9 new codes (`results/found/`, listed in `docs/results/lower-bounds.csv` and `new-records.csv`); `scripts/verify_paper_bounds.sh` verifies all 65.
-- [ ] Add a LICENSE. Echols' code stays under its MIT license in `third_party/`.
+- [x] No LICENSE (decided 2026-12-18). Echols' code stays under its MIT license in `third_party/`.
 - [x] Fix the stale README text ("41 improved parameter entries", "benchmark eligibility … not yet frozen").
 
 ## 6. Timeline
