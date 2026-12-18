@@ -73,7 +73,7 @@ Time to success, `-lns 6`, harness CLI, sorted profile (identical iteration coun
 - Throughput on A(27,8,8): about 6.2k → 9.2k repairs/s (1.3–1.5× faster time to success).
 - Pools are small: mean 8 (A(34,8,7)), 13 (A(35,14,14), A(49,10,8)), 23 (A(27,8,8)), 47 (A(63,10,7)). None exceeded 400, and ColorClique never exhausted any tested budget. Budgets 2e5–1e7 are therefore equal within noise; 1e7 was chosen to match D-core.
 - Still different from D-core: candidate enumeration (conflict profile of the whole code vs words compatible with the backbone), and only D-core runs `gpuPoolClique` first. That heuristic is not worth adding to LNS: exact repair of a 10–50 word pool takes microseconds, below one kernel launch.
-- Not tested: tiny-M, high-d cells (e.g. A(30,14,9)) where LOG.md reports pools above 400. The raised cap now lets those pools run instead of being skipped.
+- Not tested: tiny-M, high-d cells (e.g. A(30,14,9)) where development runs saw pools above 400. The raised cap now lets those pools run instead of being skipped.
 - Remaining cost: on A(35,14,14) LNS manages only about 100 repairs/s, because pool construction scans long `byCode` lists. This was not changed.
 
 ## Optimisation round 2, 2026-11-27

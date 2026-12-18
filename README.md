@@ -40,7 +40,7 @@ cw-bounds/
 ├── results/
 │   ├── found/      Every code found (cwsa format: each line lists the positions of the 1s)
 │   └── submit/     Submission files in 0/1 format (best version of each entry)
-├── docs/           Paper (paper.tex/.pdf, references.bib, fig_scaling.pdf), rebuttal, poster/, development log LOG.md
+├── docs/           Paper (paper.tex/.pdf, references.bib, fig_scaling.pdf), rebuttal, poster/
 │   └── results/    Analysis scripts, trial CSVs and summaries behind every table and figure
 ├── benchmarks/     Trial harness and Echols comparison (echols/), bound reproduction (bounds/), kernel checks (throughput/)
 ├── third_party/    Pinned upstream Echols code, downloaded by benchmarks/echols/prepare.py (not in git)
