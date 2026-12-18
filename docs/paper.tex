@@ -26,10 +26,6 @@
 \begin{document}
 \title[GPU Consensus-Backbone Search for Constant-Weight Codes]{GPU-Parallel Local Search with Consensus Backbones for Extending Binary Constant-Weight Codes}
 
-\author{Sarah To}
-\affiliation{\institution{National Taiwan University}\city{Taipei}\country{Taiwan}}
-\email{mssarahto@gmail.com}
-\additionalaffiliation{\institution{Student ID T15902110}}
 \author{Guan-Ying Huang}
 \affiliation{\institution{National Taiwan University}\city{Taipei}\country{Taiwan}}
 \email{b12902056@csie.ntu.edu.tw}
@@ -38,6 +34,10 @@
 \affiliation{\institution{National Taiwan University}\city{Taipei}\country{Taiwan}}
 \email{b12902061@csie.ntu.edu.tw}
 \additionalaffiliation{\institution{Student ID b12902061}}
+\author{Sarah To}
+\affiliation{\institution{National Taiwan University}\city{Taipei}\country{Taiwan}}
+\email{mssarahto@gmail.com}
+\additionalaffiliation{\institution{Student ID T15902110}}
 
 \begin{abstract}
 A binary constant-weight code one word larger than a known construction can improve a public lower bound. During development, versions of our GPU solver produced independently verified codes that raised the bounds for 56 parameter triples when submitted. The solver raised \(A(46,8,8)\) from 9,875 to 10,002, still the table's record. The solver runs 2,048 tabu-search or parallel-tempering (PT) walks on a GPU. D-core fixes a mutually compatible subset of words shared by the best walks, then enumerates words compatible with this backbone on the GPU. A GPU heuristic or an exact CPU clique search can complete the backbone from a small candidate pool. With a complete pool, the exact search can also rule out completion. Across 12 targets, an RTX 4090 has median step throughput ratios of \(67\times\) for tabu and \(31\times\) for PT against CPU ports of the same algorithms on 72 cores, and \(13\times\) for tabu against a CPU port that also uses the bit-sliced scan. In paired 300-second trials on 107 targets with independent feasibility evidence, D-core raises PT success from 36\% to 48\% (Holm-adjusted \(p<10^{-6}\)). Its effect on tabu remains uncertain.
