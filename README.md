@@ -81,7 +81,7 @@ to a local disk. Each analysis script prints the table it produces; its docstrin
 | Sec. 5.5 mechanism, reseed counts | (logs of the Table 3 runs) | `docs/results/dcore_rounds.py`, `reseed_counts.py`, `start_overlap.py` |
 | Sec. 5.6 portfolio | trial records; one-process rerun `--pairs portfolio_tabu_pt:portfolio_tabu_pt_dcore_b1m --seeds 6,7,8,9,10` | `docs/results/portfolio_cv.py`, `port2_analysis.py` |
 | Sec. 6 bounds | `benchmarks/bounds/e1_reproduce.py`, `e1b_open_targets.py` (set `BOUNDS_ROOT`, `CWSA_BIN`, `CUDA_VISIBLE_DEVICES`) | `scripts/verify_paper_bounds.sh` |
-| Camera-ready runs (B1, B2, B4) | `benchmarks/echols/camera_ready/run.sh`; B1 pre-registered in `B1_PLAN.md` | as Table 3 / Table 4 |
+| Planned follow-up runs (B1, B2, B4), not run and not in the paper | `benchmarks/echols/camera_ready/run.sh`; plan for B1 in `B1_PLAN.md` | as Table 3 / Table 4 |
 
 ## Hardware and environment
 
