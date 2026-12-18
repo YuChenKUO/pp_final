@@ -28,7 +28,7 @@
 
 125 題的 Phase 1 候選清單可用 `--manifest data/datasets/old_codes/phase1_candidates.json` 載入。新增 8 題沿用封存的起始 code，較大的本地證書只供驗證可解性。正式題單仍待完成容量檢查與資格審查後凍結。
 
-Phase 1 用 `bash benchmarks/echols/run_phase1.sh local` 或 `bash benchmarks/echols/run_phase1.sh teammate` 啟動。GPU 方法保持 `-deterministic`，找到解或同時達到 100,000 步和 300 秒才停止。在 `results.jsonl` 分別記下兩個門檻的結果和外層量到的 `wall_seconds`。直接用 `benchmark.py --checkpoint-iters N --seconds S` 可測其他門檻。`--iters N` 仍提供單純固定工作量模式，Echols 則單獨用 `--seconds`。 [分工與指令](../../docs/phase1_work_split.md)
+GPU 方法可保持 `-deterministic`，直接用 `benchmark.py --checkpoint-iters N --seconds S` 可在同一次執行中分別記下兩個門檻（步數與秒數）的結果和外層量到的 `wall_seconds`。`--iters N` 仍提供單純固定工作量模式，Echols 則單獨用 `--seconds`。
 
 harness 啟動前會對所選的預設執行檔執行 `make`，包含共用 seed parser 的相依檢查；編譯不計入搜尋預算。自訂執行檔不會被重編。Echols 執行檔必須以 `--capabilities` 回傳 `echols-seed explicit-distance-v1`，不支援時在建立輸出目錄前拒絕執行。
 

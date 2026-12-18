@@ -1,7 +1,6 @@
 # GPU performance measurements
 
-Measurements for §5.2 (GPU system) and §3 (asynchronous rounds) of the paper, and items C5 (throughput part), C7
-and C8 of [pending experiments](../../pending_experiments.md). Measured 2026-12-01 to 12-02 on `sslab-rtx4090`: one
+Measurements for §5.2 (GPU system) and §3 (asynchronous rounds) of the paper. Measured 2026-12-01 to 12-02 on `sslab-rtx4090`: one
 RTX 4090 (128 SMs, 24 GB, 72 MB L2, driver 595.99.02, SM clock about 2.77 GHz), Intel host with 8 P-cores (16
 threads) and 8 E-cores. Every GPU row comes from one job on an otherwise idle GPU. Before and during each run the
 scripts checked for other users' compute processes, and no retained row recorded one. Host work is pinned to

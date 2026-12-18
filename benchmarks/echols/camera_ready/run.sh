@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Camera-ready runs (docs/camera_ready.md, section 3). One GPU per invocation; run several
+# Camera-ready runs B1, B2, B4 (B1 pre-registered in B1_PLAN.md). One GPU per invocation; run several
 # invocations with different shards on different dedicated RTX 4090s.
 #
 #   benchmarks/echols/camera_ready/run.sh <B1|B2|B4> <gpu-uuid> <cpus> <outdir> [shard] [nshards]

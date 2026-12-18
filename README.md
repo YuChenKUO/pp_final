@@ -40,9 +40,10 @@ cw-bounds/
 ├── results/
 │   ├── found/      Every code found (cwsa format: each line lists the positions of the 1s)
 │   └── submit/     Submission files in 0/1 format (best version of each entry)
-├── docs/           Current scope, proposal, draft, results, historical logs and cleanup candidates
-├── benchmarks/     Reproducible comparison with Echols' seeded tabu search (echols/)
-├── third_party/    Pinned upstream code used by the benchmarks
+├── docs/           Paper (paper.tex/.pdf, references.bib, fig_scaling.pdf), rebuttal, poster/, development log LOG.md
+│   └── results/    Analysis scripts, trial CSVs and summaries behind every table and figure
+├── benchmarks/     Trial harness and Echols comparison (echols/), bound reproduction (bounds/), kernel checks (throughput/)
+├── third_party/    Pinned upstream Echols code, downloaded by benchmarks/echols/prepare.py (not in git)
 ├── bin/            Build output (not in git)
 └── logs/           Run logs written by scripts/ (not in git)
 ```
@@ -57,6 +58,7 @@ make                                         # build bin/cwsa (needs nvcc; defau
 make GENCODE="-gencode arch=compute_75,code=sm_75 -gencode arch=compute_120,code=sm_120"  # other GPUs
 scripts/fetch_seeds.sh 8                     # download d=8 record codes into data/seeds/d8/
 make bin/cwsa_cpu                           # CPU port (g++ only): same options, -threads T (default min(cores,4))
+python3 benchmarks/echols/prepare.py         # Echols baseline: fetch pinned upstream into third_party/, build bin/echols_seed
 ```
 
 ## Reproduce the paper
@@ -70,7 +72,8 @@ to a local disk. Each analysis script prints the table it produces; its docstrin
 | Paper item | Run | Analysis |
 |---|---|---|
 | Table 1, Fig. 1b (kernel throughput, walk scaling) | `docs/results/gpu-performance/run_round4.py OUT`, `run_strat.py` | `make_report_round4.py`, `ncu_stalls.py`, `docs/results/scaling_figure.py` |
-| Fig. 1a (CPU strong scaling) | `docs/results/cpu-scaling/scaling.py` on a 2×36-core node | `docs/results/cpu-scaling/gpu_ratio.py`, `scaling_figure.py` |
+| Fig. 1a (CPU strong scaling) | `docs/results/cpu-scaling/scaling.py` on a 2×36-core node | `docs/results/cpu-scaling/gpu_ratio.py`, `docs/results/scaling_figure.py` |
+| Sec. 5.2 optimized CPU port (bit slicing, NUMA) | `docs/results/cpu-scaling/optimized.py BIN data/datasets/old_codes/codes OUT_CSV` on the same node | raw rates in `docs/results/cpu-scaling/b3.csv` |
 | Table 2 (Echols baseline) | `benchmark.py --methods echols,cpu_pt_dcore_b1m`, 8 cores | `docs/results/echols_analysis.py` |
 | Table 3, Sec. 5.3 (four configurations) | `benchmark.py --pairs gpu_tabu:dcore_b1m` and `--pairs pt:pt_dcore_b1m`, seeds 1–5, 300 s; direct pairs `gpu_tabu:pt_dcore_b1m` | `docs/results/pairs_analysis.py` |
 | Table 4 (ablations) | pairs of `dcore_b1m` / `pt_dcore_b1m` with `_single_matched`, `_reseed_only`, `_b1e5`, and `dcore` / `pt_dcore` (10^7 nodes) on the 19 (10,8) targets | `docs/results/ablation_analysis.py`, `ablation_ded_analysis.py` |
@@ -91,7 +94,7 @@ to a local disk. Each analysis script prints the table it produces; its docstrin
 | Echols baseline and CPU port on 8 cores (Table 2) | Intel Xeon Silver 4514Y |
 
 Software: Ubuntu 24.04, NVIDIA driver 610.43.02, CUDA 13.1 (nvcc 13.1.115), g++ 13.3 (`-O3 -mpopcnt`),
-Python 3.12 (standard library only for the analysis scripts), Nsight Compute 2025.4.1, Nsight Systems
+Python 3.12 (standard library only for the harness and analysis scripts; matplotlib for `scaling_figure.py`, numpy for `src/verify_submit.py`), Nsight Compute 2025.4.1, Nsight Systems
 2025.5.2, TeX Live 2026 for the paper.
 
 The CPU port accepts two options that are not used for the paper's numbers: `-slice` evaluates tabu moves
@@ -134,10 +137,10 @@ The comment at the top of each file gives its full usage.
 | | `src/verify.py`, `src/verify_submit.py` | Independently verify cwsa output / submission files |
 | | `src/status.py` | Verify `results/found/` and compare with Brouwer's table |
 | | `scripts/export_submit.sh` | Write the best code of each entry to `results/submit/` in 0/1 format |
+| | `scripts/verify_paper_bounds.sh` | Verify every certificate behind the paper's bound claims |
+| | `scripts/build_old_codes.py`, `archive_current_codes.py`, `archive_historical_codes.py` | Build and verify the frozen datasets in `data/datasets/` |
 | Pushing further | `scripts/push.sh`, `push_rounds.sh`, `push_more.sh` | Keep trying M+1, M+2, … from our own records |
 | | `scripts/lns_rounds.sh`, `alternate.sh` | Repeated LNS; alternate PT + D-core with LNS |
-| Experiments | `scripts/compare.sh`, `combo.sh`, `scaling.sh`, `temp_cmp.sh` | Method comparison, walk-count scaling, temperature comparison |
-| Scheduling (original environment only) | `scripts/after.sh`, `after_reset.sh`, `at_midnight.sh`, `night_hi.sh`, `quota_guard.sh` | Run after a process exits / after the quota resets, keep a GPU quota reserve; depend on `ws-status` and UTC+8 time |
 
 For a reproducible comparison with Echols' original seeded tabu program, see
 [the shared benchmark](benchmarks/echols/README.md). It includes pinned upstream setup, identical input
